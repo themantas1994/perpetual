@@ -1,19 +1,28 @@
 package game.perpetual.core.save
 
-import game.perpetual.core.fixtures.makeFullState
+import game.perpetual.core.contracts.ActionDef
+import game.perpetual.core.contracts.Mode
+import game.perpetual.core.contracts.Purpose
+import game.perpetual.core.contracts.TechNode
+import game.perpetual.core.contracts.TechTree
+import game.perpetual.core.fixtures.phenomenonIds
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayOutputStream
 
 /**
  * T-SAV-2. `resources/saves/vN.ppw` is a save of format version N, written by the app of that time. It is never written again: a
  * later version that cannot read it loses players' worlds.
  *
- * `v1.ppw` is `SaveCodec.write(makeFullState(), someRng(), meta, out)` as of version 1. The tree of the full state reads it.
+ * `v1.ppw` is `SaveCodec.write(makeFullState(), someRng(), meta, out)` as of version 1. Nothing here reads the fixtures of today:
+ * the tree has the ids that the sample's own header names, so a change of the full state or of its tree leaves this test as it is.
  */
 class SampleSaveTest {
-    private val tree = makeFullState().tree
-
     private fun sample(version: Int): ByteArray =
         checkNotNull(javaClass.getResourceAsStream("/saves/v$version.ppw")) { "no sample save of version $version" }.use { it.readBytes() }
 
@@ -22,13 +31,13 @@ class SampleSaveTest {
         for (version in 1..Migrations.current) {
             val bytes = sample(version)
             assertEquals(version, Parts(bytes).version)
-            assertEquals(emptyList<String>(), loaded(bytes, tree).report, "version $version")
+            assertEquals(emptyList<String>(), loaded(bytes, treeOf(bytes)).report, "version $version")
         }
     }
 
     @Test
     fun `the sample of version 1 holds what was written into it`() {
-        val result = loaded(sample(1), tree)
+        val result = loaded(sample(1), treeOf(sample(1)))
         val s = result.state
         val h = s.humans
 
@@ -69,14 +78,27 @@ class SampleSaveTest {
     @Test
     fun `the current format is that of the newest sample`() {
         val bytes = sample(Migrations.current)
-        val result = loaded(bytes, tree)
+        val result = loaded(bytes, treeOf(bytes))
+        val header = SaveCodec.readHeader(bytes.inputStream())!!
 
-        val again = Parts(save(result.state, result.rng))
+        val written = ByteArrayOutputStream()
+        SaveCodec.write(result.state, result.rng, SaveMeta(header.savedAtMillis, header.gameVersion), written)
+        val again = Parts(written.toByteArray())
 
         val before = Parts(bytes)
         assertEquals(before.chunks.map { it.id }, again.chunks.map { it.id })
         for ((was, now) in before.chunks.zip(again.chunks).dropLast(1)) assertArrayEquals(was.content, now.content, was.id)
         assertArrayEquals(before.header, again.header)
+    }
+
+    private fun treeOf(bytes: ByteArray): TechTree {
+        val header = Json.parseToJsonElement(Parts(bytes).header.decodeToString()).jsonObject
+        fun ids(key: String) = header.getValue(key).jsonArray.map { it.jsonPrimitive.content }
+        val nodes = ids("nodes").mapIndexed { i, id ->
+            TechNode(i, id, id, 0, IntArray(0), emptyList(), emptyList(), IntArray(0), IntArray(0), IntArray(0), false, 6, 0.001f)
+        }
+        val actions = ids("actions").mapIndexed { i, id -> ActionDef(i, id, Purpose.STUDY, Mode.STUDY, tier = 0, givenBy = 0) }
+        return TechTree(nodes, actions, phenomenonIds, header.getValue("treeVersion").jsonPrimitive.content.toInt())
     }
 
     private fun sums(result: LoadResult.Loaded): List<Long> {

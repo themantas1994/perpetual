@@ -13,15 +13,22 @@ internal class Unreadable(val reason: SaveError) : Exception(reason.name)
 
 internal fun damaged(): Nothing = throw Unreadable(SaveError.DAMAGED)
 
-/** Collects what goes into one part of a file. All numbers are big-endian. */
+/**
+ * Collects what goes into one part of a file. All numbers are big-endian. Each text is written out once in a part and named by its
+ * number from then on: a world's names and tags come back in thousands of memories.
+ */
 internal class ByteSink {
     var bytes = ByteArray(1 shl 16)
         private set
     var size = 0
         private set
 
+    /** The texts written so far, with their numbers. */
+    private val texts = mutableMapOf<String, Int>()
+
     fun clear() {
         size = 0
+        texts.clear()
     }
 
     /** Makes room for [n] more bytes and returns where they start. */
@@ -67,11 +74,19 @@ internal class ByteSink {
         int(n)
     }
 
+    /** -1 for none, otherwise the number of the text. A number not used before is followed by the text itself. */
     fun text(v: String?) {
         if (v == null) {
             int(-1)
             return
         }
+        val known = texts[v]
+        if (known != null) {
+            int(known)
+            return
+        }
+        int(texts.size)
+        texts[v] = texts.size
         val encoded = v.encodeToByteArray()
         require(encoded.size <= MAX_TEXT) { "a text of ${encoded.size} bytes" }
         int(encoded.size)
@@ -115,9 +130,12 @@ internal class ByteSink {
 
 /**
  * Takes one chunk apart. It inflates as it goes, so neither the length that the file claims nor what the bytes would inflate to is
- * ever held as a whole. Everything that does not fit ends in [damaged]. [seen] makes one object of equal texts.
+ * ever held as a whole. Everything that does not fit ends in [damaged].
  */
-internal class ChunkSource(chunk: Chunk, private val seen: MutableMap<String, String>) {
+internal class ChunkSource(chunk: Chunk) {
+    /** The texts read so far, by number. Equal texts are one object. */
+    private val texts = ArrayList<String>()
+
     private val inflater = Inflater().apply { setInput(chunk.stored) }
     private var toInflate = chunk.rawLength
     private val buffer = ByteArray(1 shl 16)
@@ -177,13 +195,14 @@ internal class ChunkSource(chunk: Chunk, private val seen: MutableMap<String, St
     fun <E : Enum<E>> pick(entries: List<E>): E = entries.getOrNull(byte().toInt()) ?: damaged()
 
     fun textOrNull(): String? {
+        val number = int()
+        if (number == -1) return null
+        if (number != texts.size) return texts.getOrNull(number) ?: damaged()
         val length = int()
-        if (length == -1) return null
         if (length < 0 || length > MAX_TEXT || length > remaining) damaged()
         val encoded = ByteArray(length)
         bytes(encoded)
-        val text = encoded.decodeToString()
-        return seen.getOrPut(text) { text }
+        return encoded.decodeToString().also { texts += it }
     }
 
     fun text(): String = textOrNull() ?: damaged()

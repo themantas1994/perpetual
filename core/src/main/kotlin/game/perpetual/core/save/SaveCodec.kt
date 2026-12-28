@@ -138,21 +138,20 @@ object SaveCodec {
         if (file.chunks.keys != CHUNKS) damaged()
 
         val ids = IdMatch(file.header.list("nodes", MAX_NODES), file.header.list("actions", MAX_ACTIONS), tree)
-        val seen = mutableMapOf<String, String>()
-        val state = file.read("SEED", seen) { readSeed(ids, crc(header)) }
-        file.read("WRLD", seen) { readWorld(state) }
-        file.read("LIFE", seen) { readLife(state) }
-        file.read("HUMN", seen) { readHumans(state, ids) }
-        file.read("MIND", seen) { readMinds(state) }
-        file.read("SOUL", seen) { readSouls(state, ids) }
-        file.read("SETL", seen) { readSettlements(state, ids) }
-        file.read("CHRN", seen) { readChronicle(state, ids) }
-        val rng = file.read("RAND", seen) { readRandom() }
+        val state = file.read("SEED") { readSeed(ids, crc(header)) }
+        file.read("WRLD") { readWorld(state) }
+        file.read("LIFE") { readLife(state) }
+        file.read("HUMN") { readHumans(state, ids) }
+        file.read("MIND") { readMinds(state) }
+        file.read("SOUL") { readSouls(state, ids) }
+        file.read("SETL") { readSettlements(state, ids) }
+        file.read("CHRN") { readChronicle(state, ids) }
+        val rng = file.read("RAND") { readRandom() }
         return LoadResult.Loaded(state, rng, ids.report)
     }
 
-    private inline fun <T> SaveFile.read(id: String, seen: MutableMap<String, String>, body: ChunkSource.() -> T): T {
-        val source = ChunkSource(chunks.getValue(id), seen)
+    private inline fun <T> SaveFile.read(id: String, body: ChunkSource.() -> T): T {
+        val source = ChunkSource(chunks.getValue(id))
         try {
             return source.body().also { source.finish() }
         } finally {

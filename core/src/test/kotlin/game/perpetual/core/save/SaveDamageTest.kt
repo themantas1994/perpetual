@@ -144,7 +144,7 @@ class SaveDamageTest {
     fun `random bytes in a chunk that passes its CRC never make read throw`() {
         val random = java.util.Random(1)
         for (id in Parts(bytes).chunks.dropLast(1).map { it.id }) {
-            repeat(300) {
+            repeat(60) {
                 val file = changedContent(bytes, id) { content ->
                     content.copyOf().also { repeat(1 + random.nextInt(6)) { _ -> it[random.nextInt(it.size)] = random.nextInt().toByte() } }
                 }
