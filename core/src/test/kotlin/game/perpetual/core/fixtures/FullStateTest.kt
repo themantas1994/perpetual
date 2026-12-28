@@ -5,6 +5,7 @@ import game.perpetual.core.contracts.Humans
 import game.perpetual.core.contracts.SimState
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.TreeMap
 
@@ -15,8 +16,25 @@ class FullStateTest {
      */
     @Test
     fun `every field holds something else than nothing at least once`() {
-        val fields = Fields().apply { visit(makeFullState()) }
-        assertEquals(emptyList<String>(), fields.filled.filterValues { !it }.keys.toList())
+        assertEquals(emptyList<String>(), emptyFieldsOf(makeFullState()))
+    }
+
+    /** Without this the test above could pass because it looks at nothing. */
+    @Test
+    fun `it is noticed when any array is empty`() {
+        val owners = listOf<(SimState) -> Any>({ it }, { it.world }, { it.humans }, { it.animals })
+        for (ownerOf in owners) {
+            val type = ownerOf(makeFullState()).javaClass
+            for (field in contractFields(type).first.filter { it.type.componentType?.isPrimitive == true }) {
+                val state = makeFullState()
+                val array = field.get(ownerOf(state))
+                val nothing = elementOf(java.lang.reflect.Array.newInstance(field.type.componentType, 1), 0)
+                for (i in 0 until sizeOf(array)) java.lang.reflect.Array.set(array, i, nothing)
+
+                val name = "${type.simpleName}.${field.name}"
+                assertTrue(emptyFieldsOf(state).any { it == name || it.startsWith("$name[") }, name)
+            }
+        }
     }
 
     @Test
@@ -25,6 +43,8 @@ class FullStateTest {
         assertEquals(4, setOf(defaultAir, s.spec.air, s.world.airBase, s.world.air).size)
         assertNotEquals(SimState(s.spec, s.tree).world.airBase, s.world.airBase)
     }
+
+    private fun emptyFieldsOf(state: SimState) = Fields().apply { visit(state) }.filled.filterValues { !it }.keys.toList()
 
     private class Fields {
         /** `Type.field`, or `Type.field[position]` where each position has a meaning of its own. */
@@ -42,7 +62,8 @@ class FullStateTest {
                     }
 
                     value != null && value.javaClass.componentType?.isPrimitive == true -> {
-                        note(name, value)
+                        // A long array counts by what it holds: that it is there says nothing
+                        if (sizeOf(value) <= LONGEST_TABLE) note(name, value)
                         val position = { i: Int -> if (sizeOf(value) <= LONGEST_TABLE) "[$i]" else "" }
                         for (i in 0 until sizeOf(value)) note(name + position(i), elementOf(value, i))
                     }

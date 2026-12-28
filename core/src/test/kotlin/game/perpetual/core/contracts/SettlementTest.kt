@@ -58,6 +58,16 @@ class SettlementTest {
     }
 
     @Test
+    fun `the same help again starts a new month`() {
+        for (tick in intArrayOf(10, 20)) {
+            home.raise(Aid.PREVENTION, 4f)
+            home.turnDay(tick)
+        }
+        assertEquals(4f, inForce(Aid.PREVENTION))
+        assertEquals(50, home.aidUntil[Aid.PREVENTION.ordinal])
+    }
+
+    @Test
     fun `help can start on any day`() {
         for (tick in 1..5) home.turnDay(tick)
         home.raise(Aid.SEASONS, 0.1f)

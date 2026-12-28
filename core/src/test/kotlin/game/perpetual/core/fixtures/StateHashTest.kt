@@ -127,7 +127,7 @@ class StateHashTest {
             is String -> listOf("$value.") + if (value.isEmpty()) emptyList() else listOf(value.dropLast(1) + (value.last() + 1))
             is Enum<*> -> value.javaClass.enumConstants.filter { it != value }
             is ArrayDeque<*> -> listOf(ArrayDeque(value + value.first()), ArrayDeque(value.reversed()))
-            is List<*> -> listOf(ArrayList(value + value.firstOrNull())) + changedLast(value)
+            is List<*> -> listOf(ArrayList(value + value.firstOrNull())) + changedLast(value) + turnedRound(value)
             is Map<*, *> -> otherMaps(value)
             else -> if (value.javaClass.isArray) listOf(longer(value)) else emptyList()
         }
@@ -136,12 +136,15 @@ class StateHashTest {
         private fun otherMaps(map: Map<*, *>): List<Any> {
             fun changed(change: MutableMap<Any?, Any?>.() -> Unit) = LinkedHashMap<Any?, Any?>(map).apply(change)
             val (key, value) = map.entries.firstOrNull() ?: return listOf(changed { put(1, 1f) })
-            return listOf(changed { remove(key) }, changed { put(others(key!!)[0], remove(key)) }) +
+            return listOf(changed { remove(key) }, changed { put(others(key!!).last(), remove(key)) }) +
                 others(value!!).filter { !isContract(value) }.map { other -> changed { put(key, other) } }
         }
 
-        private fun changedLast(list: List<*>): List<Any> =
-            list.lastOrNull()?.takeIf { it is Enum<*> || it is String }?.let(::others).orEmpty().map { ArrayList(list.dropLast(1) + it) }
+        private fun changedLast(list: List<*>): List<Any> = list.lastOrNull()?.takeIf {
+            it is Enum<*> || it is String || it is Int
+        }?.let(::others).orEmpty().map { ArrayList(list.dropLast(1) + it) }
+
+        private fun turnedRound(list: List<*>): List<Any> = if (list.size < 2) emptyList() else listOf(ArrayList(list.reversed()))
 
         private fun longer(array: Any): Any = java.lang.reflect.Array.newInstance(array.javaClass.componentType, sizeOf(array) + 1).also {
             @Suppress("SuspiciousSystemArraycopy")
