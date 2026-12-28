@@ -451,5 +451,7 @@
     <string name="inspector_record_print">Print</string>
     <!-- Inspector value: what a record is written on -->
     <string name="inspector_record_digital">Digital</string>
+    <!-- Inspector: shown in place of the rows when what was tapped could not be read -->
+    <string name="inspector_section_inspect_error">Could not read this</string>
     <!-- ==== End of Inspector ==== -->
 </resources>

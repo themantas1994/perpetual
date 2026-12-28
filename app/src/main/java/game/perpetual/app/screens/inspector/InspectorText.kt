@@ -21,6 +21,8 @@ internal object InspectorText {
         "plants" to R.string.inspector_section_plants,
         "records" to R.string.inspector_section_records,
         "people" to R.string.inspector_section_people,
+        // Sent with no rows by a session that could not read the view (spec 11.2)
+        "inspect_error" to R.string.inspector_section_inspect_error,
     )
 
     private val labels = mapOf(
@@ -116,9 +118,9 @@ internal object InspectorText {
     fun valueText(res: Resources, label: String, value: String, locale: Locale): String {
         value(label, value)?.let { return res.getString(it) }
         return when (label) {
-            "level" -> NumberFormat.getIntegerInstance(locale).format(value.toInt())
-            "mined" -> NumberFormat.getPercentInstance(locale).format(value.toInt() / 100.0)
-            else -> value
-        }
+            "level" -> value.toIntOrNull()?.let { NumberFormat.getIntegerInstance(locale).format(it) }
+            "mined" -> value.toIntOrNull()?.let { NumberFormat.getPercentInstance(locale).format(it / 100.0) }
+            else -> null
+        } ?: value
     }
 }

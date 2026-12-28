@@ -2,6 +2,7 @@ package game.perpetual.app.screens.inspector
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,6 +20,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -97,7 +99,8 @@ private fun InspectorRow(row: Row, select: (Ref) -> Unit) {
             LabelValue(label(row.label), value, Modifier.fillMaxWidth())
             LinearProgressIndicator(
                 progress = { if (row.max > 0f) (row.value / row.max).coerceIn(0f, 1f) else 0f },
-                modifier = Modifier.fillMaxWidth(),
+                // The value is read out already; the bar would add a percentage with no name
+                modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
                 drawStopIndicator = {},
             )
         }
@@ -108,11 +111,14 @@ private fun InspectorRow(row: Row, select: (Ref) -> Unit) {
     }
 }
 
-/** A name on the left and what it is on the right, read out as one. */
+/**
+ * A name on the left and what it is on the right, read out as one. Where both do not fit, as with large text (spec 10.11), the
+ * value goes on a line of its own, so that neither is squeezed.
+ */
 @Composable
 private fun LabelValue(name: String, value: String, modifier: Modifier) {
-    Line(modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    FlowRow(modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(name, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyMedium)
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
 }

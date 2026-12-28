@@ -1,5 +1,6 @@
 package game.perpetual.app.screens.inspector
 
+import android.content.res.Resources
 import game.perpetual.core.contracts.Deposit
 import game.perpetual.core.contracts.Record
 import game.perpetual.core.contracts.RecordMaterial
@@ -67,6 +68,21 @@ class InspectorTextTest {
         assertNull(InspectorText.label("nothing"))
         assertNull(InspectorText.value("flow", "nothing"))
         assertNull(InspectorText.value("material", "river"))
+    }
+
+    @Test
+    fun `the section of a view that could not be read has a string`() {
+        assertNotNull(InspectorText.section("inspect_error"))
+    }
+
+    @Test
+    fun `a level or a share that is not a whole number is shown as it is`() {
+        val res = Resources(null, null, null)
+        for (label in listOf("level", "mined")) {
+            assertEquals("2.5", InspectorText.valueText(res, label, "2.5", Locale.UK))
+            assertEquals("", InspectorText.valueText(res, label, "", Locale.UK))
+        }
+        assertEquals("40%", InspectorText.valueText(res, "mined", "40", Locale.UK))
     }
 
     @Test
