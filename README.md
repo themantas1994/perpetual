@@ -2,7 +2,7 @@
 
 A god-simulation for Android. Make a small two-dimensional world, fill it with life and people, then watch or change anything. Humans start as capable as animals; everything more comes from a tech tree. Perpetuals are reborn with all their memories.
 
-**Status:** the specification is written. The first build is in place: the project builds, the shared types and random numbers exist, and the app opens and shows its name. The simulation, the screens and the map are not built yet, so the game cannot be played. Nothing has been run or measured on a phone.
+**Status:** the specification is written. Built so far: the project and its checks; the shared types; the random numbers; the simulation's tick loop, snapshots and speed check (`core/engine`; the speed check runs stand-in people on this computer, not a real world); the world rules for air, fire, water, poison, warmth and plant growth, and the index of resources within reach (`core/world`); and the map view with its camera and gestures (`app/map`, which no session feeds yet). Not built yet: world generation and painting, the save format, the session that runs the simulation, the settings store, the screens, the tile inspector, and the life, people and knowledge of stages 2 to 4. The app still shows only its name, so the game cannot be played. Nothing has been measured on a phone.
 
 **Screenshot:** none yet. The first one comes with the stage 1 world screen.
 
@@ -32,7 +32,7 @@ The debug key is made on each computer. A debug APK built on another computer do
 | [docs/research/](docs/research/research-review.md) | Research and its review |
 | [docs/archive/](docs/archive/) | Earlier plans, replaced by the specification |
 | `core/` | The simulation: plain Kotlin, no Android code |
-| `app/` | The Android app: screens, map and session |
+| `app/` | The Android app: the map so far; the session, settings and screens are not built yet |
 | `tools/` | Command-line runs: soak, balance, tree check, desktop speed |
 | `benchmark/` | Speed tests on a real phone |
 | `assets/` | Game data (JSON) and art |
@@ -40,7 +40,7 @@ The debug key is made on each computer. A debug APK built on another computer do
 | [CHANGELOG.md](CHANGELOG.md) | What changed, release by release |
 | [.github/labels.yml](.github/labels.yml) | The issue and pull request labels |
 
-The folder layout is in [spec 14](docs/spec/14-repository.md). Each folder has a README with its purpose, what it may use and how to test it.
+The folder layout is in [spec 14](docs/spec/14-repository.md). The folders `app`, `core`, `tools`, `benchmark`, `assets` and `docs`, and each package folder of `core`, have a README: start there.
 
 ## Conduct and security
 Be kind to other people: see the [code of conduct](CODE_OF_CONDUCT.md). To report a security problem, follow [SECURITY.md](SECURITY.md); do not open a public issue for it.
