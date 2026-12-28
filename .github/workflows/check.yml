@@ -42,9 +42,9 @@ jobs:
       - name: Android lint
         run: ./gradlew :app:lintDebug
 
-      - name: Show failed tests on the pull request
-        if: failure()
-        run: python3 scripts/annotate-test-failures.py
+      - name: Show the test results on the pull request
+        if: always()
+        run: python3 scripts/report-tests.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
