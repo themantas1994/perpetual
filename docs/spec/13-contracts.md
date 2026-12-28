@@ -69,6 +69,7 @@ class World(val side: Int, val latitude: Float) {
     val materials = ArrayList<Material>(); val bodies = ArrayList<WaterBody>()
     val powered = ByteArray(tiles)   // ELECTRIC sets 30, EnvironmentSystem lowers it by 1 a day; a POWER_WORKS tile with powered > 0 supplies `power`
     val carrion = ByteArray(tiles); val carrionDays = ByteArray(tiles)   // food left by the dead and its age in days
+    val litByPerson = ByteArray(tiles)   // 1 while the fire on a tile was lit by a person or spread from one; else it is natural fire (5.3)
     val storms = ArrayList<Storm>()
     val holds = ArrayList<TileHold>()   // at most one per tile; saved in WRLD
     fun body(id: Int): WaterBody?   // body ids 1..200 are reused, so an id is not a position in `bodies`; a material's id is its position
