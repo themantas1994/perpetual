@@ -131,13 +131,23 @@ fun MessageBar(sender: CommandSender, modifier: Modifier = Modifier) {
     }
 }
 
-/** A message with one or two answers. */
+/** A message with one or two answers. [extra] is an action that leaves it open. */
 @Composable
-fun Notice(text: String, confirm: String, onConfirm: () -> Unit, dismiss: String? = null, onDismiss: () -> Unit = onConfirm) {
+fun Notice(
+    text: String,
+    confirm: String,
+    onConfirm: () -> Unit,
+    dismiss: String? = null,
+    onDismiss: () -> Unit = onConfirm,
+    extra: Pair<String, () -> Unit>? = null,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(text) },
         confirmButton = { TextButton(onConfirm) { Text(confirm) } },
-        dismissButton = dismiss?.let { { TextButton(onDismiss) { Text(it) } } },
+        dismissButton = {
+            if (extra != null) TextButton(extra.second) { Text(extra.first) }
+            if (dismiss != null) TextButton(onDismiss) { Text(dismiss) }
+        },
     )
 }

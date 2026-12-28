@@ -32,6 +32,8 @@ android {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
             isProfileable = true
+            // Names stay readable, so that a crash in a debug file can be read without the mapping of that build
+            proguardFiles("speed-rules.pro")
             matchingFallbacks += "release"
         }
     }

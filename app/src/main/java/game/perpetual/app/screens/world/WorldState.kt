@@ -11,7 +11,7 @@ import game.perpetual.core.contracts.Tick
 import game.perpetual.core.contracts.TileIndex
 
 /** The entries of the ☰ menu (spec 10.4). Only those that the caller offers are shown. */
-enum class WorldMenuItem { CHRONICLE, PEOPLE, TECH_TREE, WORLD_LAWS, MAP_MODES, SAVE, EXPORT, SETTINGS, HELP, HOME }
+enum class WorldMenuItem { CHRONICLE, PEOPLE, TECH_TREE, WORLD_LAWS, MAP_MODES, SAVE, EXPORT, SETTINGS, HELP, DEBUG_FILE, HOME }
 
 /**
  * A tool beside Look and Paint: Life, People, Events. [sheet] is drawn while the tool is on, and [onTap] gets the taps on the map.
@@ -77,19 +77,6 @@ class NewsTracker {
         last = newest
         return fresh
     }
-}
-
-/** The tiles of a round brush of [radius] around [centre], in the order of their index. */
-fun brushTiles(centre: TileIndex, radius: Int, side: Int): IntArray {
-    val cx = centre % side
-    val cy = centre / side
-    val tiles = ArrayList<Int>()
-    for (y in maxOf(0, cy - radius)..minOf(side - 1, cy + radius)) {
-        for (x in maxOf(0, cx - radius)..minOf(side - 1, cx + radius)) {
-            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= radius * radius) tiles += y * side + x
-        }
-    }
-    return tiles.toIntArray()
 }
 
 /** The layouts of spec 10.10, by the size of the window in dp. */

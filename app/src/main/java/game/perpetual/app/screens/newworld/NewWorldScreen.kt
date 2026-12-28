@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -49,6 +50,7 @@ import game.perpetual.app.ui.Choices
 import game.perpetual.app.ui.LabelledSlider
 import game.perpetual.app.ui.ScreenTitle
 import game.perpetual.app.ui.TouchSize
+import game.perpetual.app.ui.saveFailureText
 import game.perpetual.core.contracts.Deposit
 import java.util.Random
 import kotlin.math.roundToInt
@@ -62,7 +64,10 @@ private class NewWorldModel(session: SimSession, maker: WorldMaker, form: NewWor
 
 private fun randomSeed(): String = Random().nextInt(SEEDS).toString()
 
-/** The New World screen (spec 10.3). [onCreated] gets the slot of the new world, which is running by then. */
+/**
+ * The New World screen (spec 10.3). [onCreated] gets the slot of the new world, which is running by then. Without [people] the world
+ * gets none and the sliders for them are hidden.
+ */
 @Composable
 fun NewWorldScreen(
     session: SimSession,
@@ -70,18 +75,22 @@ fun NewWorldScreen(
     onCreated: (slot: String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    people: Boolean = true,
 ) {
     val context = LocalContext.current
     val defaultName = stringResource(R.string.newworld_default_name)
     val model = viewModel<NewWorldModel>(
         factory = viewModelFactory {
-            initializer { NewWorldModel(session, maker, NewWorldForm(name = defaultName, seed = randomSeed())) }
+            initializer {
+                val form = NewWorldForm(name = defaultName, seed = randomSeed())
+                NewWorldModel(session, maker, if (people) form else form.copy(founders = 0, perpetuals = 0))
+            }
         },
     )
     val lowMemory = remember {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).memoryClass < MIN_MEMORY_MB_FOR_LARGE
     }
-    NewWorldContent(model.state, lowMemory, onCreated, onBack, modifier)
+    NewWorldContent(model.state, lowMemory, onCreated, onBack, modifier, people)
 }
 
 @Composable
@@ -91,6 +100,7 @@ internal fun NewWorldContent(
     onCreated: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    people: Boolean = true,
 ) {
     val form = state.form
     var more by rememberSaveable { mutableStateOf(false) }
@@ -157,25 +167,34 @@ internal fun NewWorldContent(
             Text(stringResource(if (more) R.string.newworld_less else R.string.newworld_more))
         }
         if (more) MoreSettings(state)
-        LabelledSlider(
-            label = stringResource(R.string.newworld_people),
-            value = form.founders.toFloat(),
-            range = 0f..MAX_FOUNDERS.toFloat(),
-            valueText = stringResource(R.string.world_value_whole, form.founders),
-            onChange = { v -> state.change { it.copy(founders = v.roundToInt()) } },
-        )
-        LabelledSlider(
-            label = stringResource(R.string.newworld_perpetuals),
-            value = minOf(form.perpetuals, form.founders).toFloat(),
-            range = 0f..maxOf(form.founders, 1).toFloat(),
-            valueText = stringResource(R.string.world_value_whole, minOf(form.perpetuals, form.founders)),
-            onChange = { v -> state.change { it.copy(perpetuals = v.roundToInt()) } },
-        )
+        if (people) PeopleSettings(state)
         if (state.failed) Text(stringResource(R.string.newworld_failed))
+        state.refused?.let {
+            Text(stringResource(R.string.newworld_refused, saveFailureText(it)), color = MaterialTheme.colorScheme.error)
+        }
         Button(state::create, Modifier.fillMaxWidth().heightIn(min = TouchSize), enabled = form.valid) {
             Text(stringResource(R.string.newworld_create))
         }
     }
+}
+
+@Composable
+private fun PeopleSettings(state: NewWorldState) {
+    val form = state.form
+    LabelledSlider(
+        label = stringResource(R.string.newworld_people),
+        value = form.founders.toFloat(),
+        range = 0f..MAX_FOUNDERS.toFloat(),
+        valueText = stringResource(R.string.world_value_whole, form.founders),
+        onChange = { v -> state.change { it.copy(founders = v.roundToInt()) } },
+    )
+    LabelledSlider(
+        label = stringResource(R.string.newworld_perpetuals),
+        value = minOf(form.perpetuals, form.founders).toFloat(),
+        range = 0f..maxOf(form.founders, 1).toFloat(),
+        valueText = stringResource(R.string.world_value_whole, minOf(form.perpetuals, form.founders)),
+        onChange = { v -> state.change { it.copy(perpetuals = v.roundToInt()) } },
+    )
 }
 
 @Composable

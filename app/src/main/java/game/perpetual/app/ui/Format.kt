@@ -1,7 +1,10 @@
 package game.perpetual.app.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import game.perpetual.app.R
+import game.perpetual.app.session.SaveOutcome
 import game.perpetual.app.session.SaveSlot
 import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.Refusal
@@ -87,6 +90,16 @@ fun refusalText(reason: Refusal): Int = when (reason) {
     Refusal.NOTHING_TO_AFFECT -> R.string.world_refused_nothing_to_affect
     Refusal.NO_OXYGEN_FOR_FIRE -> R.string.world_refused_no_oxygen_for_fire
     Refusal.NOTHING_TO_UNDO -> R.string.world_refused_nothing_to_undo
+}
+
+private const val BYTES_PER_MB = 1_000_000L
+
+/** Why a save failed and, if it is known, how much room it needs. */
+@Composable
+fun saveFailureText(failure: SaveOutcome.Failed): String {
+    val reason = stringResource(saveErrorText(failure.reason))
+    if (failure.bytesNeeded <= 0) return reason
+    return reason + "\n" + stringResource(R.string.world_space_needed, (failure.bytesNeeded + BYTES_PER_MB - 1) / BYTES_PER_MB)
 }
 
 @StringRes
