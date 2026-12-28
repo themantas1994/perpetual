@@ -1,0 +1,207 @@
+package game.perpetual.app
+
+import android.content.Context
+import android.os.Process
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import game.perpetual.app.screens.button
+import game.perpetual.app.screens.inspector.INSPECTOR_LIST
+import game.perpetual.app.screens.laws.AirValue
+import game.perpetual.app.screens.text
+import game.perpetual.app.session.Speed
+import game.perpetual.app.session.ThreadedSimSession
+import game.perpetual.app.ui.yearOf
+import game.perpetual.core.contracts.SimState
+import game.perpetual.core.contracts.TileIndex
+import game.perpetual.core.fixtures.stateHash
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.FixMethodOrder
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+import java.io.File
+
+/**
+ * T-UI-1 without people: new world, run, inspect, edit, save, the process is killed, continue. [ProcessDeathTest] says how the two
+ * tests come to have a killed process between them.
+ */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class StageOneStoryTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private val files = ApplicationProvider.getApplicationContext<Context>().filesDir
+    private val worlds = File(files, "worlds")
+    private val note = File(files, "stage-one-story")
+
+    private fun ActivityScenario<MainActivity>.game(): GameModel {
+        lateinit var game: GameModel
+        onActivity { game = it.game }
+        return game
+    }
+
+    private fun <T> ThreadedSimSession.read(what: (SimState) -> T): T = runBlocking { query { s, _ -> what(s) } }
+
+    private fun waitFor(what: SemanticsMatcher) =
+        compose.waitUntil("${what.description} is on the screen", LONG) { compose.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun click(id: Int) {
+        waitFor(button(id))
+        compose.onNode(button(id)).performScrollTo().performClick()
+    }
+
+    /** For what stands beside the map or in a dialog and cannot scroll. */
+    private fun press(id: Int) {
+        waitFor(button(id))
+        compose.onNode(button(id)).performClick()
+    }
+
+    private fun menu(id: Int) {
+        compose.onNodeWithContentDescription(text(R.string.world_menu)).performClick()
+        click(id)
+        compose.waitForIdle()
+    }
+
+    private val map get() = compose.onNodeWithContentDescription(text(R.string.world_map))
+
+    private fun waitForTheMap(game: GameModel) {
+        waitFor(hasContentDescription(text(R.string.world_map)))
+        compose.waitUntil(LONG) { game.session!!.latest.get() != null }
+        compose.waitForIdle()
+        Thread.sleep(500) // the map learns of its world with the next frame
+        compose.waitForIdle()
+    }
+
+    private fun inspectTheMiddle(title: String) {
+        map.performTouchInput { click(center) }
+        compose.waitUntil("the inspector opens", LONG) { compose.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(INSPECTOR_LIST).assertIsDisplayed()
+        press(R.string.inspector_close)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun step1_aWorldIsMadeRunInspectedEditedAndSaved() {
+        worlds.deleteRecursively()
+        ActivityScenario.launch(MainActivity::class.java).use { app ->
+            val game = app.game()
+            val session = game.session!!
+
+            // New world
+            click(R.string.home_new_world)
+            waitFor(hasText(text(R.string.newworld_name)))
+            compose.onNodeWithText(text(R.string.newworld_people), substring = true).assertDoesNotExist()
+            compose.onNodeWithText(text(R.string.newworld_name)).performTextReplacement(NAME)
+            compose.onNodeWithText(text(R.string.newworld_seed)).performTextReplacement("20260101")
+            compose.onNodeWithText("128").performScrollTo().performClick()
+            click(R.string.newworld_create)
+            waitForTheMap(game)
+            assertEquals(128, session.read { it.world.side })
+
+            // Run
+            compose.onNodeWithContentDescription(text(R.string.world_speed_max_label)).performClick()
+            compose.waitUntil("a year has passed", LONG) { session.latest.get()!!.tick > 400 }
+            compose.onNodeWithContentDescription(text(R.string.world_speed_pause_label)).performClick()
+            compose.waitUntil(LONG) { session.status.value.speed == Speed.PAUSED }
+
+            // The world and the place survive a rotation
+            app.recreate()
+            assertSame(game, app.game())
+            waitForTheMap(game)
+
+            // Paint land
+            press(R.string.world_tool_paint)
+            waitFor(hasText(MATERIAL))
+            compose.onNodeWithText(MATERIAL).performScrollTo().performClick()
+            map.performTouchInput { click(center) }
+            compose.waitUntil("the stroke is painted", LONG) { session.read { it.world.material[MIDDLE].toInt() == 7 } }
+            assertEquals(0, session.read { it.world.water[MIDDLE].toInt() })
+
+            // Paint water beside it
+            click(R.string.world_paint_water)
+            click(R.string.laws_new_water)
+            press(R.string.world_make)
+            compose.waitForIdle()
+            val made = session.read { s -> s.world.bodies.maxOf { it.id } }
+            map.performTouchInput { click(center + Offset(width / 4f, 0f)) }
+            compose.waitUntil("the water is painted", LONG) { session.read { s -> s.world.water.any { it.toInt() and 0xFF == made } } }
+            click(R.string.world_done)
+            compose.waitForIdle()
+
+            // Inspect
+            inspectTheMiddle(MATERIAL)
+
+            // The air
+            menu(R.string.laws_title)
+            waitFor(hasText(text(R.string.laws_oxygen), substring = true))
+            compose.onNodeWithTag(AirValue.OXYGEN.name).performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
+            compose.waitUntil("the oxygen is lower", LONG) { session.read { it.world.airBase.oxygen == 4f } }
+            compose.onNodeWithContentDescription(text(R.string.settings_back)).performClick()
+            waitForTheMap(game)
+
+            // Save, and leave as the system would
+            menu(R.string.world_menu_save)
+            waitFor(hasText(text(R.string.world_saved)))
+            compose.onNodeWithText(text(R.string.home_ok)).performClick()
+            note.writeText("${Process.myPid()} ${session.read { "${it.tick} ${stateHash(it)}" }}")
+            app.moveToState(Lifecycle.State.CREATED)
+            assertEquals(1, worlds.list().orEmpty().count { it.startsWith("w-") && it.endsWith(".ppw") })
+        }
+    }
+
+    @Test
+    fun step2_itContinuesAfterTheProcessWasKilled() {
+        val (process, tick, hash) = note.readText().split(" ")
+        note.delete()
+        assertNotEquals(process, "${Process.myPid()}")
+        ActivityScenario.launch(MainActivity::class.java).use { app ->
+            val game = app.game()
+            val session = game.session!!
+            waitFor(hasText(text(R.string.home_continue)))
+            compose.onNodeWithText(text(R.string.home_continue_world, NAME, yearOf(tick.toInt()))).assertIsDisplayed().performClick()
+            waitForTheMap(game)
+
+            assertEquals("$tick $hash", session.read { "${it.tick} ${stateHash(it)}" })
+            inspectTheMiddle(MATERIAL)
+
+            compose.onNodeWithContentDescription(text(R.string.world_speed_month_label)).performClick()
+            compose.waitUntil("time goes on", LONG) { session.latest.get()!!.tick > tick.toInt() }
+
+            menu(R.string.world_menu_home)
+            waitFor(hasText(text(R.string.home_new_world)))
+            assertTrue(worlds.list().orEmpty().isNotEmpty())
+        }
+        worlds.deleteRecursively()
+    }
+
+    private companion object {
+        const val NAME = "Story"
+        const val MATERIAL = "Granite"
+        const val MIDDLE: TileIndex = 64 * 128 + 64
+        const val LONG = 60_000L
+    }
+}

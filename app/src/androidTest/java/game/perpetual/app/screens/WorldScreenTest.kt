@@ -2,21 +2,26 @@ package game.perpetual.app.screens
 
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import game.perpetual.app.R
 import game.perpetual.app.fake.FakeSession
 import game.perpetual.app.fake.FakeSettings
+import game.perpetual.app.map.MapCamera
 import game.perpetual.app.map.MapTool
 import game.perpetual.app.screens.world.ExtraTool
 import game.perpetual.app.screens.world.WorldMenuItem
@@ -53,9 +58,13 @@ class WorldScreenTest {
     private val did = ArrayList<String>()
     private val life = ExtraTool(R.string.world_menu_people, MapTool.PLACE, { _, _ -> }, { _, _ -> })
 
+    private val camera = MapCamera()
+
     private fun show(menu: Set<WorldMenuItem> = WorldMenuItem.entries.toSet(), picker: FakePicker = FakePicker(null)) = compose.setContent {
         picker.Around {
-            WorldScreen(session, FakeSettings(), "w-a", { did += "home" }, { did += it.name }, menu = menu, extraTools = listOf(life))
+            WorldScreen(session, FakeSettings(), "w-a", {
+                did += "home"
+            }, { did += it.name }, menu = menu, extraTools = listOf(life), camera = camera)
         }
     }
 
@@ -127,6 +136,31 @@ class WorldScreenTest {
         compose.back()
         assertEquals(listOf("save w-a", "stop"), session.calls)
         assertEquals(listOf("home"), did)
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    fun aTapWithThePaintToolPaintsOnceAndWithoutAToolItInspects() {
+        session.latest.set(snapshot())
+        show()
+        compose.waitUntil(10_000) { camera.view != null }
+        val map = compose.onNodeWithContentDescription(text(R.string.world_map))
+        compose.onNode(button(R.string.world_tool_paint)).performClick()
+        compose.waitForIdle()
+        map.performTouchInput { click(center) }
+        compose.waitUntil(10_000) { session.sent.isNotEmpty() }
+        compose.waitForIdle()
+        assertEquals(1, session.sent.size)
+        assertTrue(camera.centre in (session.sent.single() as Command.Paint).tiles)
+        assertEquals(emptyList<String>(), session.calls)
+
+        compose.onNode(button(R.string.world_tool_look)).performClick()
+        compose.waitForIdle()
+        map.performTouchInput { click(center) }
+        compose.waitUntil(10_000) { session.calls.isNotEmpty() }
+        map.performCustomAccessibilityActionWithLabel(text(R.string.world_what_is_here))
+        assertEquals(List(2) { "select ${Ref.Tile(camera.centre)}" }, session.calls)
+        assertEquals(1, session.sent.size)
     }
 
     @Test
@@ -246,6 +280,8 @@ class WorldScreenTest {
         session.status.value = SessionStatus(Speed.PAUSED, Heat.SEVERE, 30, crashedAt = 365)
         show()
         compose.onNodeWithText(text(R.string.world_crashed, 2)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.debug_file)).performClick()
+        assertEquals(listOf("DEBUG_FILE"), did)
         compose.onNodeWithText(text(R.string.world_reopen_autosave)).performClick()
         compose.onNodeWithText(text(R.string.world_crashed, 2) + "\n" + text(R.string.world_reopen_failed)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.world_menu_home)).performClick()

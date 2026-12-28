@@ -2,6 +2,7 @@ package game.perpetual.app.logging
 
 import android.app.ActivityManager
 import android.content.Context
+import android.os.StatFs
 import game.perpetual.app.session.SaveSlot
 import game.perpetual.app.session.SaveStore
 import game.perpetual.app.session.SessionStatus
@@ -54,7 +55,7 @@ class PhoneState(
                 screenWidth = screen.widthPixels,
                 screenHeight = screen.heightPixels,
                 densityDpi = screen.densityDpi,
-                freeSpace = context.filesDir.usableSpace,
+                freeSpace = StatFs(context.filesDir.path).availableBytes,
             )
         }
     }

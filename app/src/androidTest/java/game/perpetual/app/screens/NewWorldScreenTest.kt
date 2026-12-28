@@ -17,9 +17,14 @@ import game.perpetual.app.screens.newworld.NewWorldContent
 import game.perpetual.app.screens.newworld.NewWorldForm
 import game.perpetual.app.screens.newworld.NewWorldState
 import game.perpetual.app.screens.newworld.WorldMaker
+import game.perpetual.app.session.Heat
+import game.perpetual.app.session.SaveOutcome
+import game.perpetual.app.session.SessionStatus
+import game.perpetual.app.session.Speed
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.WorldSpec
 import game.perpetual.core.fixtures.makeState
+import game.perpetual.core.save.SaveError
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.MainScope
 import org.junit.Assert.assertEquals
@@ -96,6 +101,24 @@ class NewWorldScreenTest {
         made.complete(Unit)
         compose.waitForIdle()
         assertEquals(listOf("created"), did)
+    }
+
+    @Test
+    fun whenTheOpenWorldHasToStayTheReasonIsShown() {
+        val full = object : FakeSession() {
+            override fun start(state: SimState) {
+                val failed = SaveOutcome.Failed(SaveError.IO, bytesNeeded = 3_000_000)
+                status.value = SessionStatus(Speed.PAUSED, Heat.NONE, 60, saveFailed = failed)
+            }
+        }
+        val refused = NewWorldState(full, maker, MainScope(), NewWorldForm(name = "Home", seed = "1"))
+        made.complete(Unit)
+        compose.setContent { NewWorldContent(refused, lowMemory = false, { did += "created" }, {}) }
+        compose.onNode(button(R.string.newworld_create)).performScrollTo().performClick()
+        compose.waitForIdle()
+        val why = text(R.string.world_save_error_io) + "\n" + text(R.string.world_space_needed, 3)
+        compose.onNodeWithText(text(R.string.newworld_refused, why)).performScrollTo().assertIsDisplayed()
+        assertEquals(emptyList<String>(), did)
     }
 
     @Test

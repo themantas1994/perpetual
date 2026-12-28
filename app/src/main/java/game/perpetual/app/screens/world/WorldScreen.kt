@@ -323,8 +323,10 @@ fun WorldScreen(
                     val under = if (layout == WorldLayout.PHONE) inspector ?: sheet else sheet
                     under?.invoke(Modifier.fillMaxWidth().heightIn(max = halfHeight))
                 }
+                // 8 dp between the two rows of buttons (spec 10.11)
+                val bar = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
                 FlowRow(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    bar,
                     horizontalArrangement = if (layout == WorldLayout.SIDEWAYS) Arrangement.Start else Arrangement.SpaceEvenly,
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -336,7 +338,7 @@ fun WorldScreen(
                     if (hud != null && showRate(status.speed, rate)) Text(stringResource(R.string.world_rate, rate))
                 }
                 if (layout != WorldLayout.WIDE) {
-                    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    FlowRow(bar, horizontalArrangement = Arrangement.SpaceEvenly) {
                         toolButtons { choice, label -> ModeButton(stringResource(label), choice == tool) { setTool(choice) } }
                     }
                 }
