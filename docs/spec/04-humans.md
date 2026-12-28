@@ -48,7 +48,7 @@ One **food** feeds one adult for one day. Children under 12 eat `0.4 + 0.05 × a
 Foraging (instinct `eat`): `1.5 × min(1, edibleBiomass/50) × (edible value/5)` food per adult-day, from tiles within 3, removing 2 biomass per food. Infants under 2 are fed by their mother (+0.3 food), or by any adult woman in the settlement if she dies, at 50% survival per year.
 
 ## 4.4 Settlements
-A settlement is a group with a shared home tile. Fields: id, name, home tile, language id, language split tick, `stock` (amount per good), `hearthLit`, `toolLevel`, `machinePower`, `order` 0–100, founders, founded tick.
+A settlement is a group with a shared home tile. Fields: id, name, home tile, language id, language split tick, `stock` (amount per good), `hearthLit`, `toolLevel`, `order` 0–100, founders, founded tick, trust in other settlements, and the help that its people's work gives (`Aid` in [13](13-contracts.md); `machinePower` is `Aid.MACHINES`).
 
 **Goods:** `food, water, wood, stone, fibre, hide, clay, sand, copper, tin, lead, iron, preciousMetal, lodestone, sulfur, saltpetre, coal, oil, bauxite, uranium, tools, medicine`.
 
@@ -74,7 +74,7 @@ utility(purpose) = need(purpose) * worth(purpose) + noise(0..5)
 | warmth | cold; +20 when night warmth < 4 | 1.2 |
 | shelter | 60 if no home; 100 − home condition otherwise | 0.6 |
 | health | 100 − health, or that of a bonded person or patient in the settlement | 0.9 |
-| safety | 90 if a hunter or attacker within 3; else 100 × recent violence rate | 1.0 |
+| safety | 90 if a dangerous wild animal (3.4) with energy below 40, or a human attacker, is within 3 tiles and the person is not on their own home tile; else 100 × `violenceRate` (4.14) | 1.0 |
 | travel | 40 if home is starving; 15 × curiosity otherwise | 0.5 |
 | make | 50 if tools < 1 per adult; else 25 | 0.5 |
 | record | 20 + 10 × scribes' share | 0.4 |
@@ -83,6 +83,8 @@ utility(purpose) = need(purpose) * worth(purpose) + noise(0..5)
 | power | 40 if any power user in the settlement lacks `power` | 0.5 |
 
 Then, among actions that serve the purpose, are known, are allowed by age (4.7) and have their resources within reach, pick the highest effect `E`. Skilled people stay with their trade: utility × (1 + skill/200) for the purpose of their best skill. If no known action fits, use the instinct for that purpose (eat, drink, shelterNatural, flee, fightBody, callOut, imitate, move) or rest.
+
+The instinct `flee` goes to the person's own home if they can reach it that day, else straight away from the danger. Someone hurt by an animal plans again the same day, because `hurt` clears their purpose. The blocks near hungry dangerous animals are marked once a tick, distance is measured only there, and nothing of it is saved.
 
 A due pregnancy or a child under 5 keeps the mother within 5 tiles of home.
 
@@ -105,18 +107,18 @@ Doing an action raises `did:<action>` by 1 per day of work and practises its nod
 Body strength factor: 0 at birth, rising in a line to 1 at 18; 1 to 40; falling in a line to 0.5 at 90 and 0.3 at 110. It multiplies output of physical modes. A node's `minAge` must be reached before its actions can be done (2, 6 or 12 in the data). Work starts at 6 at the body factor.
 
 ## 4.8 The twelve purposes in numbers
-`serves` in the tree says **when** an action is chosen; `mode` says **what it does**. A person-day of each mode does the following. `E` is from 4.6.
+`serves` in the tree says **when** an action is chosen; `mode` says **what it does**. A person-day of each mode does the following. `E` is from 4.6. Help for a whole settlement is gathered during the day and works from the next day on, for as long as `Aid` says.
 
 | Mode | Effect per person-day |
 |---|---|
 | `HARVEST_ANIMAL` | Needs a target within `speed` 4 (fish: water within 3). Success `min(0.9, 0.12 × E × (1 + tracking bonus))`. Yields `size × 8` food (butcher known; ×0.4 if not) and `size/2` hide. Injury chance `0.02 × temper/5` |
-| `FARM` | Works a field site (made by `sowField`, needs `soil`). One worker tends `2 × E` fields. A field yields at harvest, once a year: `365 × 3 × growthFactor × (0.6 + 0.1 × E)` food. `gatherSeed` alone gives `1.2 × E` food from wild plants. `fertilise` takes 20 fatigue off `2 × E` fields. Harvest adds 25 fatigue; a rested field loses 20 a year |
-| `HERD` | One herder keeps `15 × E` tame animals. Yields 0.15 food per size point per animal per day as milk or meat |
+| `FARM` | Works a field site (made by `sowField`, needs `soil`). Tending and harvest: below this table. `gatherSeed` alone gives `1.2 × E` food from wild plants. `fertilise` takes 20 fatigue off `2 × E` fields. |
+| `HERD` | One herder keeps `15 × E` tame animals and tames more while there are fewer (3.6). Yields 0.15 food per size point per animal per day as milk or meat |
 | `PREPARE` | Food prepared for `10 × E` people that day feeds ×1.2 (cook ×1.3) and cooked or pasteurised food halves food illness. Best one counts |
 | `PRESERVE` | Treats `20 × E` food: spoilage of treated food = `8% / (1 + E)` per day |
 | `CARRY` | Moves `10 × E` units of any good within reach to the store; carries water for `10 × E` people, so the settlement can live up to `5 + 2E` tiles from fresh water |
 | `TRACK` | Raises the settlement's hunting success by `0.05 × E` that day (tracking bonus) |
-| `TRADE` | Meets a settlement within reach × 3. Swaps up to `5 × E` units: each side gives the good it has most days of and gets the one it lacks most, minerals first when neither lacks food. +2 trust. Both see each other's visible nodes |
+| `TRADE` | Meets a settlement within reach × 3. Swaps up to `5 × E` units: each side gives the good it has most days of and gets the one it lacks most, minerals first when neither lacks food. +2 trust; trust never falls. The trader and one person there each try `learn` once, with the imitation chance (5.7), on one visible node the other settlement knows |
 | `SUPPLY_WATER` | Builds a well (10 days / E, needs moisture ≥ 20 or water within 5) or channel (3 days / E per tile, joined to fresh water; `desalt` accepts salt water). Fresh water for 200 × E people |
 | `CLEAN_WATER` | Cuts `waterHarm` and water-borne disease for `100 × E` people by `1 − 1/(1 + E)` |
 | `FIRE` | Keeps the hearth lit (+1.5 warmth; `light` also adds 10% work time). `lightFire` starts one in 1 day; without it a hearth must be fetched from a burning tile. `carryFire` moves a lit hearth up to 20 tiles |
@@ -125,19 +127,19 @@ Body strength factor: 0 at birth, rising in a line to 1 at 18; 1 to 40; falling 
 | `BUILD_AID` | Building speed ×(1 + 0.2 × E) for the settlement that day |
 | `HABITAT` | Sends up to 10 × E people off-world for 100 days: they need no local air, water or warmth but use 3 food a day. They still count towards 10,000 |
 | `RESHAPE` | Turns the least fertile land tile within reach into Loam, 200 worker-days / E |
-| `TREAT` | One patient per day: health +`4 × E`; lethality of their infection × `1/(1 + 0.3E)`; wound −`10 × E`. Uses 0.2 medicine from `edible` plants. `operate` without `sterilise` risks infection 10% |
+| `TREAT` | One patient per day: health +`4 × E`; lethality of their infection × `1/(1 + 0.3E)`; wound −`10 × E`. Uses 0.2 medicine from `edible` plants. `operate` without `sterilise` risks infection 10%, which costs 20 health, cause `DISEASE` (T) |
 | `PREVENT` | Transmission in the settlement × `1/(1 + 0.15 × E)` that month. `vaccinate` makes `5 × E` people immune to one strain |
-| `MIDWIFE` | Childbirth death chance × `1/(1 + E)` |
+| `MIDWIFE` | Childbirth death chance × `1/(1 + E)` (4.11). The work itself only practises |
 | `CLEAN_AIR` | Taint −`E` on 9 tiles; air poison and carbon dioxide move back to base by `0.00005 × E` |
 | `SLOW_AGEING` | Old-age hazard × 0.5 for `5 × E` people for a year. **Never raises the maximum age** |
 | `ARM` | Fight power of the user = `1 + E`. Needs its materials in store |
-| `GUARD` | Animal and human attacks on the settlement × `1/(1 + 0.3 × E)`; `fortify` makes a wall site that keeps this without labour |
+| `GUARD` | Animal attacks (3.4) and raids (4.14) on the settlement × `1/(1 + 0.3 × G)`, where `G` is the larger of the day's best GUARD `E` and the highest `siteLevel` of a wall site within 5 tiles of home. `fortify` makes that wall site, which needs no further labour |
 | `ORDER` | `order` +E, up to 100. Dispute violence × `(1 − order/125)` |
-| `FORESEE` | Warned settlements lose half as much to drought and flood. `keepSeasons` +10% harvest. `steerWeather` ends or starts a drought or storm within reach |
+| `FORESEE` | Warned settlements lose half as much to drought (see tending, below) and flood: for 30 days, tiles within 5 of the settlement's home take half the flood damage, and records there half the wear. `keepSeasons` +10% harvest. `steerWeather` ends or starts a drought or storm within reach |
 | `CROSS_WATER` | Allows water travel: `raft`, `paddle` 3 tiles from land; `sail`, `buildBoat` 15; `buildShip` 60; others unlimited. Speed `6 × E^0.5` tiles a day. Drowning chance per day `0.004 / E` |
 | `MOVE_FAST` | Travel speed × `(1 + E/2)`; `navigate` and `map` stop lost targets and add 50% to travel range |
 | `BUILD_WAY` | Road site: 5 worker-days / E per tile; movement ×2 on it. Bridge or tunnel: 30 / E per tile; crosses water or hardness ≥ 7 |
-| `SPACE` | A mission: 50 people-days, 20 oil, 20 bauxite. Success `min(0.98, 0.5 + 0.05 × E)`. Success is a chronicle event and +20 study for the crew's nodes; `mineSpace` returns 50 iron and 5 preciousMetal; failure kills the crew of up to 3 when crewed |
+| `SPACE` | A mission: 50 people-days, 20 oil, 20 bauxite. Success `min(0.98, 0.5 + 0.05 × E)`. Success is a chronicle event and +20 study days for each of the crew; `mineSpace` returns 50 iron and 5 preciousMetal; failure kills the crew of up to 3 when crewed |
 | `EXTRACT` | `2 × E × 2/(1 + hardness/2)` units per day of stone, clay, sand or a mineral from tiles within reach, raising `mined`. `mine` tiles have accident chance 0.0005 per day |
 | `CRAFT` | `0.5 × E` tools from 0.2 wood, stone, fibre, hide or clay |
 | `SMELT` | `1.0 × E` tools from 0.2 metal and 0.5 fuel (wood or coal) |
@@ -148,13 +150,20 @@ Body strength factor: 0 at birth, rising in a line to 1 at 18; 1 to 40; falling 
 | `TALK` | Teaches one pupil (5.7); company need −30 for listeners |
 | `CLASS` | Teaches up to `5 × E` pupils at once |
 | `BROADCAST` | Every literate or linked person in the settlement gets a 0.2% × E chance per day to learn one node the sender knows |
-| `STUDY` | +E "study days" (5.6): raises discovery chance for nodes that need the studied one |
+| `STUDY` | +E study days for the person (5.6). They raise that person's discovery chance for every node |
 | `COMPUTE` | As STUDY × 2, and `machinePower` +E |
 | `FUEL_MAKE` | 1 wood or coal → `1.5 × E` fuel units as coal; oil refined ×E |
 | `MACHINE` | `machinePower` +`E` while its driver is present (animals, river, wind, or fuel 0.5 a day) |
 | `ELECTRIC` | Builds and runs a power works (200 worker-days / E). While fed it supplies the `power` tag and `machinePower` +`3 × E` |
 
-`toolLevel = min(10, 4 × log10(1 + 10 × tools/adults))`. Tools wear 0.2% per day. `machinePower` resets each day and is summed again.
+**Tending and harvest (`FARM`).** The harvest window is days 240–269 of the year in the north half and 58–87 in the south half (halves as in 2.4).
+- Outside the window each person-day of `FARM` adds 1 to `tended` on up to `2 × E` fields and sets their `siteLevel` to the worker's rounded `E`, at most 10.
+- Inside the window `FARM` adds nothing to `tended`. It harvests up to `2 × E` fields with `tended` ≥ 30 a day, each giving `365 × 3 × growthFactor × (0.6 + 0.1 × siteLevel) × min(1, tended/180)` food (T), adding 25 fatigue and setting `tended` to 0. So a field yields at most once a year.
+- On the last day of the window, after the day's work, `SettlementSystem` sets `tended` to 0 on every field: a crop not harvested by then is lost.
+- On the day before the window (day 239, or 57 in the south half), a field with `tended` 0 has had no work since the last window: it counts as rested and loses 20 fatigue. No other day gives rest.
+- For a warned settlement in a drought, moisture counts as halfway between its value and 50.
+
+`toolLevel = min(10, 4 × log10(1 + 10 × tools/adults))`. Tools wear 0.2% per day. `machinePower` is summed anew each day and holds for the next.
 
 **Settlement decay:** home and wall sites lose 0.02 condition per day, ×3 with acid water beside them; `make` or `shelter` work restores 5 × E.
 
@@ -221,7 +230,7 @@ Each person keeps up to 16 bonds: other id, kind (`PARENT, CHILD, PARTNER, FRIEN
 - **Chance per day:** `0.004 × (2 × average fertility) × foodFactor × conceptionFactor(living + unborn)`.
   `foodFactor = clamp((80 − hunger)/50, 0, 1)`; `conceptionFactor(n) = clamp((10,000 − n)/2,000, 0, 1)`, so 8,000 → 1, 9,000 → 0.5, 10,000 → 0.
 - **Pregnancy** lasts 270 days. Each counts as one person at once. Twins (1.2%) are decided at conception and count as two; at 9,999 only one is allowed.
-- **Childbirth death** of the mother: 1.2% × MIDWIFE factor × TREAT factor of the best healer. Newborn death 4% × the same factors.
+- **Childbirth death** of the mother: 1.2% × MIDWIFE factor × TREAT factor, each from the best `bestEffect` among living members on that day. Newborn death 4% × the same factors.
 - If the mother dies before 240 days, the unborn die. After that the child lives with chance 0.5 if `operate` is known in the settlement, else 0.1.
 - The cap is checked in one place: `PopulationCap.tryReserve(count)`. Birth moves a reservation to a living slot; death releases it. Player placement uses the same call.
 
@@ -234,11 +243,20 @@ Causes: `HUNGER, THIRST, COLD, HEAT, POISON, SUFFOCATION, DISEASE, ACCIDENT, VIO
 | Suffocation | Oxygen below 3: −(10 + 10 × (3 − oxygen)) health |
 | Poison | Land: −`1.5 × max(0, poisonAt − poisonMax)`. Air: −`2 × max(0, air.poison − poisonMax)`. Water: −`20 × waterHarm` when drunk |
 | Disease | 4.13 |
-| Accident | 0.00001 base; ×5 mining, ×4 hunting, ×3 building; ×0.5 with `order` over 50. Three in four cause a wound (30–80 health) instead of death. Also drowning and fire |
+| Accident | 0.00001 base; ×5 mining, ×4 hunting, ×3 building; ×0.5 with `order` over 50. Three in four cause a wound (30–80 health) instead of death. Also drowning, fire and attacks by animals (3.4) |
 | Violence | 4.14 |
 | Childbirth | 4.11 |
-| Age | Chance `0.00012 × e^(0.075 × years) / 365 × care`; `care` = `1/(1 + 0.15 × best TREAT E)`, at least 0.3, × 0.5 with SLOW_AGEING. At `maxAgeYears`, death is certain. Zero for Perpetuals |
+| Age | Chance `0.00012 × e^(0.075 × years) / 365 × care`; `care` = `1/(1 + 0.15 × best TREAT E)` (the best `bestEffect` among living members on that day), at least 0.3, × 0.5 with SLOW_AGEING. At `maxAgeYears`, death is certain. Zero for Perpetuals |
 | God | Player command |
+
+**Suffocation, heat and poison.** `LifecycleSystem` (B5) applies these to every living person once a day, through `hurt`:
+- `SUFFOCATION`: if oxygen is below 3, `10 + 10 × (3 − oxygen)`.
+- `HEAT`: `6 × max(0, effectiveWarmth − warmthMax − cooling)`. `cooling` is 0 without a home, 0.5 in a home, and 2 in a home if a living member of the settlement can do `chill` now (`canDo`).
+- `POISON`, from land and air: `1.5 × max(0, poisonAt − poisonMax) + 2 × max(0, air.poison − poisonMax)`.
+
+`warmthMax` and `poisonMax` are the person's own tolerances. A person who is away (`awayUntil` > tick) takes none of these, nor cold, thirst or lung illness.
+`POISON` from water, `20 × waterHarm` reduced by `CLEAN_WATER`, is applied by `BehaviourSystem` (B2) when the person drinks. Lung illness (4.13) is applied by `DiseaseSystem` (B6) and comes on top of the air poison above.
+`LifecycleSystem` also gives back the daily health of 4.3.
 
 Yearly death chance from age alone: about 0.2% at 40, 2.3% at 70, 10% at 90, 46% at 110.
 
@@ -247,15 +265,16 @@ Up to 8 strains at once. A strain has: name, route (`CONTACT, WATER, ANIMAL, FOO
 - **New strains**, per settlement per day: `0.00001 × members × (route factor)`: CONTACT ×crowding (`people in block/60`), WATER ×(1 + 5 × waterHarm) and ×2 without `drain`, ANIMAL ×(tame animals + rats)/20, FOOD ×spoiled food.
 - **Catching it:** each day per susceptible person: `1 − (1 − spread × prevention)^(sick contacts, at most 5)`; contacts are drawn from the same block.
 - **While sick:** −1 health a day, output × 0.5, and a daily chance of death of `lethality / days × (1.3 − 0.6 × endurance) × TREAT factor` (× 3 under age 5).
-- **After:** immune to that strain.
+- **After:** immune to that strain. A strain nobody carries is removed, and that slot of `immuneUntil` is cleared for all.
 - Milkers have half the chance of catching ANIMAL strains.
 - **Epidemic:** at least 5 people and 10% of a settlement sick.
-- Air poison above 1 causes lung illness: 0.1% per point per day, not catching.
+- Air poison above 1 causes lung illness: 0.1% per point per day, not catching. It costs 10 health at once, cause `POISON`.
 
 ## 4.14 Violence
 Checked per settlement every 10 days, for `members/20` random pairs:
 `p = 0.02 × temper × (1 + hunger/50) × (1 − bond/100) × (1 − order/125)`; ×3 if they are from different settlements and one lacks food.
 A dispute becomes a fight if a second roll passes at `temper × 0.3`. Fight power = `strength × body factor × (1 + ARM E)`. The loser loses `30 × winner/loser power` health (max 100), the winner a third of that. Both get violence memories; witnesses get the exposure `violenceSeen`.
+**Violence rate:** `violenceRate` loses 1/30 a day; each fight adds 2/members, up to 1. Animal attacks count neither here nor as `violenceSeen` nor as disputes.
 **Raids:** a settlement with average hunger over 60, within 15 tiles of one with food, not at +20 trust, raids with chance 1% per day × average temper. Up to 20 fighters a side; winners take up to 30% of the food. There is no larger war system.
 
 ## 4.15 Memories
@@ -278,6 +297,7 @@ A memory: tick, kind, other id, tile, tag, feeling −100 to 100, weight 0–100
 | PARTNERED | 70 | +60 |
 
 Ordinary people: weight falls by `3 × (1.5 − memory)` per year, except weight 90+. At most 100 are kept; the lightest go first. Perpetuals: no fading, no limit.
+`JOURNEY`: on reaching a target over 20 tiles from the settlement's home, or when the settlement moves that far.
 Memories change behaviour: a place with total feeling below −100 is avoided as a target; above +100 preferred.
 Text is built by the app from the kind and its values, in simple sentences: "Year 212, spring. My daughter Ireka was born by the east river."
 
@@ -287,3 +307,19 @@ Text is built by the app from the kind and its values, in simple sentences: "Yea
 - Understanding between two languages of one root: `max(0.2, 1 − yearsApart/800)`; different roots 0.2. After 5 years in a settlement a person speaks its language fully.
 - Understanding multiplies teaching chance. Reading a record needs understanding of at least 0.5.
 - Reborn Perpetuals keep every language they spoke.
+
+## 4.17 Who does what
+Where two parts touch the same thing, one system does it. The letters are the assignments of [15](15-build-plan.md).
+
+| Effect | Done by |
+|---|---|
+| Fire and flood on plants, sites, people and animals (2.6, 2.8) | `EnvironmentSystem` (A3), before people move |
+| All wear of records, fire and flood included (5.10) | `TransferSystem` (B11) only |
+| Acid on stone and metal sites (2.3) | `EnvironmentSystem` (A3) |
+| Attacks by animals (3.4), harm and event included | `NatureSystem` (B1) |
+| Safety and `flee` (4.5) / guarding and walls (4.8) / raids with the same `G` (4.14) | B2 / B3 / B6 |
+| Yearly and daily site decay (4.8) | `SettlementSystem` (B2) |
+| Hunger and thirst down (eating, sharing, drinking, water harm); choosing homes; the rest of fields and the end of the harvest window | `BehaviourSystem` and `SettlementSystem` (B2) |
+| All needs up; fatigue, cold and company; harm at 100; suffocation, heat, poison of land and air (4.12); daily health back (4.3); clothing wear (3/730 a day) | `LifecycleSystem` (B5) |
+| Partners, daily bond drift, family bonds from BIRTH, ending bonds on DEATH | `MemorySystem` (B8) |
+| Bonds: healing +10 / teaching +5 / famine sharing +8 / dispute −15 | B3 / B11 / B2 / B6 |

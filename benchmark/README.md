@@ -10,4 +10,6 @@ Speed tests on a real phone.
 | Built by | A1, C2 |
 | Test with | a connected phone |
 
-**Status:** empty. No code yet.
+Run with `./gradlew :benchmark:connectedSpeedAndroidTest`. The tests start the app's `speed` build, or time `:core` directly.
+
+**Status:** one example of each kind, `StartBenchmark` and `RandomBenchmark`. Nothing has been measured on a phone.

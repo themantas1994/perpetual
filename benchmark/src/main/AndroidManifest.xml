@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Lets the tests see and start the app -->
+    <queries>
+        <package android:name="game.perpetual.app" />
+    </queries>
+</manifest>

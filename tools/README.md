@@ -10,4 +10,7 @@ Command-line runs on a computer.
 | Built by | A1, B9, C3 |
 | Test with | the tools themselves |
 
-**Status:** empty. No code yet.
+Run a command with `./gradlew :tools:run --args="soak --years 500"`. The commands are `speed`, `soak`, `balance` and `treecheck`, each
+in its own package.
+
+**Status:** the commands only say who builds them.

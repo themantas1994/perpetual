@@ -1,0 +1,58 @@
+# Runs on every push and pull request: style, banned calls, build, tests on the computer, lint (spec 14.6)
+# Not here yet: the tech tree check, which comes with B9
+name: check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Banned calls in :core
+        run: |
+          scripts/check-banned-calls.sh
+          scripts/test-check-banned-calls.sh
+      - name: Kotlin style
+        run: ./gradlew ktlintCheck
+      - name: Build
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleSpeed :benchmark:assemble :tools:assemble
+      # The saved cache then holds the emulator's test runner too. Without this every instrumented run asks Maven Central for it,
+      # which refuses when it gets too many requests
+      - name: Fetch what the emulator tests need
+        run: ./gradlew :app:connectedDebugAndroidTest --dry-run
+      - name: Test :core
+        run: ./gradlew :core:test
+      - name: Test :app and :tools
+        run: ./gradlew :app:testDebugUnitTest :tools:test
+      - name: Android lint
+        run: ./gradlew :app:lintDebug
+
+      - name: Show the test results on the pull request
+        if: always()
+        run: python3 scripts/report-tests.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: check-reports
+          path: "*/build/reports/"
+          if-no-files-found: ignore
+          retention-days: 14

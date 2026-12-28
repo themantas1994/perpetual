@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every text of the app, with a comment that says where it shows (spec 10.13). Names: screen_part_meaning.
+     Each screen has its own section. Keep to yours: several people work in this file at once. -->
+<resources>
+    <!-- The name under the icon and on the start screen -->
+    <string name="app_name">Perpetual</string>
+
+    <!-- ==== Home ==== -->
+
+    <!-- ==== New World ==== -->
+
+    <!-- ==== World ==== -->
+
+    <!-- ==== World laws ==== -->
+
+    <!-- ==== Settings ==== -->
+
+    <!-- ==== Inspector ==== -->
+
+</resources>

@@ -27,6 +27,7 @@ Owner package: `core.god`. Each power is a `Command` (types in [13](13-contracts
 | `RemoveSoul(soul)` | Deletes a waiting soul | `NOT_FOUND`, `SOUL_NOT_WAITING` |
 | `RemoveRecord(id)` | Destroys a record | `NOT_FOUND` |
 | `EditSite(tile, type, level, condition)` | Places, changes or removes (type 0) a site | `ON_WATER`, `VALUE_OUT_OF_RANGE`; bridge only on water |
+| `EditTile(tile, moisture, fatigue, taint, hold)` | Sets any of the three on a land tile. With `hold`, `EnvironmentSystem` puts those values back at the end of its update every day, so a later system moves them for one day at most; nothing runs when no tile is held. Without `hold`, any hold on the tile is released, the values are set once, and moisture drifts back to what weather and water give (2.6) while pollution fades as usual. No values and no `hold` only releases. A hold does nothing while the tile is under water. Shown to the player only when tile editing is on (11.3) | `OUT_OF_MAP`, `ON_WATER`, `VALUE_OUT_OF_RANGE` (0–100) |
 | `EditSettlement(id, patch)` | Name, stock, order | `NOT_FOUND`, `VALUE_OUT_OF_RANGE` |
 | `Disaster(kind, tile, radius 1–20)` | See 8.2 | `NOTHING_TO_AFFECT`, `NO_OXYGEN_FOR_FIRE`, `VALUE_OUT_OF_RANGE` |
 | `UndoPaint` | Restores the last paint stroke (2.12) | `NOTHING_TO_UNDO` |
@@ -41,7 +42,7 @@ Owner package: `core.god`. Each power is a `Command` (types in [13](13-contracts
 | `STORM` | A storm at the place for 3 days: 3 lightning strikes a day, moisture +30, sites −10 a day |
 | `DROUGHT` | World-wide drought for 120 days (radius ignored, and the screen says so) |
 | `FLOOD` | Land in the radius within 3 of water floods for 5 days |
-| `FIRE` | Lights every tile in the radius that can burn. Tiles that cannot are skipped |
+| `FIRE` | Lights every tile in the radius that can burn. Tiles that cannot are skipped. It counts as natural fire (2.8) |
 | `DISEASE` | A new random strain infects up to 5 people in the radius |
 | `CALM` | Ends storms and drought and puts out fires in the radius |
 

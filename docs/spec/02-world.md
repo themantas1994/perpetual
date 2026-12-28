@@ -84,7 +84,7 @@ A body has a name, a kind and four properties (0–10).
 |---|---|
 | `salt` | 6+ is salt water. Above 3 it cannot quench thirst and adds 10 thirst per drink; halves growth on tiles beside it when 6+ |
 | `poison` | Harms drinkers and water life |
-| `acid` | Above 3 kills fish; wears records and stone or metal sites within 1 tile by `acid × 0.05` condition per day |
+| `acid` | Above 3 kills fish; wears records and stone or metal sites within 1 tile by `acid × 0.05` condition per day (sites here, records in 5.10) |
 | `nourishment` | Stands in for fertility for water plants; fish support scales with it |
 | `kind`: `RIVER`, `LAKE`, `SEA` | Rivers turn mills and flood; lakes flood; sea does neither. Shown to the player as "Flow" |
 
@@ -122,7 +122,7 @@ target = 9*rain*droughtFactor + (water of salt ≤ 3 within 3 tiles ? 30 : 0) + 
 moisture += clamp(target − moisture, −15, 15);  clamp 0..100
 ```
 - **Drought:** on day 1 of each year, chance `0.04 + 0.04 × max(0, 5 − rain)` (T), lasting 120 days with `droughtFactor = 0.4`.
-- **Flood:** each day each river or lake body floods with chance `0.0015 × max(0, rain − 4)^1.5` (T). Tiles within 1 of a random stretch of 20 body tiles (within 2 when rain is 8+) get `floodDays = 5`. Each flooded tile: fire out, fatigue −20, site condition −20, records condition −30, 0.5% daily drowning chance for people who stay (they try to leave).
+- **Flood:** each day each river or lake body floods with chance `0.0015 × max(0, rain − 4)^1.5` (T). Tiles within 1 of a random stretch of 20 body tiles (within 2 when rain is 8+) get `floodDays = 5`. Each flooded tile: fire out, fatigue −20, site condition −20, records condition −30, 0.5% daily drowning chance for people who stay (they try to leave). Tiles within 5 of the home of a warned settlement (4.8 `FORESEE`) take half of this damage. The wear of records is applied in 5.10.
 
 ## 2.7 Storms and wind
 - Storm chance per day `0.01 × rain`. It has a random centre, radius 6 and one lightning strike. Fires inside it are put out with chance 0.5.
@@ -132,10 +132,12 @@ moisture += clamp(target − moisture, −15, 15);  clamp 0..100
 ```
 canBurn(t) = water[t]==0 && floodDays[t]==0 && oxygen ≥ 5 && fuelAt(t) ≥ 1
 ```
-- **Start:** lightning lights its tile if it can burn and moisture < 60; people (action `lightFire`, or arson in violence); the player.
+- **Start:** lightning lights its tile if it can burn and moisture < 60; people (action `lightFire`, or arson in violence); the player. `ignite` on a tile that already burns changes nothing and returns false.
+- **Who lit it:** `byPerson = true` is only for people: `lightFire` where it lights a tile, and arson. A fire lit by the player (`Disaster(FIRE)`, or lightning from `Disaster(STORM)`) is not lit by a person: `litByPerson` is 0, and it raises `naturalFire` (5.3). A fire that spreads passes its own `litByPerson` on.
 - **Length:** `fireDays = 1 + floor(fuelAt/2)`, capped at 10.
 - **Spread:** each day to each of 8 neighbours that can burn: `0.08 × fuelAt(n)/5 × (oxygen−4)/3 × (1 − moisture(n)/100)`, doubled when windy, capped at 0.6 (T).
 - **Effect per day:** plants on the tile ×0.4; site condition −25; records −50; anyone on the tile loses 25 health and flees.
+- **Order:** fire and flood harm people and animals before they move, with `hurt(…, ACCIDENT, …)`, so fleeing comes after the harm.
 - **End:** time runs out, fuel falls below 1, flood, or oxygen falls below 5 (out that day everywhere).
 - When a fire ends, the tile gains 0.05 taint per fuel point and fatigue −10 (ash).
 
@@ -161,8 +163,8 @@ Input: `WorldSpec(seed, side, seaLevel 0..1 = 0.45, latitude = 2, richness = 1.0
 3. **Rivers:** `side/16` sources from the top 15% of heights, at least 12 tiles apart. Each walks to the lowest unvisited neighbour until it meets water or an edge; if it is stuck for 30 steps, end it as a 9-tile lake. Tiles become a `RIVER` body. Joining rivers share the first one's body.
 4. **Base land:** second noise `w` for wetness plus nearness to water. Height above 0.85: Granite, or Basalt where a third noise > 0.6. Above 0.7: Limestone or Gravel. Within 1 of sea: Sand. Within 2 of a river or lake: Clay (30%), Black soil (40%), else Loam. Elsewhere: Loam, with Peat where `w` > 0.8 and Sand where `w` < 0.2.
 5. **Special rock:** for each of materials 9–23, place `n` patches, `n` = Poisson(`mean × (side/192)² × richness`), using a random blob of radius 1–4. Means (T): flint 6, obsidian 2, copper 4, tin 2, lead-silver 3, gold 2, ironstone 5, bog iron 3, lodestone 1.5, sulfur 2, saltpetre 2, coal 4, oil 3, bauxite 2, uranium 1. Rock types prefer height > 0.5; bog iron, saltpetre, oil and bauxite prefer lower land. Counts can be zero: a world without tin or lodestone is allowed.
-6. **Life:** seed plants (3.3) and animals (3.4), then run 5 years of nature only.
-7. **People:** the New World screen places 0–60 founders (default 30, 2 of them Perpetual) on the best tile: fresh water within 3, edible biomass, no poison.
+6. **Life:** seed plants (3.3) and animals (3.4), then run 5 years of nature only. `tick` is not set back afterwards.
+7. **People:** after those 5 years, the New World screen places 0–60 founders (default 30, 2 of them Perpetual) on the best tile: fresh water within 3, edible biomass, no poison.
 
 `richness` 0–3 is a player setting. The start is not altered to guarantee any mineral. The New World screen lists which deposits exist.
 

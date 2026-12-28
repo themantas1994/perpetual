@@ -47,6 +47,8 @@ None of these stops wave 0 or 1.
 5. **Play account:** personal or organisation, and will the game be free or paid?
 6. **Tech tree:** do you want the 180 judgement-only changes checked against sources before stage 5? That is a separate research task.
 
+**Answered on 2026-12-28:** question 2, the phone: a Samsung Galaxy S22 Ultra, European model. The targets in 9.8 stay as written for the Pixel 6a, so a pass on this phone does not prove them for that one. Tiles (G1 against 8.4): an `EditTile` command, offered only when the player turns it on.
+
 ## 16.3 Unverified
 **Never run or measured**
 - No code exists. Every speed, memory, size and time figure is a target or estimate.

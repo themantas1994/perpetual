@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 10 and 11. Worlds can pass the 25 MB limit and would then stop the backup of the settings too (spec 9.7). -->
+<full-backup-content>
+    <exclude
+        domain="file"
+        path="worlds/" />
+</full-backup-content>

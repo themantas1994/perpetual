@@ -8,6 +8,11 @@ indent_style = space
 indent_size = 4
 max_line_length = 140
 
+[*.{kt,kts}]
+# The official Kotlin style (spec 14.2)
+ktlint_code_style = intellij_idea
+ktlint_function_naming_ignore_when_annotated_with = Composable
+
 [*.{yml,yaml,json,md}]
 indent_size = 2
 

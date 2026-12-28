@@ -49,13 +49,8 @@ No dependency injection library, image loader, database or analytics. Objects ar
 
 **Hand-over:** three `Snapshot` buffers. The simulation fills a free one, then swaps it in with an atomic reference; the renderer takes the newest. No locks during a tick. Commands and queries go through a `LinkedBlockingQueue`; answers come back on a coroutine channel.
 
-```kotlin
-class SimSession(tree: TechTree, scope: CoroutineScope) {
-    val latest: AtomicReference<Snapshot>; val inspect: StateFlow<InspectView?>; val status: StateFlow<SessionStatus>
-    fun start(state: SimState); fun setSpeed(s: Speed); fun send(c: Command, onResult: (CommandResult) -> Unit)
-    fun select(ref: Ref?); suspend fun save(slot: String): SaveOutcome; suspend fun load(slot: String): SaveOutcome; fun stop() }
-enum class Speed { PAUSED, DAY, WEEK, MONTH, MAX }       // 0, 1, 7, 30 ticks a second, unlimited
-```
+`SimSession`, `Speed`, the save types and the settings types are declared in [13.3](13-contracts.md). The speeds are 0, 1, 7 and 30 ticks a second, and unlimited.
+
 The loop runs ticks against a clock; if it falls behind, it does not try to catch up. The real rate is shown ("30 → 18 days/s"). A snapshot is made at most 30 times a second.
 
 ## 9.5 Rendering
@@ -88,9 +83,10 @@ then chunks: id (4 letters) | uncompressedLength u32 | storedLength u32 | CRC32 
 end chunk "DONE"
 ```
 - All numbers big-endian. **Header:** world name, tick, seed, side, people, game version, tree version, saved-at time, node ids in order, action ids in order. It can be read without loading the world, for the slot list.
-- **Chunks:** `WRLD` tiles, materials, bodies, air; `LIFE` species, plants, animals; `HUMN` people; `MIND` memories, bonds; `SOUL` souls and queue; `SETL` settlements, records, strains; `CHRN` chronicle; `RAND` random states; `SEED` world spec.
+- **Chunks:** `WRLD` tiles (`tended` included), materials, bodies, air; `LIFE` species, plants, animals; `HUMN` people; `MIND` memories, bonds; `SOUL` souls and queue; `SETL` settlements, `languages`, `jobs`, records, strains; `CHRN` chronicle, `events`, `years`, `nodeState`, `pins`; `RAND` random states; `SEED` world spec, `name`, `tick`, `nextId`, `unborn`, `firstKnown`.
 - **Versions:** `formatVersion` starts at 1. Each change adds a function `migrateNtoN+1` and a sample save in the tests. Newer than the app → `TOO_NEW`, not opened. All older versions stay supported from 1.0.
-- **Tree changes:** nodes and actions are matched by id. Unknown ones are dropped and listed to the player.
+- **Tree changes:** nodes and actions are matched by id, also in `Job.action`, `nodeState` and `doing`. Unknown ones are dropped and listed to the player; a job with an unknown action is dropped.
+- `keep` is written with `events`, not in the chronicle, where it is always true.
 - **Damage:** any bad magic, length or CRC → `DAMAGED`; then `.bak` is offered. The open world is never touched until loading has fully succeeded.
 - Limits when reading: a chunk over 200 MB or a count over the hard limits → `DAMAGED`.
 - **Export and import** use the system file picker (`ACTION_CREATE_DOCUMENT`, `ACTION_OPEN_DOCUMENT`), so no storage permission is needed.

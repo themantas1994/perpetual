@@ -34,6 +34,7 @@
 | `pauseOnEvent` | first discoveries off, Perpetual death on, last person dies on | each on or off |
 | `confirmEndLife` | on | |
 | `tutorialDone` | no | |
+| `tileEditing` | off | on, off. Offers the tile inspector's edit controls (8.1 `EditTile`) |
 
 World settings (size, seed, latitude, richness) belong to the save, not here.
 
