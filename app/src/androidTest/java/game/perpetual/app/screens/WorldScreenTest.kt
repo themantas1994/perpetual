@@ -1,0 +1,214 @@
+package game.perpetual.app.screens
+
+import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import game.perpetual.app.R
+import game.perpetual.app.fake.FakeSession
+import game.perpetual.app.fake.FakeSettings
+import game.perpetual.app.map.MapTool
+import game.perpetual.app.screens.world.ExtraTool
+import game.perpetual.app.screens.world.WorldMenuItem
+import game.perpetual.app.screens.world.WorldScreen
+import game.perpetual.app.session.Heat
+import game.perpetual.app.session.SaveOutcome
+import game.perpetual.app.session.SessionStatus
+import game.perpetual.app.session.Speed
+import game.perpetual.core.contracts.Command
+import game.perpetual.core.contracts.CommandResult
+import game.perpetual.core.contracts.EventKind
+import game.perpetual.core.contracts.Refusal
+import game.perpetual.core.contracts.SimEvent
+import game.perpetual.core.contracts.Snapshot
+import game.perpetual.core.contracts.WorldStats
+import game.perpetual.core.save.SaveError
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class WorldScreenTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val session = FakeSession()
+    private val did = ArrayList<String>()
+    private val life = ExtraTool(R.string.world_menu_people, MapTool.PLACE, { _, _ -> }, { _, _ -> })
+
+    private fun show(menu: Set<WorldMenuItem> = WorldMenuItem.entries.toSet(), picker: FakePicker = FakePicker(null)) = compose.setContent {
+        picker.Around {
+            WorldScreen(session, FakeSettings(), "w-a", { did += "home" }, { did += it.name }, menu = menu, extraTools = listOf(life))
+        }
+    }
+
+    private fun menu(id: Int) {
+        compose.onNodeWithContentDescription(text(R.string.world_menu)).performClick()
+        compose.onNode(button(id)).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun snapshot(vararg news: SimEvent) = Snapshot(16).also {
+        it.tick = 211 * 365 + 100
+        it.stats = WorldStats(4102, 0, 2, 0, 11_300, 0, 0)
+        it.news = news.toList()
+    }
+
+    @Test
+    fun theSpeedBarSetsAndShowsTheSpeed() {
+        show()
+        for ((speed, label) in listOf(
+            Speed.DAY to R.string.world_speed_day_label,
+            Speed.WEEK to R.string.world_speed_week_label,
+            Speed.MONTH to R.string.world_speed_month_label,
+            Speed.MAX to R.string.world_speed_max_label,
+            Speed.PAUSED to R.string.world_speed_pause_label,
+        )) {
+            compose.onNodeWithContentDescription(text(label)).performClick().assertIsSelected()
+                .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            assertEquals(speed, session.status.value.speed)
+        }
+    }
+
+    @Test
+    fun theDateAndTheCountsAreShownWithZoomButtons() {
+        session.latest.set(snapshot())
+        show()
+        compose.onNodeWithText(text(R.string.world_date, 212, text(R.string.world_season_spring))).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.world_stat_people_label, 4102)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.world_stat_perpetuals_label, 2)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.world_stat_animals_label, 11_300)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.world_zoom_in)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.world_zoom_out)).performClick()
+    }
+
+    @Test
+    fun newNewsIsShownForAWhile() {
+        session.latest.set(snapshot())
+        show()
+        compose.waitForIdle()
+        session.latest.set(snapshot(SimEvent(1, EventKind.EXTINCTION, tile = 3)))
+        compose.mainClock.advanceTimeBy(300)
+        val line = text(R.string.world_news, EventKind.EXTINCTION.name)
+        compose.onNodeWithText(line).assertIsDisplayed().performClick()
+        compose.mainClock.advanceTimeBy(4_500)
+        compose.onNodeWithText(line).assertDoesNotExist()
+    }
+
+    @Test
+    fun toolsTurnOnAndBackTurnsThemOffThenLeaves() {
+        show()
+        compose.onNode(button(R.string.world_tool_paint)).performClick()
+        compose.onNodeWithText(text(R.string.world_painting)).assertIsDisplayed()
+        compose.onNode(button(R.string.world_menu_people)).performClick()
+        compose.onNodeWithText(text(R.string.world_placing)).assertIsDisplayed()
+        compose.onNode(button(R.string.world_tool_look)).performClick()
+        compose.onNodeWithText(text(R.string.world_placing)).assertDoesNotExist()
+        compose.onNode(button(R.string.world_tool_paint)).performClick()
+        compose.back()
+        compose.onNodeWithText(text(R.string.world_painting)).assertDoesNotExist()
+        compose.back()
+        assertEquals(listOf("save w-a", "stop"), session.calls)
+        assertEquals(listOf("home"), did)
+    }
+
+    @Test
+    fun aRefusedCommandShowsItsReason() {
+        session.result = CommandResult.Refused(Refusal.NOTHING_TO_UNDO)
+        show()
+        compose.onNode(button(R.string.world_tool_paint)).performClick()
+        compose.onNode(button(R.string.world_undo)).performScrollTo().performClick()
+        assertEquals(listOf<Command>(Command.UndoPaint), session.sent)
+        compose.onNodeWithText(text(R.string.world_refused_nothing_to_undo)).assertIsDisplayed().performClick()
+        compose.onNodeWithText(text(R.string.world_refused_nothing_to_undo)).assertDoesNotExist()
+    }
+
+    @Test
+    fun menuEntriesOpenSaveAndLeave() {
+        show()
+        for (id in listOf(
+            R.string.world_menu_chronicle,
+            R.string.world_menu_tech_tree,
+            R.string.laws_title,
+            R.string.settings_title,
+            R.string.world_menu_help,
+        )) {
+            menu(id)
+        }
+        // The extra tool is called People too, so the menu's entry comes second
+        compose.onNodeWithContentDescription(text(R.string.world_menu)).performClick()
+        compose.onAllNodes(button(R.string.world_menu_people)).apply { get(fetchSemanticsNodes().lastIndex).performClick() }
+        compose.waitForIdle()
+        assertEquals(listOf("CHRONICLE", "TECH_TREE", "WORLD_LAWS", "SETTINGS", "HELP", "PEOPLE"), did)
+        menu(R.string.world_menu_save)
+        compose.onNodeWithText(text(R.string.world_saved)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.home_ok)).performClick()
+        menu(R.string.world_menu_home)
+        assertEquals(listOf("save w-a", "save w-a", "stop"), session.calls)
+    }
+
+    @Test
+    fun entriesWithNothingBehindThemAreLeftOut() {
+        show(menu = setOf(WorldMenuItem.HOME))
+        compose.onNodeWithContentDescription(text(R.string.world_menu)).performClick()
+        compose.onNodeWithText(text(R.string.world_menu_chronicle)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.world_menu_home)).assertIsDisplayed()
+    }
+
+    @Test
+    fun mapModesAreSet() {
+        show()
+        menu(R.string.world_menu_map_modes)
+        compose.onNode(button(R.string.world_mode_deposit)).performScrollTo().performClick()
+        compose.onNode(button(R.string.newworld_deposit_tin)).performScrollTo().performClick()
+        compose.onNode(button(R.string.world_done)).performClick()
+        assertEquals(listOf("setMapMode DEPOSIT COPPER", "setMapMode DEPOSIT TIN"), session.calls)
+    }
+
+    @Test
+    fun theWorldIsExported() {
+        val file = File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "export.ppw")
+        val picker = FakePicker(Uri.fromFile(file))
+        show(picker = picker)
+        menu(R.string.world_menu_export)
+        compose.waitUntil(5_000) { "export" in session.calls }
+        assertEquals(listOf<Any?>("w-a.ppw"), picker.asked)
+        file.delete()
+    }
+
+    @Test
+    fun aFailedSaveKeepsTheWorldOpen() {
+        session.outcome = SaveOutcome.Failed(SaveError.IO, bytesNeeded = 3_000_000)
+        show()
+        menu(R.string.world_menu_home)
+        compose.onNodeWithText(
+            text(R.string.world_save_failed, text(R.string.world_save_error_io)) + "\n" + text(R.string.world_space_needed, 3),
+        ).assertIsDisplayed()
+        assertTrue(did.isEmpty())
+    }
+
+    @Test
+    fun aWorldThatStoppedIsNotSaved() {
+        session.status.value = SessionStatus(Speed.PAUSED, Heat.SEVERE, 30, crashedAt = 365)
+        show()
+        compose.onNodeWithText(text(R.string.world_crashed, 2)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.world_reopen_autosave)).performClick()
+        compose.onNodeWithText(text(R.string.world_crashed, 2) + "\n" + text(R.string.world_reopen_failed)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.world_menu_home)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("stop"), session.calls)
+    }
+}

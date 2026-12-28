@@ -6,14 +6,305 @@
     <string name="app_name">Perpetual</string>
 
     <!-- ==== Home ==== -->
+    <!-- Start screen and saved worlds -->
+    <string name="home_continue">▶ Continue</string>
+    <!-- World name and year, under Continue -->
+    <string name="home_continue_world">"%1$s" Y %2$d</string>
+    <string name="home_new_world">＋ New world</string>
+    <string name="home_saved_worlds">▤ Saved worlds</string>
+    <string name="home_settings">⚙ Settings</string>
+    <string name="home_help">\? Help</string>
+    <!-- Title of the list of saved worlds -->
+    <string name="home_saved_worlds_title">Saved worlds</string>
+    <string name="home_import">Import a world from a file</string>
+    <string name="home_no_saves">There are no saved worlds yet.</string>
+    <!-- A saved world: name, year, people -->
+    <string name="home_save_line">%1$s · year %2$d · people: %3$d</string>
+    <!-- A save that cannot be read: its file name -->
+    <string name="home_unreadable_save">Cannot be read: %1$s</string>
+    <!-- After loading, when something was dropped: the list of it -->
+    <string name="home_dropped">These are not known to this version and were left out:
+%1$s</string>
+    <!-- Answers in dialogs -->
+    <string name="home_ok">OK</string>
+    <string name="home_cancel">Cancel</string>
+    <string name="home_open_backup">Open the backup</string>
 
     <!-- ==== New World ==== -->
+    <string name="newworld_title">New world</string>
+    <string name="newworld_default_name">My world</string>
+    <string name="newworld_name">Name</string>
+    <string name="newworld_seed">Seed</string>
+    <!-- Button that picks another seed -->
+    <string name="newworld_random_seed">⟳ Another</string>
+    <string name="newworld_size">Size</string>
+    <string name="newworld_low_memory">This device has little memory. A world of 256 may run badly or stop.</string>
+    <string name="newworld_start">Start</string>
+    <string name="newworld_start_random">Random</string>
+    <string name="newworld_start_blank">Blank</string>
+    <string name="newworld_preview">Preview of the land</string>
+    <string name="newworld_preview_wait">Drawing the land…</string>
+    <!-- Lists of deposit names -->
+    <string name="newworld_deposits">Deposits: %1$s</string>
+    <string name="newworld_deposits_none">None: %1$s</string>
+    <string name="newworld_more">▸ More: sea, latitude, richness, air</string>
+    <string name="newworld_less">▾ Less</string>
+    <string name="newworld_sea">Sea</string>
+    <string name="newworld_percent">%1$d %%</string>
+    <string name="newworld_latitude">Latitude</string>
+    <string name="newworld_richness">Richness</string>
+    <string name="newworld_people">People</string>
+    <string name="newworld_perpetuals">Perpetuals</string>
+    <string name="newworld_create">Create</string>
+    <string name="newworld_creating">Making the world…</string>
+    <string name="newworld_failed">The world could not be made.</string>
+    <!-- Deposits under the ground -->
+    <string name="newworld_deposit_copper">copper</string>
+    <string name="newworld_deposit_tin">tin</string>
+    <string name="newworld_deposit_lead">lead</string>
+    <string name="newworld_deposit_iron">iron</string>
+    <string name="newworld_deposit_precious_metal">gold and silver</string>
+    <string name="newworld_deposit_lodestone">lodestone</string>
+    <string name="newworld_deposit_sulfur">sulphur</string>
+    <string name="newworld_deposit_saltpetre">saltpetre</string>
+    <string name="newworld_deposit_coal">coal</string>
+    <string name="newworld_deposit_oil">oil</string>
+    <string name="newworld_deposit_bauxite">bauxite</string>
+    <string name="newworld_deposit_uranium">uranium</string>
 
     <!-- ==== World ==== -->
+    <!-- Signs on the menu and zoom buttons, which a screen reader does not read -->
+    <string name="world_menu_sign">☰</string>
+    <string name="world_zoom_in_sign">+</string>
+    <string name="world_zoom_out_sign">−</string>
+    <!-- A whole number on a slider or a choice -->
+    <string name="world_value_whole">%1$d</string>
+    <!-- Top line of the map: year and season -->
+    <string name="world_date">Y %1$d %2$s</string>
+    <string name="world_season_spring">Spring</string>
+    <string name="world_season_summer">Summer</string>
+    <string name="world_season_autumn">Autumn</string>
+    <string name="world_season_winter">Winter</string>
+    <!-- Counts under the date, and what a screen reader says for each -->
+    <string name="world_stat_people">👥 %1$,d</string>
+    <string name="world_stat_people_label">People: %1$,d</string>
+    <string name="world_stat_perpetuals">∞ %1$,d</string>
+    <string name="world_stat_perpetuals_label">Perpetuals: %1$,d</string>
+    <string name="world_stat_animals">🐾 %1$,d</string>
+    <string name="world_stat_animals_label">Animals: %1$,d</string>
+    <string name="world_menu">Menu</string>
+    <string name="world_menu_chronicle">Chronicle</string>
+    <string name="world_menu_people">People</string>
+    <string name="world_menu_tech_tree">Tech tree</string>
+    <string name="world_menu_map_modes">Map modes</string>
+    <string name="world_menu_save">Save</string>
+    <string name="world_menu_export">Export</string>
+    <string name="world_menu_help">Help</string>
+    <string name="world_menu_home">Home</string>
+    <string name="world_zoom_in">Zoom in</string>
+    <string name="world_zoom_out">Zoom out</string>
+    <!-- The line that shows new chronicle entries -->
+    <string name="world_news">news: %1$s</string>
+    <!-- Speed buttons and what a screen reader says -->
+    <string name="world_speed_pause">⏸</string>
+    <string name="world_speed_day">1</string>
+    <string name="world_speed_week">7</string>
+    <string name="world_speed_month">30</string>
+    <string name="world_speed_max">MAX</string>
+    <string name="world_speed_pause_label">Pause</string>
+    <string name="world_speed_day_label">One day a second</string>
+    <string name="world_speed_week_label">7 days a second</string>
+    <string name="world_speed_month_label">30 days a second</string>
+    <string name="world_speed_max_label">As fast as possible</string>
+    <!-- The real speed in days a second -->
+    <string name="world_rate">%1$.0f/s</string>
+    <string name="world_tool_look">Look</string>
+    <string name="world_tool_paint">Paint</string>
+    <!-- Red banners while a tool is on -->
+    <string name="world_painting">Painting</string>
+    <string name="world_placing">Placing</string>
+    <string name="world_heat_notice">The device is very hot, so time runs slowly.</string>
+    <!-- Paint sheet -->
+    <string name="world_paint_land">Land</string>
+    <string name="world_paint_water">Water</string>
+    <string name="world_paint_plants">Plants</string>
+    <string name="world_remove_water">Remove water</string>
+    <!-- Name of new water: kind and number -->
+    <string name="world_new_water_name">%1$s %2$d</string>
+    <string name="world_make">Make</string>
+    <string name="world_erase_plants">Erase plants</string>
+    <string name="world_plant_amount">Amount</string>
+    <string name="world_brush">Brush</string>
+    <string name="world_undo">Undo</string>
+    <string name="world_undo_note">Undo puts back land and water. It does not bring back the dead.</string>
+    <string name="world_done">Done</string>
+    <string name="world_choose_water">Choose or make water first.</string>
+    <string name="world_choose_plant">Choose a plant first.</string>
+    <!-- A slider: name and value -->
+    <string name="world_slider_label">%1$s: %2$s</string>
+    <string name="world_value_decimal">%1$.1f</string>
+    <!-- Map modes -->
+    <string name="world_mode_normal">Normal</string>
+    <string name="world_mode_fertility">Fertility</string>
+    <string name="world_mode_poison">Poison</string>
+    <string name="world_mode_moisture">Moisture</string>
+    <string name="world_mode_warmth">Warmth</string>
+    <string name="world_mode_settlements">Settlements</string>
+    <string name="world_mode_knowledge">Knowledge</string>
+    <string name="world_mode_deposit">Deposit</string>
+    <!-- Saving and errors -->
+    <string name="world_saved">The world is saved.</string>
+    <string name="world_export_failed">The world could not be exported.</string>
+    <string name="world_save_failed">Could not save. %1$s</string>
+    <string name="world_space_needed">Free at least %1$d MB.</string>
+    <string name="world_crashed">Something went wrong in year %1$d.</string>
+    <string name="world_reopen_autosave">Reopen last autosave</string>
+    <string name="world_reopen_failed">There is no autosave that can be opened.</string>
+    <string name="world_save_error_not_a_save">This file is not a saved world.</string>
+    <string name="world_save_error_too_new">This world was saved by a newer version of the game.</string>
+    <string name="world_save_error_damaged">The saved world is damaged.</string>
+    <string name="world_save_error_too_large">The world is too large.</string>
+    <string name="world_save_error_io">The file could not be read or written.</string>
+    <!-- Why a command was refused -->
+    <string name="world_refused_unknown_material">There is no such material.</string>
+    <string name="world_refused_unknown_body">There is no such water.</string>
+    <string name="world_refused_unknown_species">There is no such species.</string>
+    <string name="world_refused_unknown_node">There is no such knowledge.</string>
+    <string name="world_refused_not_found">It is no longer there.</string>
+    <string name="world_refused_out_of_map">That is outside the map.</string>
+    <string name="world_refused_empty_selection">Nothing is selected.</string>
+    <string name="world_refused_limit_reached">There is no room for another one.</string>
+    <string name="world_refused_human_limit">The world already holds 10,000 people and unborn children.</string>
+    <string name="world_refused_animal_limit">The world cannot hold that many animals.</string>
+    <string name="world_refused_value_out_of_range">A value is out of range.</string>
+    <string name="world_refused_name_taken">That name is taken.</string>
+    <string name="world_refused_name_empty">A name is needed.</string>
+    <string name="world_refused_no_food_given">An animal needs something to eat.</string>
+    <string name="world_refused_wrong_habitat">It cannot live there.</string>
+    <string name="world_refused_on_water">That cannot be done on water.</string>
+    <string name="world_refused_already_known">They know that already.</string>
+    <string name="world_refused_not_known">They do not know that.</string>
+    <string name="world_refused_already_set">It is so already.</string>
+    <string name="world_refused_soul_not_waiting">That soul is not waiting.</string>
+    <string name="world_refused_nothing_to_affect">There is nothing there to affect.</string>
+    <string name="world_refused_no_oxygen_for_fire">There is not enough oxygen for fire.</string>
+    <string name="world_refused_nothing_to_undo">There is nothing to undo.</string>
 
     <!-- ==== World laws ==== -->
+    <string name="laws_title">World laws</string>
+    <string name="laws_tab_air">Air</string>
+    <string name="laws_tab_water">Water</string>
+    <string name="laws_tab_land">Land</string>
+    <string name="laws_tab_plants">Plants</string>
+    <string name="laws_tab_animals">Animals</string>
+    <string name="laws_unreadable">Could not read this</string>
+    <string name="laws_none">There is none yet.</string>
+    <string name="laws_apply">Apply</string>
+    <string name="laws_name">Name</string>
+    <string name="laws_colour">Colour (#RRGGBB)</string>
+    <string name="laws_new_material">＋ New material</string>
+    <string name="laws_new_water">＋ New water</string>
+    <!-- Kind of water to add -->
+    <string name="laws_new_water_of">＋ New: %1$s</string>
+    <string name="laws_new_plant">＋ New plant</string>
+    <string name="laws_new_animal">＋ New animal</string>
+    <!-- Air -->
+    <string name="laws_oxygen">Oxygen</string>
+    <string name="laws_carbon_dioxide">Carbon dioxide</string>
+    <string name="laws_air_poison">Poison in the air</string>
+    <string name="laws_warmth">Warmth</string>
+    <string name="laws_rain">Rain</string>
+    <!-- Under each air slider: name, value, what it does now -->
+    <string name="laws_air_line">%1$s %2$.1f: %3$s</string>
+    <string name="laws_air_now">At present: %1$.1f</string>
+    <string name="laws_note_no_breath">people cannot breathe</string>
+    <string name="laws_note_no_fire">people can breathe, nothing can burn</string>
+    <string name="laws_note_fire">people can breathe and things can burn</string>
+    <string name="laws_note_no_plants">plants cannot grow</string>
+    <string name="laws_note_plants">plants grow, more of it helps them</string>
+    <string name="laws_note_greenhouse">plants grow, and the world warms</string>
+    <string name="laws_note_clean">the air is clean</string>
+    <string name="laws_note_poisoned">it harms lungs and slows plants</string>
+    <!-- Degrees Celsius, before season and latitude -->
+    <string name="laws_note_freezing">freezing, about %1$d °C</string>
+    <string name="laws_note_warm">about %1$d °C</string>
+    <string name="laws_note_no_rain">plants grow only near fresh water</string>
+    <string name="laws_note_dry">droughts, few storms, no floods</string>
+    <string name="laws_note_floods">storms and floods</string>
+    <!-- Properties of land, water and living things -->
+    <string name="laws_hardness">Hardness</string>
+    <string name="laws_edge">Edge</string>
+    <string name="laws_fertility">Fertility</string>
+    <string name="laws_poison">Poison</string>
+    <string name="laws_fuel">Fuel</string>
+    <string name="laws_deposits">Deposits</string>
+    <string name="laws_flow">Flow</string>
+    <string name="laws_flow_river">River</string>
+    <string name="laws_flow_lake">Lake</string>
+    <string name="laws_flow_sea">Sea</string>
+    <string name="laws_salt">Salt</string>
+    <string name="laws_acid">Acid</string>
+    <string name="laws_nourishment">Nourishment</string>
+    <string name="laws_growth">Growth</string>
+    <!-- A small value, such as growth -->
+    <string name="laws_value_fine">%1$.2f</string>
+    <string name="laws_woody">Wood</string>
+    <string name="laws_fibre">Fibre</string>
+    <string name="laws_edible">Food</string>
+    <string name="laws_sap">Sap</string>
+    <string name="laws_habitat">Lives</string>
+    <string name="laws_habitat_land">On land</string>
+    <string name="laws_habitat_shore">On the shore</string>
+    <string name="laws_habitat_water">In water</string>
+    <string name="laws_warmth_min">Least warmth</string>
+    <string name="laws_warmth_max">Most warmth</string>
+    <string name="laws_oxygen_min">Least oxygen</string>
+    <string name="laws_poison_max">Most poison</string>
+    <string name="laws_salt_max">Most salt</string>
+    <string name="laws_eats_plants">Eats these plants</string>
+    <string name="laws_eats_animals">Eats these animals</string>
+    <string name="laws_size">Size</string>
+    <string name="laws_temper">Temper</string>
+    <string name="laws_speed">Tiles a day</string>
+    <string name="laws_litter">Young at a time</string>
+    <string name="laws_gestation">Days before birth</string>
+    <string name="laws_mature">Days to grow up</string>
+    <string name="laws_lifespan">Years of life</string>
+    <string name="laws_flies">Flies</string>
+    <string name="laws_cap_share">Share of all animals</string>
 
     <!-- ==== Settings ==== -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
+    <!-- The sign on the back button -->
+    <string name="settings_back_sign">←</string>
+    <string name="settings_autosave">Autosave</string>
+    <string name="settings_autosave_leaving">Only on leaving</string>
+    <!-- Minutes between autosaves -->
+    <string name="settings_autosave_minutes">%1$d min</string>
+    <string name="settings_heat_limits">Slow down when the device is warm</string>
+    <string name="settings_frame_cap">Frames a second</string>
+    <!-- A number of frames -->
+    <string name="settings_frames">%1$d</string>
+    <string name="settings_keep_screen_on">Keep the screen on while time runs</string>
+    <string name="settings_palette">Map colours</string>
+    <string name="settings_palette_default">Default</string>
+    <string name="settings_palette_safe">Safe for colour blindness</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_follow_system">As the device</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_reduce_motion">Motion</string>
+    <string name="settings_motion_reduced">Reduced</string>
+    <string name="settings_motion_full">Full</string>
+    <string name="settings_news_line">Show news on the map</string>
+    <string name="settings_pause_on">Pause when</string>
+    <string name="settings_pause_discovery">something is first discovered</string>
+    <string name="settings_pause_perpetual_death">a Perpetual dies</string>
+    <string name="settings_pause_last_death">the last person dies</string>
+    <string name="settings_confirm_end_life">Ask before ending a life</string>
+    <string name="settings_tutorial_again">Show the first steps again</string>
+    <string name="settings_tile_editing">Editing of single tiles</string>
 
     <!-- ==== Inspector ==== -->
 
