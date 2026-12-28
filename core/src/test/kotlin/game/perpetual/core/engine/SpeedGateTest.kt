@@ -106,7 +106,7 @@ class SpeedGateTest {
         assertNotEquals(stateHash(play(1)), stateHash(play(2)))
     }
 
-    /** Spec 9.8: the benchmark fails at over 200 KB a tick. Here without a phone, and without the state check of every 30th. */
+    /** Spec 9.8: the benchmark fails at over 200 KB a tick. Here without a phone, over ticks that include two state checks. */
     @Test
     fun `a tick of the engine and the stand-in people allocates almost nothing`() {
         val threads = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
