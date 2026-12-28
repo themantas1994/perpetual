@@ -87,7 +87,7 @@ perpetual/                       The game. One repository, four Gradle modules
 | `.github/`, labels, templates, changelog, decisions, benchmarks, `tools/`, version catalogue | **None of the ten.** Our own design |
 | Not copied: Ant and Eclipse files, committed libraries, IDE files or build output | |
 
-`assets/data` is added to `:app` as an Android asset folder and to `:core` tests and `:tools` as resources, so there is one copy.
+`:core` packages `assets/data/*.json` as main resources, and the app, the tests and `:tools` read them from there, so there is one copy.
 
 ## 14.2 Names
 - Kotlin official style, 4 spaces, lines to 140. Types `PascalCase`, functions `camelCase`, constants `UPPER_SNAKE`.

@@ -49,13 +49,8 @@ No dependency injection library, image loader, database or analytics. Objects ar
 
 **Hand-over:** three `Snapshot` buffers. The simulation fills a free one, then swaps it in with an atomic reference; the renderer takes the newest. No locks during a tick. Commands and queries go through a `LinkedBlockingQueue`; answers come back on a coroutine channel.
 
-```kotlin
-class SimSession(tree: TechTree, scope: CoroutineScope) {
-    val latest: AtomicReference<Snapshot>; val inspect: StateFlow<InspectView?>; val status: StateFlow<SessionStatus>
-    fun start(state: SimState); fun setSpeed(s: Speed); fun send(c: Command, onResult: (CommandResult) -> Unit)
-    fun select(ref: Ref?); suspend fun save(slot: String): SaveOutcome; suspend fun load(slot: String): SaveOutcome; fun stop() }
-enum class Speed { PAUSED, DAY, WEEK, MONTH, MAX }       // 0, 1, 7, 30 ticks a second, unlimited
-```
+`SimSession`, `Speed`, the save types and the settings types are declared in [13.3](13-contracts.md). The speeds are 0, 1, 7 and 30 ticks a second, and unlimited.
+
 The loop runs ticks against a clock; if it falls behind, it does not try to catch up. The real rate is shown ("30 → 18 days/s"). A snapshot is made at most 30 times a second.
 
 ## 9.5 Rendering

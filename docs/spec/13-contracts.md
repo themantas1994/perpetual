@@ -57,17 +57,23 @@ enum class Stream { WORLD_GEN, ENVIRONMENT, NATURE, BEHAVIOUR, KNOWLEDGE, LIFECY
 class Material(val id: Int, var name: String, var colour: Int, var hardness: Float, var edge: Float, var fertility: Float,
     var poison: Float, var fuel: Float, val deposits: FloatArray /* Deposit.ordinal */)
 class WaterBody(val id: Int, var name: String, var kind: WaterKind, var salt: Float, var poison: Float, var acid: Float,
-    var nourishment: Float)
+    var nourishment: Float, var emptyDays: Int = -1) // -1 until it first has a tile, then days without one
 data class Air(val oxygen: Float, val carbonDioxide: Float, val poison: Float, val warmth: Float, val rain: Float)
+class Storm(val tile: TileIndex, val radius: Int, var daysLeft: Int)   // a natural storm lasts one day and is not stored
 class World(val side: Int, val latitude: Float) {
     val tiles: Int = side * side
     val material = ByteArray(tiles); val water = ByteArray(tiles); val mined = ByteArray(tiles); val moisture = ByteArray(tiles)
     val fireDays = ByteArray(tiles); val floodDays = ByteArray(tiles); val fatigue = ByteArray(tiles); val taint = ByteArray(tiles)
     val siteType = ByteArray(tiles); val siteLevel = ByteArray(tiles); val siteCondition = ByteArray(tiles)
     val materials = ArrayList<Material>(); val bodies = ArrayList<WaterBody>()
+    val powered = ByteArray(tiles)   // ELECTRIC sets 30, EnvironmentSystem lowers it by 1 a day; a POWER_WORKS tile with powered > 0 supplies `power`
+    val carrion = ByteArray(tiles); val carrionDays = ByteArray(tiles)   // food left by the dead and its age in days
+    val storms = ArrayList<Storm>()
+    fun body(id: Int): WaterBody?   // body ids 1..200 are reused, so an id is not a position in `bodies`; a material's id is its position
     var airBase: Air; var air: Air; var droughtDaysLeft: Int; var windy: Boolean }   // bytes above 127 are read with toInt() and 0xFF
 data class WorldSpec(val seed: Long, val side: Int, val seaLevel: Float, val latitude: Float, val richness: Float,
-    val air: Air, val founders: Int, val perpetualFounders: Int)
+    val air: Air, val founders: Int, val perpetualFounders: Int,
+    val blank: Boolean = false) // all Loam, no water, no special rock
 
 // ---- Life
 class PlantSpecies(val id: Int, var name: String, var colour: Int, var growth: Float, var woody: Float, var fibre: Float,
@@ -77,13 +83,16 @@ class AnimalSpecies(val id: Int, var name: String, var colour: Int, var eatsPlan
     var lifespanDays: Int, var habitat: Habitat, var flies: Boolean, var capShare: Float, val tolerance: FloatArray)
 class Animals(capacity: Int = Limits.MAX_ANIMALS) {     // slots 0 until count are alive; removal swaps the last one in
     var count: Int; val id: IntArray; val species: ByteArray; val tile: IntArray; val bornTick: IntArray; val energy: FloatArray
-    val health: FloatArray; val female: BooleanArray; val dueTick: IntArray /* -1 none */; val owner: ShortArray /* settlement, -1 wild */
-    val temper: FloatArray; val tolerance: FloatArray /* slot*5 + Tol.ordinal */ }
+    val health: FloatArray; val female: BooleanArray; val dueTick: IntArray /* -1 none */; val owner: IntArray /* settlement, -1 wild */
+    val temper: FloatArray; val tolerance: FloatArray /* slot*5 + Tol.ordinal */; val unbornTolerance: FloatArray /* slot*5 */
+    fun add(id: Int): Int /* new slot, cleared */; fun remove(slot: Int) }
 
 // ---- People: one slot per person; slots 0 until count are alive; removal swaps the last one in
 class Humans(nodeCount: Int, actionCount: Int, capacity: Int = Limits.MAX_HUMANS) {
     var count: Int; val id: IntArray; val name: Array<String?>; val sex: ByteArray; val mother: IntArray; val father: IntArray
-    val bornTick: IntArray; val tile: IntArray; val settlement: ShortArray; val soul: IntArray /* -1 none */
+    val bornTick: IntArray; val tile: IntArray; val settlement: IntArray; val soul: IntArray /* -1 none */
+    val unbornGenes: FloatArray /* slot*2*20: 8 traits, 6 looks, maximum age, 5 tolerances */; val studyDays: FloatArray
+    val settledTick: IntArray /* when they joined their settlement */; val slowAgeingUntil: IntArray; val awayUntil: IntArray
     val traits: FloatArray /* slot*8 */; val looks: FloatArray /* slot*6 */; val maxAgeYears: FloatArray; val tolerance: FloatArray /* slot*5 */
     val health: FloatArray; val needs: FloatArray /* slot*5 */; val wound: FloatArray; val clothing: FloatArray
     val harm: FloatArray /* slot * DeathCause.size, health lost, decays 1/30 a day */
@@ -93,8 +102,9 @@ class Humans(nodeCount: Int, actionCount: Int, capacity: Int = Limits.MAX_HUMANS
     val phenomena: LongArray; val bestSeen: ByteArray /* slot*18, tenths */; val bestHandled: ByteArray /* slot*18, tenths */
     val experience: ShortArray /* slot*10 */; val did: ShortArray /* slot*(11 + actionCount) */
     val purpose: ByteArray; val action: ShortArray; val target: IntArray; val workLeft: FloatArray
-    fun slotOf(id: Int): Int /* -1 if not alive */ }
-class Memory(val tick: Tick, val kind: EventKind, val other: Int, val tile: TileIndex, val tag: String?, val feeling: Byte, var weight: Float)
+    fun slotOf(id: Int): Int /* -1 if not alive */; fun add(id: Int): Int /* new slot, cleared */; fun remove(slot: Int) }
+class Memory(val tick: Tick, val kind: EventKind, val other: Int, val tile: TileIndex, val tag: String?, val feeling: Byte, var weight: Float,
+    val otherName: String? = null)
 class Bond(val other: Int, var kind: BondKind, var strength: Float)
 enum class BondKind { PARENT, CHILD, PARTNER, FRIEND, RIVAL }
 class Mind(val memories: ArrayList<Memory>, val bonds: ArrayList<Bond>, val languages: IntArray)      // by human id
@@ -102,6 +112,7 @@ class PastLife(val name: String, val bornTick: Tick, val diedTick: Tick, val til
 class Soul(val id: Int, val firstName: String, var waitingSince: Tick /* -1 = in a body or womb */, val pastLives: ArrayList<PastLife>,
     var memories: ArrayList<Memory>, var bonds: ArrayList<Bond>, var languages: IntArray, var known: LongArray, var skill: ByteArray,
     var phenomena: Long, var bestSeen: ByteArray, var bestHandled: ByteArray, var experience: ShortArray, var did: ShortArray)
+class Language(val id: Int, val parent: Int, val splitTick: Tick)
 class Settlement(val id: Int, var name: String, var home: TileIndex, var language: Int, val parentLanguage: Int, val splitTick: Tick,
     val foundedTick: Tick, val stock: FloatArray /* Good.ordinal */, var hearthLit: Boolean, var toolLevel: Float,
     var machinePower: Float, var order: Float)
@@ -122,13 +133,14 @@ class TechNode(val index: Int, val id: String, val name: String, val era: Int, v
     val exposure: List<Exposure>, val needs: IntArray /* one tag mask per group */, val gives: IntArray, val improves: IntArray,
     val visible: Boolean, val minAge: Int, val dailyChance: Float)
 class ActionDef(val index: Int, val id: String, val serves: Purpose, val mode: Mode, val tier: Int, val givenBy: Int)
-class TechTree(val nodes: List<TechNode>, val actions: List<ActionDef>, val phenomena: List<String>) {
+class TechTree(val nodes: List<TechNode>, val actions: List<ActionDef>, val phenomena: List<String>, val version: Int) {
     fun node(id: String): TechNode; fun action(id: String): ActionDef }
 
 // ---- Events, commands
 enum class EventKind { BIRTH, DEATH, REBIRTH, INJURY, DISCOVERY, LESSON, GIFT, FIRST_SIGHT, JOURNEY, DISASTER, PARTNERED,
     RECORD_LOST, KNOWLEDGE_LOST, KNOWLEDGE_DORMANT, SETTLEMENT_FOUNDED, SETTLEMENT_ENDED, EPIDEMIC, EXTINCTION, WORLD_EMPTY }
-class SimEvent(val tick: Tick, val kind: EventKind, val actor: Int = -1, val other: Int = -1, val tile: TileIndex = -1, val tag: String? = null)
+class SimEvent(val tick: Tick, val kind: EventKind, val actor: Int = -1, val other: Int = -1, val tile: TileIndex = -1, val tag: String? = null,
+    val actorName: String? = null, val otherName: String? = null)   // names outlive the people
 enum class Refusal { UNKNOWN_MATERIAL, UNKNOWN_BODY, UNKNOWN_SPECIES, UNKNOWN_NODE, NOT_FOUND, OUT_OF_MAP, EMPTY_SELECTION, LIMIT_REACHED,
     HUMAN_LIMIT, ANIMAL_LIMIT, VALUE_OUT_OF_RANGE, NAME_TAKEN, NAME_EMPTY, NO_FOOD_GIVEN, WRONG_HABITAT, ON_WATER, ALREADY_KNOWN,
     NOT_KNOWN, ALREADY_SET, SOUL_NOT_WAITING, NOTHING_TO_AFFECT, NO_OXYGEN_FOR_FIRE, NOTHING_TO_UNDO }
@@ -170,24 +182,33 @@ sealed interface Command {
 
 // ---- State and systems
 class SimState(val spec: WorldSpec, val tree: TechTree) {
-    var tick: Tick; var nextId: Int; val world: World; val plantSpecies: ArrayList<PlantSpecies>; val animalSpecies: ArrayList<AnimalSpecies>
+    var tick: Tick; var nextId: Int; var name: String; val world: World; val plantSpecies: ArrayList<PlantSpecies>; val animalSpecies: ArrayList<AnimalSpecies>
     val plants: ByteArray /* tile*24 + species */; val plantShift: FloatArray /* region*24*2 */
     val animals: Animals; val humans: Humans; val minds: HashMap<Int, Mind>; val souls: ArrayList<Soul>; val soulQueue: ArrayDeque<Int>
     val settlements: ArrayList<Settlement>; val records: ArrayList<Record>; val strains: Array<Strain?>; val chronicle: ArrayList<SimEvent>
-    val firstKnown: IntArray /* node -> tick, -1 never */; var unborn: Int }
+    val firstKnown: IntArray /* node -> tick, -1 never */; var unborn: Int; val languages: ArrayList<Language>
+    val supply: IntArray /* tile -> bit per ResourceTag, as of the last rebuild */
+    val signs: LongArray /* block*2: current and previous 30-day window */ }
 interface Signs { fun raise(tile: TileIndex, phenomenon: Int); fun near(tile: TileIndex): Long; fun roll(tick: Tick) }
 interface ResourceIndex { fun rebuild(state: SimState); fun rebuildNear(state: SimState, tiles: IntArray)
     fun distance(tag: ResourceTag, tile: TileIndex): Int
-    fun mask(tile: TileIndex, reach: Int): Int /* bit per ResourceTag */ }
+    fun mask(tile: TileIndex, reach: Int): Int /* bit per ResourceTag */
+    fun restore(state: SimState) /* distances from state.supply; rebuild and rebuildNear also write state.supply */ }
 interface SimContext { val signs: Signs; val resources: ResourceIndex; val events: MutableList<SimEvent>; fun rng(stream: Stream): Rng }
 interface SimSystem { val name: String; fun update(state: SimState, ctx: SimContext) }
 interface CommandHandler { fun handle(state: SimState, command: Command, ctx: SimContext): CommandResult? /* null = not mine */ }
 
+interface Log { fun error(message: String, cause: Throwable? = null); fun warn(message: String)
+    fun info(message: String); fun debug(message: String) }
+
 // ---- What the screen sees
-class Snapshot(val side: Int) { var tick: Tick; val tileColour: IntArray; val overlay: ByteArray /* fire, flood, site */
-    val animalTile: IntArray; val animalSpecies: ByteArray; var animalCount: Int
+enum class MapMode { NORMAL, FERTILITY, POISON, MOISTURE, WARMTH, SETTLEMENTS, KNOWLEDGE, DEPOSIT }
+class Snapshot(val side: Int) { var tick: Tick; val tileColour: IntArray /* 0xFFRRGGBB, like every `colour` */
+    val overlay: ByteArray /* bits 0-4 SiteType.ordinal, 0x20 flood, 0x40 fire */
+    val animalId: IntArray; val animalTile: IntArray; val animalSpecies: ByteArray; var animalCount: Int
     val humanTile: IntArray; val humanId: IntArray; val humanFlags: ByteArray /* 1 perpetual, 2 sick, 4 child, 8 followed */; var humanCount: Int
-    var ticksPerSecond: Float; val news: MutableList<SimEvent>; var stats: WorldStats }
+    var ticksPerSecond: Float; var news: List<SimEvent> /* newest 20 chronicle entries, oldest first; replaced, never edited */
+    var stats: WorldStats }
 class WorldStats(val people: Int, val unborn: Int, val perpetuals: Int, val waitingSouls: Int, val animals: Int, val settlements: Int, val nodesKnown: Int)
 sealed interface Ref { data class Tile(val index: TileIndex) : Ref; data class Animal(val id: Int) : Ref; data class Human(val id: Int) : Ref
     data class Settlement(val id: Int) : Ref; data class Record(val id: Int) : Ref; data class Soul(val id: Int) : Ref }
@@ -200,15 +221,23 @@ class InspectView(val ref: Ref, val title: String, val sections: List<Pair<Strin
 ```kotlin
 // core.engine
 fun createRng(seed: Long, stream: Stream): Rng
-class Simulation(state: SimState, systems: List<SimSystem>, handlers: List<CommandHandler>) { fun step(); fun apply(c: Command): CommandResult; fun fill(s: Snapshot) }
+class Simulation(state: SimState, systems: List<SimSystem>, handlers: List<CommandHandler>, signs: Signs, resources: ResourceIndex,
+    rng: Map<Stream, LongArray>? = null, log: Log? = null, strict: Boolean = false) {
+    val context: SimContext; fun step(); fun apply(c: Command): CommandResult
+    fun fill(s: Snapshot, mode: MapMode = MapMode.NORMAL, deposit: Deposit? = null); fun rngStates(): Map<Stream, LongArray> }
+fun newSimulation(state: SimState, rng: Map<Stream, LongArray>? = null, log: Log? = null, strict: Boolean = false): Simulation  // Systems.kt, J1
 // core.save
-object SaveCodec { fun write(s: SimState, rng: Map<Stream, LongArray>, out: OutputStream); fun read(input: InputStream, tree: TechTree): LoadResult }
+class SaveMeta(val savedAtMillis: Long, val gameVersion: String)     // the app supplies the time; core reads no clock
+class SaveHeader(val name: String, val tick: Tick, val seed: Long, val side: Int, val people: Int, val gameVersion: String,
+    val treeVersion: Int, val savedAtMillis: Long)
+object SaveCodec { fun write(s: SimState, rng: Map<Stream, LongArray>, meta: SaveMeta, out: OutputStream)
+    fun read(input: InputStream, tree: TechTree): LoadResult;  fun readHeader(input: InputStream): SaveHeader? /* null if unreadable */ }
 sealed interface LoadResult { class Loaded(val state: SimState, val rng: Map<Stream, LongArray>, val report: List<String>) : LoadResult
     class Failed(val reason: SaveError) : LoadResult }
 enum class SaveError { NOT_A_SAVE, TOO_NEW, DAMAGED, TOO_LARGE, IO }
 // core.world
 class EnvironmentSystem : SimSystem;  class PaintHandler : CommandHandler;  class DistanceResourceIndex : ResourceIndex
-fun generateWorld(spec: WorldSpec): SimState            // steps 1 to 5 of 2.11
+fun generateWorld(spec: WorldSpec, tree: TechTree): SimState   // steps 1 to 5 of 2.11
 fun canBreathe(air: Air): Boolean;  fun canBurn(s: SimState, t: TileIndex): Boolean;  fun fuelAt(s: SimState, t: TileIndex): Float
 fun poisonAt(s: SimState, t: TileIndex): Float;  fun growthFactor(s: SimState, t: TileIndex): Float
 fun effectiveWarmth(s: SimState, t: TileIndex): Float;  fun waterHarm(b: WaterBody): Float
@@ -231,6 +260,7 @@ fun reachOf(s: SimState, slot: Int): Int;  class SettlementSystem : SimSystem
 // core.knowledge
 object TreeLoader { fun load(json: String): TechTree }  // throws TreeError with node id and reason
 class DiscoverySystem : SimSystem;  class TransferSystem : SimSystem
+class PhenomenonSigns(state: SimState) : Signs          // reads and writes state.signs
 fun meetsNeeds(s: SimState, slot: Int, n: TechNode, ctx: SimContext): Boolean
 fun grant(s: SimState, human: Int, node: Int, ctx: SimContext): IntArray;  fun forget(s: SimState, human: Int, node: Int): IntArray
 fun teach(s: SimState, teacher: Int, learner: Int, node: Int, ctx: SimContext): Boolean;  fun practise(s: SimState, slot: Int, node: Int, days: Float)
@@ -245,5 +275,55 @@ fun describe(s: SimState, ref: Ref): InspectView
 ```
 `bestSeen` and `bestHandled` hold 5 material properties, 12 deposits and the pair value `min(hardness, edge)`: 18 bytes.
 
+**Rules for these signatures**
+- `Simulation`'s constructor calls `resources.rebuild(state)` when `rng` is null, otherwise `resources.restore(state)`. Streams missing from `rng` start from the seed. `rngStates()` returns copies.
+- Only `Simulation.step()` calls `signs.roll(tick)`, when `tick % 30 == 0`, before the systems.
+- Systems and handlers keep nothing between ticks that cannot be recomputed from `SimState`. The one exception is `PaintHandler`'s undo list, which is lost on load. The save keeps `supply` and `signs` in `WRLD`.
+- `fill` and `query` (13.3) change nothing and draw no random numbers.
+- `apply` throws if no handler takes the command.
+- In `CreateWater`, `DefineMaterial`, `DefinePlant` and `DefineAnimal`, `id = -1` means new; the new id comes back in `Ok.newId`.
+- `EnvironmentSystem` deletes a water body when its `emptyDays` reaches 1. `UndoPaint` puts a deleted body back.
+- `:core` packages `assets/data/*.json` as main resources; all data files are read from there.
+
 ## 13.2 System order in a tick
 commands → `EnvironmentSystem` → `NatureSystem` → `BehaviourSystem` → `SettlementSystem` → `DiscoverySystem` → `TransferSystem` → `DiseaseSystem` → `LifecycleSystem` → `PerpetualSystem` → `MemorySystem` → events to chronicle → tick + 1. The resource index rebuilds inside `EnvironmentSystem` when `tick % 30 == 0`.
+
+## 13.3 App interfaces
+W0 writes these exactly, as stubs in `:app`; A6, A5 and A9 fill them. Only the overseer changes them.
+```kotlin
+// app.session (A6 implements)
+enum class Speed { PAUSED, DAY, WEEK, MONTH, MAX }       // 0, 1, 7, 30 ticks a second, unlimited
+enum class Heat { NONE, LIGHT, MODERATE, SEVERE }
+class SessionStatus(val speed: Speed, val heat: Heat, val frameCap: Int, val crashedAt: Tick? = null, val saveFailed: SaveOutcome.Failed? = null)
+sealed interface SaveOutcome {
+    class Done(val report: List<String> = emptyList()) : SaveOutcome        // on load: what was dropped (9.7)
+    class Failed(val reason: SaveError, val bytesNeeded: Long = 0, val hasBackup: Boolean = false) : SaveOutcome }
+class SaveSlot(val slot: String, val header: SaveHeader?)                   // null = unreadable
+interface SimSession {
+    val latest: AtomicReference<Snapshot?>   // null = no world. Use for one frame, never keep; A6 refills only the oldest of the three
+    val inspect: StateFlow<InspectView?>; val status: StateFlow<SessionStatus>
+    fun start(state: SimState); fun stop(); fun setSpeed(s: Speed); fun setMapMode(mode: MapMode, deposit: Deposit? = null)
+    fun send(c: Command, onResult: (CommandResult) -> Unit)                 // onResult on the main thread
+    fun select(ref: Ref?)
+    suspend fun <T> query(read: (SimState, SimContext) -> T): T             // on the sim thread: copy out, change nothing, draw no random numbers
+    suspend fun slots(): List<SaveSlot>                                     // newest first
+    suspend fun save(slot: String): SaveOutcome; suspend fun load(slot: String, backup: Boolean = false): SaveOutcome
+    suspend fun export(out: OutputStream): SaveOutcome; suspend fun import(input: InputStream): SaveOutcome }
+// app.settings (A6 implements)
+enum class Palette { DEFAULT, COLOUR_BLIND_SAFE }
+enum class Theme { SYSTEM, LIGHT, DARK }
+data class Settings(val autosaveMinutes: Int = 5, val heatLimits: Boolean = true, val frameCap: Int = 60, val keepScreenOn: Boolean = true,
+    val palette: Palette = Palette.DEFAULT, val theme: Theme = Theme.SYSTEM, val reduceMotion: Boolean? = null /* null = system */,
+    val newsLine: Boolean = true, val pauseOnDiscovery: Boolean = false, val pauseOnPerpetualDeath: Boolean = true,
+    val pauseOnLastDeath: Boolean = true, val confirmEndLife: Boolean = true, val tutorialDone: Boolean = false)
+interface SettingsStore { val current: StateFlow<Settings>; suspend fun update(change: (Settings) -> Settings) }
+// app.map (A5 fills in)
+enum class MapTool { LOOK, PAINT, PLACE }
+class MapCamera { val centre: TileIndex; fun zoomBy(factor: Float); fun goTo(tile: TileIndex) }
+@Composable fun MapView(session: SimSession, camera: MapCamera, tool: MapTool, brush: Int, reduceMotion: Boolean,
+    onTap: (TileIndex) -> Unit, onLongPress: (TileIndex) -> Unit, onStroke: (IntArray) -> Unit, modifier: Modifier = Modifier)
+    // onStroke: once, when the finger lifts: every tile covered with the brush applied, each once
+// app.screens.inspector (A9 fills in; A7's World screen hosts it)
+@Composable fun InspectorSheet(session: SimSession, onClose: () -> Unit)
+```
+A save slot is a file name of `a`–`z`, `0`–`9` and `-`, chosen by the screens. `auto` and `auto-1..3` are reserved. A6's class takes its simulation factory (`newSimulation`), folder, settings, clock and heat sensor in its own constructor; J1 wires them.

@@ -27,7 +27,8 @@ Only these models are used. No Fable.
 | A6 | Session, lifecycle, heat, settings, logging | Sonnet 5.6 | high | high | W0 |
 | A7 | Home, New World, World, World laws, Paint screens | Sonnet 5.6 | medium | high | W0 |
 | A8 | Repository documents, templates, labels | Haiku 5.5 | high | high | W0 |
-| **J1, alone** | Join stage 1 | Opus 5.6 | high | xhigh | A1–A7 |
+| A9 | Tile inspector | Sonnet 5.6 | medium | high | W0, A3 |
+| **J1, alone** | Join stage 1 | Opus 5.6 | high | xhigh | A1–A7, A9 |
 | **Wave 2, parallel: stages 2 to 4** | | | | | |
 | B1 | Plants and animals | Opus 5.6 | high | xhigh | W0 |
 | B2 | Choosing, movement, settlements | Opus 5.6 | xhigh | max | W0 |
@@ -42,7 +43,7 @@ Only these models are used. No Fable.
 | B11 | Teaching, skill, records, loss | Sonnet 5.6 | high | high | W0 |
 | B12 | Perpetuals | Sonnet 5.6 | high | high | W0 |
 | B13 | God commands | Sonnet 5.6 | medium | high | W0 |
-| B14 | Inspector data and screens | Sonnet 5.6 | medium | high | W0 |
+| B14 | Inspector data and screens | Sonnet 5.6 | medium | high | W0, A9 |
 | B15 | Chronicle, People, Tech tree, tool sheets | Sonnet 5.6 | medium | high | W0 |
 | **Wave 3, in order** | | | | | |
 | J2 | Join nature (stage 2) | Opus 5.6 | high | xhigh | J1, B1 |
@@ -60,21 +61,24 @@ Only these models are used. No Fable.
 
 Wave 2 needs only W0 and stubs, so it may start while Wave 1 runs if a worker is free.
 
+Stubs still block some wave 1 tests, so merge A3 and A1 first: A9 starts after A3 merges, A1's `fill` tests need A3's `effectiveWarmth` and `poisonAt`, and A2's T-ENG-2 needs A1's `Simulation`.
+
 ## 15.3 What each owns, makes and must prove
 Signatures are in [13](13-contracts.md). Paths: `C/` = `core/src/main/kotlin/game/perpetual/core/`, `A/` = `app/src/main/java/game/perpetual/app/`. Each also owns the matching test folder and the README of its folder. "Proves" lists tests from [12](12-testing.md).
 
 | ID | Owns | Makes | Proves |
 |---|---|---|---|
-| W0 | Root Gradle files, `gradle/`, module build files, manifest, `C/contracts/`, `core/src/testFixtures/`, `.github/workflows/`, `scripts/`, `assets/data/tech-tree.json` (copied unchanged) | Everything in 13 before 13.1; empty stubs of 13.1 that throw `NotImplementedError` | All modules build; an empty app starts on API 29 and 36; `makeState()` works; banned-call search fails on a planted `kotlin.random` |
-| A1 | `C/engine/`, `benchmark/`, `tools/.../speed` | `createRng`, `Simulation`, stand-in people | T-ENG-1; first speed gate, on the phone if there is one, else on the JVM and reported as not measured |
+| W0 | Root Gradle files, `gradle/`, module build files, manifest, `C/contracts/`, `core/src/testFixtures/`, `.github/workflows/`, `scripts/`, `assets/data/tech-tree.json` (copied unchanged) | Everything in 13 before 13.1; empty stubs of 13.1 that throw `NotImplementedError`; the app stubs of 13.3; a working `createRng` (A1 owns it afterwards); `stateHash(s)` covering every field in `testFixtures`. `check.yml` has no tree check until B9; `nightly.yml` is started by hand until J1; the instrumented set-up can run T-UI-1's process kill | All modules build; an empty app starts on API 29 and 36; `makeState()` works; `createRng` matches published xoshiro256** and SplitMix64 values; banned-call search fails on a planted `kotlin.random` |
+| A1 | `C/engine/`, `benchmark/`, `tools/.../Main.kt`, `tools/.../speed` | `createRng`, `Simulation`, stand-in people, snapshot colours of 9.5 and all map modes, the state check of 11.2 every 30 ticks (`strict` stops, otherwise it clamps and logs) | T-ENG-1; first speed gate, on the phone if there is one, else on the JVM and reported as not measured |
 | A2 | `C/save/`, `core/src/test/resources/saves/` | `SaveCodec`, `LoadResult` | T-ENG-2, T-SAV |
-| A3 | `C/world/rules/`, `C/world/tags/` | `EnvironmentSystem`, `DistanceResourceIndex`, the 2.x functions, `WorldRates` | T-WLD-2 to 5 |
+| A3 | `C/world/rules/`, `C/world/tags/` | `EnvironmentSystem`, `DistanceResourceIndex`, the 2.x functions, `WorldRates`. Raises the phenomena that only it can see (`naturalFire`, `charredWood`, `meltedSand`, `staticSpark`). Of 2.10 it does only fading and drift; the mode rules (B4) add the pollution | T-WLD-2 to 5 |
 | A4 | `C/world/generate/`, `C/world/paint/`, `assets/data/materials.json` | `generateWorld`, `PaintHandler` | T-WLD-1; painting changes only listed tiles; water off restores land; undo works |
-| A5 | `A/map/` | `MapView(session, onTap, onStroke)`, gestures, map modes | T-UI-2 (pinch); 30,000 sprites within frame budget on the phone; context loss recovers |
+| A5 | `A/map/` | `MapView` and `MapCamera` (13.3), gestures, drawing the map modes | T-UI-2 (pinch); 30,000 sprites within frame budget on the phone; context loss recovers |
 | A6 | `A/session/`, `A/settings/`, `A/logging/` | `SimSession`, `Speed`, autosave, heat rules | Save on stop; three autosaves; damaged file leaves the world; heat table with a fake sensor |
 | A7 | `A/screens/{home,newworld,world,laws,settings}/` (not `world/tools/`; its paint sheet is in `world/paint/`), `A/ui/` (not `ui/text/`), `res/values/strings.xml` sections of its screens | Screens in 10.2–10.5 (Paint), 10.8 | Compose tests for every control; a refused command shows its reason |
 | A8 | Root `*.md` except LICENSE, `.github/` except workflows, `docs/programmers-guide.md` | 14.3 to 14.6 | Links work; label file has exactly 36 labels |
-| J1 | `C/engine/Systems.kt` (list of systems), `core/src/test/.../integration/`; may fix joins in approved files | Stage 1 app | Stage 1 row of 12.6 |
+| A9 | `C/inspect/`, `A/screens/inspector/`, the inspector section of `strings.xml` | `describe` for `Ref.Tile`, `InspectorSheet`; read-only | A tile shows material, properties, deposits left, water body, moisture and site; another `Ref` gives "Gone" |
+| J1 | `C/engine/Systems.kt` (list of systems, `newSimulation`), `core/src/test/.../integration/`, `MainActivity`, navigation, `AppContainer`, `tools/.../soak`, the `nightly.yml` schedule; may fix joins in approved files. Until B9 the tech tree is empty; until B10 `Signs` does nothing; controls with no handler or screen yet are hidden | Stage 1 app | Stage 1 row of 12.6 |
 | B1 | `C/nature/`, `assets/data/species.json` | `NatureSystem`, `NatureHandler`, `seedLife` | T-NAT; full nature tick within 10 ms on the phone |
 | B2 | `C/behaviour/choice/`, `C/behaviour/settlement/` | `BehaviourSystem`, `SettlementSystem`, `canDo`, `effect`, `reachOf` | T-KNO-1, T-HUM-6 (drinking, water) with fake `ModeRule`s; splits, moves, sharing; within 12 ms |
 | B3 | `C/behaviour/modes/life/` | `ModeRule` for HARVEST_ANIMAL … FORESEE (in the order of 13, up to FORESEE) | One test per mode: result equals the formula in 4.8 |
@@ -88,7 +92,7 @@ Signatures are in [13](13-contracts.md). Paths: `C/` = `core/src/main/kotlin/gam
 | B11 | `C/knowledge/transfer/` | `TransferSystem`, `teach`, `grant`, `forget`, `practise` | T-KNO-8; no speech → visible nodes only; skills stay in 0–100 |
 | B12 | `C/perpetual/` | `PerpetualSystem` and its functions | T-PER |
 | B13 | `C/god/` | `GodHandler` | T-GOD-1 for its commands |
-| B14 | `C/inspect/`, `A/screens/inspector/` | `describe`, inspector and edit forms | Every `Ref` kind; unknown id gives "Gone"; every editable field in 8.1 reachable |
+| B14 | `C/inspect/`, `A/screens/inspector/` (continues A9's files) | `describe`, inspector and edit forms | Every `Ref` kind; unknown id gives "Gone"; every editable field in 8.1 reachable |
 | B15 | `A/screens/{chronicle,people,tree}/`, `A/screens/world/tools/`, `A/ui/text/EventText.kt` | Screens; event and memory sentences | Every `EventKind` gives a sentence; every command can be sent from some screen |
 | J2, J3, J4 | As J1 | Stages 2, 3, 4 | Their rows of 12.6 |
 | C1 | `core/src/test/.../consequences/` | 27 tests | T-CON. Faults go to the owner |
