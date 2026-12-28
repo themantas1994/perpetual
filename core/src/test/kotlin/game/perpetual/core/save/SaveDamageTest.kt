@@ -29,7 +29,7 @@ import java.io.InputStream
 
 /** T-SAV-1, the part with bad files. A read gives a [SaveError] and throws nothing; it is handed no state that it could change. */
 class SaveDamageTest {
-    private val state = savedFullState()
+    private val state = makeFullState()
     private val tree: TechTree = state.tree
     private val bytes = save(state)
 

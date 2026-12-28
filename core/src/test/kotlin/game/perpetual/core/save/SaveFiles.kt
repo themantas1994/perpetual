@@ -4,7 +4,6 @@ import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.Stream
 import game.perpetual.core.contracts.TechTree
 import game.perpetual.core.engine.createRng
-import game.perpetual.core.fixtures.makeFullState
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -28,17 +27,6 @@ fun load(bytes: ByteArray, tree: TechTree): LoadResult = SaveCodec.read(ByteArra
 fun loaded(bytes: ByteArray, tree: TechTree): LoadResult.Loaded = when (val result = load(bytes, tree)) {
     is LoadResult.Loaded -> result
     is LoadResult.Failed -> throw AssertionError("not loaded: ${result.reason}")
-}
-
-/**
- * The full state as a save gives it back. Only events with `keep` reach a chronicle, so the file does not say it there (spec 9.7).
- */
-fun savedFullState(): SimState = makeFullState().apply {
-    chronicle.replaceAll {
-        game.perpetual.core.contracts.SimEvent(
-            it.tick, it.kind, it.actor, it.other, it.tile, it.tag, it.actorName, it.otherName, keep = true,
-        )
-    }
 }
 
 /** A save taken apart as spec 9.7 lays it out, so that a test can change one thing and put it together again. */

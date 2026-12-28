@@ -7,13 +7,14 @@ import game.perpetual.core.contracts.Job
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.TechNode
 import game.perpetual.core.contracts.TechTree
+import game.perpetual.core.fixtures.makeFullState
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /** Spec 9.7: after the tree has changed, nodes and actions are matched by id, and unknown ones are dropped and listed. */
 class SaveTreeChangeTest {
-    private val old: SimState = savedFullState()
+    private val old: SimState = makeFullState()
 
     /** The old tree without `speech` and `talk`, in the opposite order, and with a new node and action at the start. */
     private val new: TechTree = run {

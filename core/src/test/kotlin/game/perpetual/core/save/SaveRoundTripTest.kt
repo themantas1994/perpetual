@@ -15,7 +15,7 @@ import java.io.ByteArrayInputStream
 class SaveRoundTripTest {
     @Test
     fun `a state with something in every field comes back equal`() {
-        val state = savedFullState()
+        val state = makeFullState()
         val before = stateHash(state)
 
         val result = loaded(save(state), state.tree)

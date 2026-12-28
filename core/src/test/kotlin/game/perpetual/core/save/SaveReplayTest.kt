@@ -13,16 +13,12 @@ import game.perpetual.core.fixtures.makeState
 import game.perpetual.core.fixtures.stateHash
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.Test
 
 /** T-ENG-2: 500 ticks, save, load, 500 ticks equals 1,000 ticks. */
 class SaveReplayTest {
     @Test
     fun `a world that was saved and loaded goes on as if it had not been`() {
-        val missing = runCatching { simulation(world()).step() }.exceptionOrNull() is NotImplementedError
-        assumeFalse(missing, "T-ENG-2 waits for Simulation (assignment A1)")
-
         val straight = world()
         val without = simulation(straight).apply { repeat(1_000) { step() } }
 
