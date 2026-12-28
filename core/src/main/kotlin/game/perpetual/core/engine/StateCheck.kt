@@ -1,6 +1,7 @@
 package game.perpetual.core.engine
 
 import game.perpetual.core.contracts.Air
+import game.perpetual.core.contracts.DeathCause
 import game.perpetual.core.contracts.Log
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SiteType
@@ -103,7 +104,7 @@ internal class StateCheck(private val strict: Boolean, private val log: Log?) {
         floats("looks", h.looks, n * 6, 0f, 1f)
         floats("maxAgeYears", h.maxAgeYears, n, MIN_AGE, MAX_AGE, ifNaN = USUAL_AGE)
         tolerances("tolerance", h.tolerance, n)
-        floats("harm", h.harm, n * (h.harm.size / h.id.size), 0f, ANY)
+        floats("harm", h.harm, n * DeathCause.entries.size, 0f, ANY)
         floats("treated", h.treated, n, 0f, ANY)
         floats("studyDays", h.studyDays, n, 0f, ANY)
         floats("foodDebt", h.foodDebt, n, 0f, ANY)
@@ -140,7 +141,7 @@ internal class StateCheck(private val strict: Boolean, private val log: Log?) {
             warmth = one("$name warmth", a.warmth, 0f, TEN, ifNaN = 6.5f),
             rain = one("$name rain", a.rain, 0f, TEN, ifNaN = 5f),
         )
-        return if (strict || checked == a) a else checked
+        return if (checked == a) a else checked
     }
 
     /** One value by itself; the caller puts back what this returns, which in a strict run is never reached after a fault. */
