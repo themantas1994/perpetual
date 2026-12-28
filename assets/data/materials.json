@@ -1,0 +1,28 @@
+{
+  "materials": [
+    {"id": 0, "name": "Loam", "colour": "#7A5C3A", "hardness": 2, "edge": 0, "fertility": 7, "poison": 0, "fuel": 0, "deposits": {}},
+    {"id": 1, "name": "Black soil", "colour": "#3E3026", "hardness": 2, "edge": 0, "fertility": 9, "poison": 0, "fuel": 0, "deposits": {}},
+    {"id": 2, "name": "Sand", "colour": "#E3CF94", "hardness": 1, "edge": 0, "fertility": 1, "poison": 0, "fuel": 0, "deposits": {}},
+    {"id": 3, "name": "Clay", "colour": "#B5714A", "hardness": 3, "edge": 0, "fertility": 4, "poison": 0, "fuel": 0, "deposits": {}},
+    {"id": 4, "name": "Peat", "colour": "#4A3B2A", "hardness": 1, "edge": 0, "fertility": 5, "poison": 0, "fuel": 5, "deposits": {}},
+    {"id": 5, "name": "Gravel", "colour": "#9A958A", "hardness": 5, "edge": 3, "fertility": 1, "poison": 0, "fuel": 0, "deposits": {}},
+    {"id": 6, "name": "Limestone", "colour": "#CFC8B0", "hardness": 5, "edge": 2, "fertility": 2, "poison": 0, "fuel": 0, "deposits": {}},
+    {"id": 7, "name": "Granite", "colour": "#8C8080", "hardness": 8, "edge": 3, "fertility": 0, "poison": 0, "fuel": 0, "deposits": {}},
+    {"id": 8, "name": "Basalt", "colour": "#4C4F55", "hardness": 7, "edge": 5, "fertility": 1, "poison": 0, "fuel": 0, "deposits": {}},
+    {"id": 9, "name": "Flint chalk", "colour": "#D9D9CC", "hardness": 7, "edge": 9, "fertility": 2, "poison": 0, "fuel": 0, "deposits": {}},
+    {"id": 10, "name": "Obsidian", "colour": "#22202A", "hardness": 6, "edge": 10, "fertility": 0, "poison": 0, "fuel": 0, "deposits": {}},
+    {"id": 11, "name": "Copper rock", "colour": "#5E8C6A", "hardness": 5, "edge": 2, "fertility": 0, "poison": 0, "fuel": 0, "deposits": {"copper": 7}},
+    {"id": 12, "name": "Tin rock", "colour": "#7D7468", "hardness": 7, "edge": 3, "fertility": 0, "poison": 0, "fuel": 0, "deposits": {"tin": 6}},
+    {"id": 13, "name": "Lead-silver rock", "colour": "#6F7480", "hardness": 5, "edge": 2, "fertility": 0, "poison": 1, "fuel": 0, "deposits": {"lead": 7, "preciousMetal": 3}},
+    {"id": 14, "name": "Gold quartz", "colour": "#D8C98F", "hardness": 7, "edge": 5, "fertility": 0, "poison": 0, "fuel": 0, "deposits": {"preciousMetal": 6}},
+    {"id": 15, "name": "Red ironstone", "colour": "#8E3F2C", "hardness": 6, "edge": 2, "fertility": 0, "poison": 0, "fuel": 0, "deposits": {"iron": 8}},
+    {"id": 16, "name": "Bog iron", "colour": "#7B4A2B", "hardness": 3, "edge": 0, "fertility": 3, "poison": 0, "fuel": 0, "deposits": {"iron": 4}},
+    {"id": 17, "name": "Lodestone rock", "colour": "#3B3D45", "hardness": 6, "edge": 3, "fertility": 0, "poison": 0, "fuel": 0, "deposits": {"iron": 7, "lodestone": 7}},
+    {"id": 18, "name": "Sulfur rock", "colour": "#D6C531", "hardness": 3, "edge": 1, "fertility": 0, "poison": 2, "fuel": 1, "deposits": {"sulfur": 8}},
+    {"id": 19, "name": "Saltpetre earth", "colour": "#C9BFA6", "hardness": 2, "edge": 0, "fertility": 3, "poison": 0, "fuel": 0, "deposits": {"saltpetre": 6}},
+    {"id": 20, "name": "Coal seam", "colour": "#26262A", "hardness": 3, "edge": 1, "fertility": 0, "poison": 0, "fuel": 6, "deposits": {"coal": 8}},
+    {"id": 21, "name": "Oil sand", "colour": "#3A3228", "hardness": 1, "edge": 0, "fertility": 0, "poison": 2, "fuel": 6, "deposits": {"oil": 7}},
+    {"id": 22, "name": "Bauxite earth", "colour": "#A9532F", "hardness": 3, "edge": 0, "fertility": 2, "poison": 0, "fuel": 0, "deposits": {"bauxite": 7}},
+    {"id": 23, "name": "Uranium rock", "colour": "#6B7B3C", "hardness": 6, "edge": 2, "fertility": 0, "poison": 0, "fuel": 0, "deposits": {"uranium": 5}}
+  ]
+}
