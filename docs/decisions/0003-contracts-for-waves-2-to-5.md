@@ -12,10 +12,9 @@ carries. Changing the types during wave 2 would stop every worker at once.
   and `Settlement.machinePower` becomes `Aid.MACHINES`.
 - During a tick only `LifecycleSystem` kills. All others call `Humans.hurt`.
 - Study: 5.6 wins. Study days are one number per person and help with every node.
-- Farming: a yearly harvest depends on how many days the field was worked.
+- Farming: a yearly harvest depends on how many days the field was worked. A field rests only after a whole year without work.
 - Who does, counts and raises what is listed in 4.17, 5.3 and 5.4.
 
-## Still open, for the user
-Both have a rule that is built for now and is easy to change.
-- Do wild animals attack people? Built for now: no.
-- Does a pin (★) follow a Perpetual into the next life? Built for now: no.
+## Answered by the user
+- Wild animals may attack people (3.4). Guarding, walls, arms, homes and company protect them.
+- The star (★) stays with the life, not with the soul. A list of Perpetuals (10.8), open at any time, finds a reborn one again.

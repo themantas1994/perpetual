@@ -100,7 +100,7 @@ class World(val side: Int, val latitude: Float) {
     val powered = ByteArray(tiles)   // ELECTRIC sets 30, EnvironmentSystem lowers it by 1 a day; a POWER_WORKS tile with powered > 0 supplies `power`
     val carrion = ByteArray(tiles); val carrionDays = ByteArray(tiles)   // food left by the dead and its age in days
     val litByPerson = ByteArray(tiles)   // 1 while the fire on a tile was lit by a person or spread from one; else it is natural fire (5.3)
-    val tended = ShortArray(tiles)   // days a FIELD was worked since its last harvest; 0 when a site is made, changed or removed
+    val tended = ShortArray(tiles)   // days of work on a FIELD since the last harvest window; 0 when a site is made, changed or removed
     val storms = ArrayList<Storm>()
     val holds = ArrayList<TileHold>()   // at most one per tile; saved in WRLD
     fun body(id: Int): WaterBody?   // body ids 1..200 are reused, so an id is not a position in `bodies`; a material's id is its position
@@ -437,14 +437,14 @@ fun eventText(res: Resources, e: SimEvent): String;  fun memoryText(res: Resourc
 A save slot is a file name of `a`–`z`, `0`–`9` and `-`, chosen by the screens. `auto` and `auto-1..3` are reserved. A6's class takes its simulation factory (`newSimulation`), folder, settings, clock and heat sensor in its own constructor; J1 wires them.
 
 ## 13.4 What each event carries
-`actorName` and `otherName` are always filled when there is a name.
+`actorName` and `otherName` are always filled when there is a name. An INJURY by an animal has `other` −1 and the name of the species as `otherName`; it reads "attacked by a …".
 
 | Kind | Raised by | actor | other | tag | keep |
 |---|---|---|---|---|---|
 | BIRTH | B5 | child | mother | | no |
 | DEATH | B5 `kill` | dead person | soul id, −1 if ordinary | `DeathCause` name | Perpetual or pinned |
 | REBIRTH | B12 | child | soul id (`otherName` = first name) | | yes |
-| INJURY | B3, B5, B6 | victim | attacker or −1 | `DeathCause` name | no |
+| INJURY | B1, B3, B5, B6 | victim | attacker or −1 | `DeathCause` name | no |
 | DISCOVERY | B10 | person | | node id | first ever |
 | GIFT | B11 `grant` | person | | node id | first ever |
 | LESSON | B11 | learner | teacher, −1 for a record or watching | node id | no |

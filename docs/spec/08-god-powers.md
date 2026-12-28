@@ -42,7 +42,7 @@ Owner package: `core.god`. Each power is a `Command` (types in [13](13-contracts
 | `STORM` | A storm at the place for 3 days: 3 lightning strikes a day, moisture +30, sites −10 a day |
 | `DROUGHT` | World-wide drought for 120 days (radius ignored, and the screen says so) |
 | `FLOOD` | Land in the radius within 3 of water floods for 5 days |
-| `FIRE` | Lights every tile in the radius that can burn. Tiles that cannot are skipped |
+| `FIRE` | Lights every tile in the radius that can burn. Tiles that cannot are skipped. It counts as natural fire (2.8) |
 | `DISEASE` | A new random strain infects up to 5 people in the radius |
 | `CALM` | Ends storms and drought and puts out fires in the radius |
 

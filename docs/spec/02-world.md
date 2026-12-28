@@ -132,7 +132,8 @@ moisture += clamp(target − moisture, −15, 15);  clamp 0..100
 ```
 canBurn(t) = water[t]==0 && floodDays[t]==0 && oxygen ≥ 5 && fuelAt(t) ≥ 1
 ```
-- **Start:** lightning lights its tile if it can burn and moisture < 60; people (action `lightFire`, or arson in violence); the player.
+- **Start:** lightning lights its tile if it can burn and moisture < 60; people (action `lightFire`, or arson in violence); the player. `ignite` on a tile that already burns changes nothing and returns false.
+- **Who lit it:** `byPerson = true` is only for people: `lightFire` where it lights a tile, and arson. A fire lit by the player (`Disaster(FIRE)`, or lightning from `Disaster(STORM)`) is not lit by a person: `litByPerson` is 0, and it raises `naturalFire` (5.3). A fire that spreads passes its own `litByPerson` on.
 - **Length:** `fireDays = 1 + floor(fuelAt/2)`, capped at 10.
 - **Spread:** each day to each of 8 neighbours that can burn: `0.08 × fuelAt(n)/5 × (oxygen−4)/3 × (1 − moisture(n)/100)`, doubled when windy, capped at 0.6 (T).
 - **Effect per day:** plants on the tile ×0.4; site condition −25; records −50; anyone on the tile loses 25 health and flees.

@@ -64,7 +64,7 @@ class World(val side: Int, val latitude: Float) {
     /** 1 while the fire on a tile was lit by a person or spread from one that was. Any other fire is natural (spec 5.3). */
     val litByPerson = ByteArray(tiles)
 
-    /** Days on which a FIELD was worked since its last harvest. 0 when a site is made, changed or removed. */
+    /** Days of work on a FIELD since the last harvest window. 0 when a site is made, changed or removed. */
     val tended = ShortArray(tiles)
     val storms = ArrayList<Storm>()
 

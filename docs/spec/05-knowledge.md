@@ -96,7 +96,7 @@ There are 56. Systems raise a **sign** at a tile when the event happens. Signs a
 `wearHides` is not a day's work: `did:wearHides` counts once a day for anyone clothed.
 
 **Who raises them.** The letters are the assignments of [15](15-build-plan.md).
-- A3: `naturalFire`, `charredWood`, `meltedSand`, `staticSpark`.
+- A3: `naturalFire`, `charredWood`, `meltedSand`, `staticSpark`, each entirely, also where a hearth or an action causes it.
 - B1: `deadAnimal`, `youngAnimal`, `seedSprouting`, and `birthSeen` for animals.
 - B2: `spoiledFood`, and `fermentedFood` for stores.
 - B3: `deadAnimal` for a hunted animal.

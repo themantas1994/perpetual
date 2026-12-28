@@ -29,6 +29,7 @@ Shared helpers in `core/src/testFixtures`: `makeWorld(side = 16)`, `makeState(pa
 | T-NAT-1 | A grazer without plants starves; salted water kills land grazers that drink it; fish vanish at acid 8 |
 | T-NAT-2 | 20,000 cap holds for 1,000 ticks of forced breeding; spawning past it is refused whole |
 | T-NAT-3 | Child tolerance never differs from the parents' average by over 0.2; oxygen falling 3 points over 300 years keeps some animals that a sudden fall kills |
+| T-NAT-4 | Animals and people (3.4): a well-fed animal, a tamed one, and one with prey in range never attack; nobody on their own home tile is attacked; one attack never kills a person with health above 60; over many trials, more people nearby or a higher `G` gives fewer hits; the same seed gives the same attacks |
 | T-HUM-1 | Over 10,000 draws: maximum age in 108–132, traits in 0–1, child average within 0.05 of the parents' |
 | T-HUM-2 | 10,000 people: no two equal gene sets, no two equal living names |
 | T-HUM-3 | An ordinary person at maximum age dies of `AGE`; nobody ordinary ever passes 132 with `slowAgeing` active |
@@ -41,7 +42,7 @@ Shared helpers in `core/src/testFixtures`: `makeWorld(side = 16)`, `makeState(pa
 | T-KNO-4 | `make-fire` opens with wood and no hard stone, and with hard stone and coal and no wood; not at oxygen 4 |
 | T-KNO-5 | Exposures 50 years apart both count; curiosity 0.9 discovers sooner than 0.1 over 200 trials |
 | T-KNO-6 | `alloying` needs copper and tin; tin in the store by trade is enough |
-| T-KNO-7 | Every one of the 56 phenomena can be raised by a scripted scene |
+| T-KNO-7 | Every one of the 56 phenomena can be raised by a scripted scene. Each assignment proves those it raises (5.3), J3 all 56 together |
 | T-KNO-8 | Last holder dies unrecorded: `KNOWLEDGE_LOST`. With a readable record: `KNOWLEDGE_DORMANT`, and a reader regains it |
 | T-PER-1 | Every row of the edge-case table in 7.5 |
 | T-PER-2 | Killed, reborn with new genes, same memories and skills; can speak at 2, not at 1; uses an age-12 skill at 12 |
