@@ -1,7 +1,20 @@
 package game.perpetual.core.save
 
+import game.perpetual.core.contracts.AnimalSpecies
+import game.perpetual.core.contracts.Deposit
+import game.perpetual.core.contracts.Good
+import game.perpetual.core.contracts.Habitat
+import game.perpetual.core.contracts.Material
+import game.perpetual.core.contracts.PlantSpecies
+import game.perpetual.core.contracts.Record
+import game.perpetual.core.contracts.RecordMaterial
+import game.perpetual.core.contracts.Settlement
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.TechTree
+import game.perpetual.core.contracts.Tol
+import game.perpetual.core.contracts.WaterBody
+import game.perpetual.core.contracts.WaterKind
+import game.perpetual.core.fixtures.fixtureTree
 import game.perpetual.core.fixtures.makeFullState
 import game.perpetual.core.fixtures.makeHuman
 import game.perpetual.core.fixtures.makeState
@@ -9,6 +22,7 @@ import game.perpetual.core.fixtures.stateHash
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -110,7 +124,7 @@ class SaveDamageTest {
     }
 
     @Test
-    fun `a count over a hard limit is damaged`() {
+    fun `a count that the chunk cannot hold is damaged`() {
         // These chunks begin with the number of their first kind of thing
         val limits = mapOf(
             "WRLD" to 200,
@@ -130,6 +144,76 @@ class SaveDamageTest {
                 assertFails(SaveError.DAMAGED, changedContent(bytes, id) { it.withInt(0, count) }, "$count in $id")
             }
         }
+    }
+
+    /**
+     * The writer writes nothing over a limit, so each file is saved full and then given one more: the count is raised and the last
+     * entry repeated. All entries of a kind are alike, so the copy reads as well as the one before it, and only the limit can
+     * refuse the file. That the same step taken from one below the limit loads shows that it makes a good file.
+     */
+    @Test
+    fun `one more of something than its limit is damaged`() {
+        fun material() = Material(0, "Rock", 1, 1f, 1f, 1f, 1f, 1f, FloatArray(Deposit.entries.size))
+        assertAll(
+            {
+                assertLimit("WRLD", countAt = 0, limit = 200) { n ->
+                    world.materials.clear()
+                    repeat(n) { world.materials += material() }
+                }
+            },
+            {
+                assertLimit("WRLD", countAt = 4, limit = 200) { n ->
+                    world.materials.clear()
+                    repeat(n) { world.bodies += WaterBody(1, "Lake", WaterKind.LAKE, 1f, 1f, 1f, 1f) }
+                }
+            },
+            {
+                assertLimit("LIFE", countAt = 0, limit = 24) { n ->
+                    val stands = FloatArray(Tol.entries.size)
+                    repeat(n) { plantSpecies += PlantSpecies(0, "Grass", 1, 1f, 1f, 1f, 1f, 1f, Habitat.LAND, stands) }
+                }
+            },
+            {
+                assertLimit("LIFE", countAt = 4, limit = 40) { n ->
+                    val stands = FloatArray(Tol.entries.size)
+                    val none = IntArray(0)
+                    repeat(n) {
+                        animalSpecies +=
+                            AnimalSpecies(0, "Deer", 1, none, none, 1f, 1f, 1, 1, 1, 1, 1, Habitat.LAND, false, 1f, stands)
+                    }
+                }
+            },
+            {
+                assertLimit("SETL", countAt = 0, limit = 512) { n ->
+                    val stock = FloatArray(Good.entries.size)
+                    repeat(n) { settlements += Settlement(1, "Town", 0, 0, 0, 0, 0, stock, false, 1f, 1f) }
+                }
+            },
+            {
+                // No settlements, languages or jobs stand before the records
+                assertLimit("SETL", countAt = 12, limit = 4_000) { n ->
+                    repeat(n) { records += Record(1, 0, 0, 0, RecordMaterial.CLAY, 1, 0, 1f) }
+                }
+            },
+        )
+    }
+
+    /** [countAt] is where the chunk [id] holds the number of the things that [fill] adds, [limit] how many it may hold. */
+    private fun assertLimit(id: String, countAt: Int, limit: Int, fill: SimState.(n: Int) -> Unit) {
+        fun content(n: Int) = Parts(save(makeState { fill(n) })).chunk(id).content
+        val none = content(0).size
+
+        /** The file of [n] things with its last one twice and the count one higher. */
+        fun oneMore(n: Int): ByteArray {
+            val full = content(n)
+            val end = countAt + 4 + full.size - none
+            val last = end - (full.size - content(n - 1).size)
+            val more = full.copyOfRange(0, end) + full.copyOfRange(last, end) + full.copyOfRange(end, full.size)
+            return changedContent(save(makeState { fill(n) }), id) { more.withInt(countAt, n + 1) }
+        }
+        loaded(oneMore(limit - 1), fixtureTree)
+        val result = load(oneMore(limit), fixtureTree)
+        assertEquals(SaveError.DAMAGED, (result as? LoadResult.Failed)?.reason, "${limit + 1} in $id at $countAt")
     }
 
     @Test
