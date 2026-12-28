@@ -7,3 +7,4 @@
   computer is needed.
 - Tiles can be edited (moisture, soil fatigue, pollution) with a new command, `EditTile`. The player has to turn it on, so that it
   costs nothing when off. It is built in wave 2 (B13, B14).
+- A value can be held. Held tiles are a list that `EnvironmentSystem` (A3) reapplies once a day; with no held tile it costs nothing.

@@ -59,6 +59,7 @@ class Material(val id: Int, var name: String, var colour: Int, var hardness: Flo
 class WaterBody(val id: Int, var name: String, var kind: WaterKind, var salt: Float, var poison: Float, var acid: Float,
     var nourishment: Float, var emptyDays: Int = -1) // -1 until it first has a tile, then days without one
 data class Air(val oxygen: Float, val carbonDioxide: Float, val poison: Float, val warmth: Float, val rain: Float)
+class TileHold(val tile: TileIndex, val moisture: Int?, val fatigue: Int?, val taint: Int?)
 class Storm(val tile: TileIndex, val radius: Int, var daysLeft: Int)   // a natural storm lasts one day and is not stored
 class World(val side: Int, val latitude: Float) {
     val tiles: Int = side * side
@@ -69,6 +70,7 @@ class World(val side: Int, val latitude: Float) {
     val powered = ByteArray(tiles)   // ELECTRIC sets 30, EnvironmentSystem lowers it by 1 a day; a POWER_WORKS tile with powered > 0 supplies `power`
     val carrion = ByteArray(tiles); val carrionDays = ByteArray(tiles)   // food left by the dead and its age in days
     val storms = ArrayList<Storm>()
+    val holds = ArrayList<TileHold>()   // at most one per tile; saved in WRLD
     fun body(id: Int): WaterBody?   // body ids 1..200 are reused, so an id is not a position in `bodies`; a material's id is its position
     var airBase: Air; var air: Air; var droughtDaysLeft: Int; var windy: Boolean }   // bytes above 127 are read with toInt() and 0xFF
 data class WorldSpec(val seed: Long, val side: Int, val seaLevel: Float, val latitude: Float, val richness: Float,
@@ -178,7 +180,7 @@ sealed interface Command {
     class EditSite(val tile: TileIndex, val type: SiteType, val level: Int, val condition: Int) : Command
     class EditSettlement(val id: Int, val patch: SettlementPatch) : Command
     class Disaster(val kind: DisasterKind, val tile: TileIndex, val radius: Int) : Command
-    class EditTile(val tile: TileIndex, val moisture: Int? = null, val fatigue: Int? = null, val taint: Int? = null) : Command
+    class EditTile(val tile: TileIndex, val moisture: Int? = null, val fatigue: Int? = null, val taint: Int? = null, val hold: Boolean = false) : Command
     object UndoPaint : Command }
 
 // ---- State and systems
