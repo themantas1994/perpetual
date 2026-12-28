@@ -1,13 +1,16 @@
 package game.perpetual.core.world
 
+import game.perpetual.core.behaviour.reachOf
 import game.perpetual.core.contracts.Aid
 import game.perpetual.core.contracts.Air
 import game.perpetual.core.contracts.DeathCause
 import game.perpetual.core.contracts.DisasterKind
 import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.Habitat
+import game.perpetual.core.contracts.Instinct
 import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.Phenomenon
+import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.Rng
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimEvent
@@ -22,8 +25,10 @@ import game.perpetual.core.contracts.WaterKind
 /**
  * One day of weather, water, air and fire (spec 2.4 to 2.10). It runs before people move, so fire and flood harm whoever is
  * still there. The arrays held here are scratch space: nothing in them is needed on the next day.
+ *
+ * [reach] is how far a person in a slot can fetch from; it is asked only about someone firing clay.
  */
-class EnvironmentSystem : SimSystem {
+class EnvironmentSystem(private val reach: (SimState, Int) -> Int = ::reachOf) : SimSystem {
     override val name: String = "environment"
 
     /** For each tile what happens to it today: [BURNING], [BURNT], [FLOODED] and [WARNED]. */
@@ -63,6 +68,8 @@ class EnvironmentSystem : SimSystem {
         deleteEmptyBodies(state)
         applyHolds(state)
         if (state.tick % WorldRates.REBUILD_EVERY == 0) ctx.resources.rebuild(state)
+        hearthSigns(state, ctx, rng)
+        workSigns(state, ctx, rng)
     }
 
     private fun startDrought(state: SimState, ctx: SimContext, rng: Rng) {
@@ -246,7 +253,12 @@ class EnvironmentSystem : SimSystem {
             wear(state, t, WorldRates.FIRE_SITE_DAMAGE)
             spread(state, rng, t)
             world.fireDays[t]--
-            if (world.fireDays[t] == NONE || fuelAt(state, t) < WorldRates.BURNING_FUEL) endFire(state, ctx, rng, t, fuel, wood)
+            if (world.fireDays[t] == NONE || fuelAt(state, t) < WorldRates.BURNING_FUEL) {
+                endFire(state, ctx, rng, t, fuel, wood)
+            } else if (wood && !hasWood(state, t)) {
+                // By the end of the fire nothing would show that there was wood here
+                ctx.signs.raise(t, Phenomenon.CHARRED_WOOD.ordinal)
+            }
         }
     }
 
@@ -432,6 +444,56 @@ class EnvironmentSystem : SimSystem {
         }
     }
 
+    /** A tended hearth leaves charred wood now and then (spec 5.3). */
+    private fun hearthSigns(state: SimState, ctx: SimContext, rng: Rng) {
+        for (i in state.settlements.indices) {
+            val town = state.settlements[i]
+            if (town.hearthLit && rng.chance(WorldRates.HEARTH_CHAR_CHANCE)) ctx.signs.raise(town.home, Phenomenon.CHARRED_WOOD.ordinal)
+        }
+    }
+
+    /**
+     * What people's work shows: sand that melts where clay is fired, and sparks from hides and cloth on dry ground (spec 5.3).
+     * [game.perpetual.core.contracts.Humans.doing] is what they did the day before. Anyone clothed counts as wearing hides.
+     */
+    private fun workSigns(state: SimState, ctx: SimContext, rng: Rng) {
+        val world = state.world
+        val fireClay = didIndex(state, "fireClay")
+        val sew = didIndex(state, "sew")
+        val weave = didIndex(state, "weave")
+        val humans = state.humans
+        for (slot in 0 until humans.count) {
+            if (humans.awayUntil[slot] > state.tick || humans.health[slot] <= 0) continue
+            val doing = humans.doing[slot].toInt()
+            val t = humans.tile[slot]
+            // Chance first, so that reach and resources are looked up for the few it falls on
+            if (doing == fireClay && rng.chance(WorldRates.FIRED_SAND_CHANCE) && canFetch(state, ctx, slot, SAND_AND_HOT_FIRE)) {
+                ctx.signs.raise(t, Phenomenon.MELTED_SAND.ordinal)
+            }
+            val rubbing = humans.clothing[slot] > 0 || doing == sew || doing == weave
+            val dry = world.water[t] == NONE && world.moisture[t] < WorldRates.STATIC_MOISTURE
+            if (rubbing && dry && rng.chance(WorldRates.STATIC_SPARK_CHANCE)) ctx.signs.raise(t, Phenomenon.STATIC_SPARK.ordinal)
+        }
+    }
+
+    /** What `doing` holds for a day of this action, or [NEVER] if the tree has no such action. */
+    private fun didIndex(state: SimState, action: String): Int {
+        val found = state.tree.actions.firstOrNull { it.id == action } ?: return NEVER
+        return Instinct.entries.size + found.index
+    }
+
+    /** Whether all of [tags] are within reach of the person, or of their home while they are near it (spec 5.5). */
+    private fun canFetch(state: SimState, ctx: SimContext, slot: Int, tags: Int): Boolean {
+        val here = state.humans.tile[slot]
+        val far = reach(state, slot)
+        var found = ctx.resources.mask(here, far)
+        val town = state.settlement(state.humans.settlement[slot])
+        if (town != null && distance(state.world.side, here, town.home) <= WorldRates.HOME_RANGE) {
+            found = found or ctx.resources.mask(town.home, far)
+        }
+        return found and tags == tags
+    }
+
     private fun wear(state: SimState, t: TileIndex, points: Int) {
         val world = state.world
         if (world.siteType[t] == NONE) return
@@ -474,6 +536,11 @@ class EnvironmentSystem : SimSystem {
 
         /** Water bodies and species both have ids below this. */
         const val IDS = 256
+
+        /** A value that `doing` never holds: it is -1 for no work at all. */
+        const val NEVER = -2
+
+        val SAND_AND_HOT_FIRE = (1 shl ResourceTag.SAND.ordinal) or (1 shl ResourceTag.HOT_FIRE.ordinal)
 
         /** A bit per [SiteType] built of stone or metal. */
         val ACID_WEARS = listOf(

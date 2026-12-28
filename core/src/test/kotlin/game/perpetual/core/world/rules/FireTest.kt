@@ -98,6 +98,21 @@ class FireTest {
     }
 
     @Test
+    fun `wood that a long fire burns to nothing still leaves charred wood`() {
+        val s = dryState { fill(addMaterial(fuel = 10f)) }
+        val tree = s.addPlant(woody = 9f)
+        for (t in 0 until s.world.tiles) {
+            s.grow(tree, t, 2)
+            ignite(s, t, byPerson = true)
+        }
+        val ctx = makeContext(state = s)
+        s.pass(6, ctx)
+        assertEquals(0, burning(s))
+        assertTrue((0 until s.world.tiles).count { s.biomass(tree, it) == 0 } > 200, "the wood is gone")
+        assertEquals((0 until s.world.tiles).toSet(), ctx.raised(Phenomenon.CHARRED_WOOD).toSet())
+    }
+
+    @Test
     fun `fire takes 25 condition a day from a site, which is gone at 0`() {
         val s = dryState { fill(addMaterial(fuel = 10f)) }
         val t = s.tile(8, 8)

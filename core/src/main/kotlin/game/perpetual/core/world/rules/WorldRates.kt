@@ -88,6 +88,15 @@ object WorldRates {
     const val ASH_TAINT = 0.05f
     const val ASH_FATIGUE = 10
 
+    // Signs from hearths and work (5.3)
+    const val HEARTH_CHAR_CHANCE = 0.01f
+    const val FIRED_SAND_CHANCE = 0.01f
+    const val STATIC_SPARK_CHANCE = 0.005f
+    const val STATIC_MOISTURE = 30
+
+    /** How near home a person counts as being at home for what is within reach (5.5). */
+    const val HOME_RANGE = 5
+
     /** Health taken by what kills at once. */
     const val SUDDEN_DEATH = 1000f
 
