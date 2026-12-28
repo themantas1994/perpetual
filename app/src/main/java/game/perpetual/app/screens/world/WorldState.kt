@@ -96,7 +96,7 @@ fun brushTiles(centre: TileIndex, radius: Int, side: Int): IntArray {
 enum class WorldLayout { PHONE, SIDEWAYS, MEDIUM, WIDE }
 
 fun layoutFor(width: Int, height: Int): WorldLayout = when {
-    height < 600 -> WorldLayout.SIDEWAYS
+    height < 600 && width > height -> WorldLayout.SIDEWAYS
     width < 600 -> WorldLayout.PHONE
     width < 840 -> WorldLayout.MEDIUM
     else -> WorldLayout.WIDE

@@ -23,16 +23,20 @@ import game.perpetual.app.screens.world.WorldMenuItem
 import game.perpetual.app.screens.world.WorldScreen
 import game.perpetual.app.session.Heat
 import game.perpetual.app.session.SaveOutcome
+import game.perpetual.app.session.SaveSlot
 import game.perpetual.app.session.SessionStatus
 import game.perpetual.app.session.Speed
 import game.perpetual.core.contracts.Command
 import game.perpetual.core.contracts.CommandResult
 import game.perpetual.core.contracts.EventKind
+import game.perpetual.core.contracts.InspectView
+import game.perpetual.core.contracts.Ref
 import game.perpetual.core.contracts.Refusal
 import game.perpetual.core.contracts.SimEvent
 import game.perpetual.core.contracts.Snapshot
 import game.perpetual.core.contracts.WorldStats
 import game.perpetual.core.save.SaveError
+import game.perpetual.core.save.SaveHeader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -198,6 +202,43 @@ class WorldScreenTest {
             text(R.string.world_save_failed, text(R.string.world_save_error_io)) + "\n" + text(R.string.world_space_needed, 3),
         ).assertIsDisplayed()
         assertTrue(did.isEmpty())
+        compose.onNodeWithText(text(R.string.home_ok)).performClick()
+        compose.onNodeWithText(text(R.string.home_ok)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailedAutosaveIsReportedOnce() {
+        val failed = SaveOutcome.Failed(SaveError.IO)
+        session.status.value = SessionStatus(Speed.PAUSED, Heat.NONE, 60, saveFailed = failed)
+        show()
+        val line = text(R.string.world_save_failed, text(R.string.world_save_error_io))
+        compose.onNodeWithText(line).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.home_ok)).performClick()
+        compose.onNodeWithText(line).assertDoesNotExist()
+    }
+
+    @Test
+    fun reopeningLoadsThisWorldsAutosaveNotAnothers() {
+        session.state.name = "Home"
+        val seed = session.state.spec.seed
+        fun save(slot: String, name: String) = SaveSlot(slot, SaveHeader(name, 0, seed, 128, 0, "0.1.0", 1, 0))
+        session.saved = listOf(save("auto-1", "Away"), save("auto-2", "Home"), save("auto-3", "Home"))
+        session.status.value = SessionStatus(Speed.PAUSED, Heat.NONE, 60, crashedAt = 365)
+        show()
+        compose.onNodeWithText(text(R.string.world_reopen_autosave)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("load auto-2 false"), session.calls)
+    }
+
+    @Test
+    fun theInspectorTakesTheToolSheetsPlace() {
+        show()
+        compose.onNode(button(R.string.world_tool_paint)).performClick()
+        compose.onNode(button(R.string.world_undo)).assertExists()
+        session.inspect.value = InspectView(Ref.Tile(0), "", emptyList(), false)
+        compose.onNode(button(R.string.world_undo)).assertDoesNotExist()
+        session.inspect.value = null
+        compose.onNode(button(R.string.world_undo)).assertExists()
     }
 
     @Test

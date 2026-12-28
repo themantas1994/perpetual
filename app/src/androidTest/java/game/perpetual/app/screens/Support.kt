@@ -31,6 +31,8 @@ fun ScreenRule.slide(tag: String, value: Float): SemanticsNodeInteraction =
     onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
 
 fun ScreenRule.back() {
+    // The screen turns its back handler on only when it has recomposed
+    waitForIdle()
     runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
     waitForIdle()
 }

@@ -77,6 +77,34 @@ class HomeScreenTest {
     }
 
     @Test
+    fun whatWasDroppedIsReadBeforeTheWorldOpens() {
+        session.saved = listOf(save)
+        session.outcome = SaveOutcome.Done(listOf("node x"))
+        home()
+        compose.onNodeWithText(text(R.string.home_continue)).performClick()
+        compose.onNodeWithText(text(R.string.home_dropped, "node x")).assertIsDisplayed()
+        assertEquals(emptyList<String>(), did)
+        compose.onNodeWithText(text(R.string.home_ok)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("open w-a"), did)
+    }
+
+    @Test
+    fun aFailedLoadCanBeDismissed() {
+        session.saved = listOf(save)
+        session.outcome = SaveOutcome.Failed(SaveError.TOO_NEW)
+        home()
+        compose.onNodeWithText(text(R.string.home_continue)).performClick()
+        compose.onNodeWithText(text(R.string.home_ok)).performClick()
+        compose.onNodeWithText(text(R.string.world_save_error_too_new)).assertDoesNotExist()
+        session.outcome = SaveOutcome.Failed(SaveError.DAMAGED, hasBackup = true)
+        compose.onNodeWithText(text(R.string.home_continue)).performClick()
+        compose.onNodeWithText(text(R.string.home_cancel)).performClick()
+        compose.onNodeWithText(text(R.string.world_save_error_damaged)).assertDoesNotExist()
+        assertEquals(emptyList<String>(), did)
+    }
+
+    @Test
     fun savedWorldsCanBeOpenedAndLeft() {
         session.saved = listOf(save, SaveSlot("broken", null))
         compose.setContent { SavedWorldsScreen(session, { did += "open $it" }, { did += "back" }) }

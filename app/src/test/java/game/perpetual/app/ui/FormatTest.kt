@@ -4,6 +4,7 @@ import game.perpetual.app.session.SaveSlot
 import game.perpetual.core.contracts.Refusal
 import game.perpetual.core.save.SaveHeader
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -56,6 +57,16 @@ class FormatTest {
         assertEquals("$first-2", freeSlot("Home", 7, listOf(slot(first, "Home"))))
         // An unreadable file is in use too
         assertEquals("$first-3", freeSlot("Home", 7, listOf(slot(first, null), slot("$first-2", "Home"))))
+    }
+
+    @Test
+    fun `reopening takes the newest autosave of this world only`() {
+        val other = slot("auto-1", "Away")
+        val older = slot("auto-3", "Home")
+        val saves = listOf(other, slot("auto", "Home", seed = 8), slot(slotFor("Home", 7), "Home"), slot("auto-2", "Home"), older)
+        assertEquals("auto-2", autosaveOf("Home", 7, saves)?.slot)
+        assertNull(autosaveOf("Home", 9, saves))
+        assertNull(autosaveOf("Home", 7, listOf(other, slot("auto", null))))
     }
 
     @Test

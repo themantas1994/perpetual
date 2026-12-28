@@ -74,6 +74,16 @@ class PaintSheetTest {
     }
 
     @Test
+    fun newWaterCanBeGivenUp() {
+        show()
+        compose.onNode(button(R.string.world_paint_water)).performClick()
+        compose.onNode(button(R.string.laws_new_water)).performScrollTo().performClick()
+        compose.onNode(button(R.string.home_cancel)).performClick()
+        compose.onNodeWithText(text(R.string.world_make)).assertDoesNotExist()
+        assertEquals(emptyList<Command>(), session.sent)
+    }
+
+    @Test
     fun plantsCanBeChosenOrErased() {
         show()
         compose.onNode(button(R.string.world_paint_plants)).performClick()

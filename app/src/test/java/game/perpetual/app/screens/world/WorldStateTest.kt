@@ -86,5 +86,9 @@ class WorldStateTest {
         assertEquals(WorldLayout.SIDEWAYS, layoutFor(800, 360))
         assertEquals(WorldLayout.MEDIUM, layoutFor(700, 900))
         assertEquals(WorldLayout.WIDE, layoutFor(1200, 800))
+        // A short window that is not wider than high has no room for a sheet beside the map
+        assertEquals(WorldLayout.PHONE, layoutFor(360, 520))
+        assertEquals(WorldLayout.PHONE, layoutFor(400, 400))
+        assertEquals(WorldLayout.SIDEWAYS, layoutFor(640, 360))
     }
 }

@@ -14,8 +14,11 @@ import game.perpetual.app.fake.FakeSession
 import game.perpetual.app.screens.laws.AirValue
 import game.perpetual.app.screens.laws.LawTab
 import game.perpetual.app.screens.laws.WorldLawsScreen
+import game.perpetual.core.contracts.AnimalSpecies
 import game.perpetual.core.contracts.Command
 import game.perpetual.core.contracts.CommandResult
+import game.perpetual.core.contracts.Habitat
+import game.perpetual.core.contracts.PlantSpecies
 import game.perpetual.core.contracts.Refusal
 import game.perpetual.core.contracts.WaterBody
 import game.perpetual.core.contracts.WaterKind
@@ -130,6 +133,46 @@ class WorldLawsScreenTest {
         val animal = (session.sent.single() as Command.DefineAnimal).species
         assertEquals(listOf(200, 500, 14 * 365), listOf(animal.gestationDays, animal.matureDays, animal.lifespanDays))
         assertEquals(true, animal.flies)
+    }
+
+    private fun seedSpecies() {
+        session.state.plantSpecies += PlantSpecies(0, "Meadow grass", -1, 0.25f, 0f, 3f, 1f, 0f, Habitat.LAND, FloatArray(5))
+        session.state.animalSpecies += AnimalSpecies(
+            0, "Deer", -1, intArrayOf(), intArrayOf(), 5f, 5f, 6, 1, 200, 500, 14 * 365, Habitat.LAND, false, 0.12f, FloatArray(5),
+        )
+    }
+
+    @Test
+    fun theDietOfANewAnimalIsChosen() {
+        seedSpecies()
+        show()
+        tab(R.string.laws_tab_animals)
+        compose.onNode(button(R.string.laws_new_animal)).performClick()
+        compose.onNodeWithText(text(R.string.laws_name)).performTextReplacement("Lynx")
+        compose.onNodeWithText("Meadow grass").performScrollTo().performClick()
+        compose.onNodeWithText("Deer").performScrollTo().performClick()
+        apply()
+        val animal = (session.sent.single() as Command.DefineAnimal).species
+        assertEquals(listOf(0), animal.eatsPlants.toList())
+        assertEquals(listOf(0), animal.eatsAnimals.toList())
+    }
+
+    @Test
+    fun anExistingPlantAndAnimalAreEdited() {
+        seedSpecies()
+        show()
+        tab(R.string.laws_tab_plants)
+        compose.onNodeWithText("Meadow grass").performClick()
+        compose.slide(text(R.string.laws_woody), 4f)
+        apply()
+        val plant = (session.sent.single() as Command.DefinePlant).species
+        assertEquals(listOf(0, "Meadow grass", 4f), listOf(plant.id, plant.name, plant.woody))
+        tab(R.string.laws_tab_animals)
+        compose.onNodeWithText("Deer").performClick()
+        compose.slide(text(R.string.laws_size), 6f)
+        apply()
+        val animal = (session.sent.last() as Command.DefineAnimal).species
+        assertEquals(listOf(0, "Deer", 6f), listOf(animal.id, animal.name, animal.size))
     }
 
     @Test

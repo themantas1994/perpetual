@@ -72,6 +72,7 @@ import game.perpetual.app.ui.Notice
 import game.perpetual.app.ui.RadioRow
 import game.perpetual.app.ui.Season
 import game.perpetual.app.ui.TouchSize
+import game.perpetual.app.ui.autosaveOf
 import game.perpetual.app.ui.saveErrorText
 import game.perpetual.app.ui.seasonOf
 import game.perpetual.app.ui.text.eventText
@@ -79,8 +80,10 @@ import game.perpetual.app.ui.yearOf
 import game.perpetual.core.contracts.Deposit
 import game.perpetual.core.contracts.MapMode
 import game.perpetual.core.contracts.Ref
+import game.perpetual.core.contracts.Refusal
 import game.perpetual.core.contracts.SimEvent
 import game.perpetual.core.contracts.TileIndex
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -198,7 +201,8 @@ fun WorldScreen(
             sender.say(if (paint.tab == PaintTab.WATER) R.string.world_choose_water else R.string.world_choose_plant)
         }
         // A species that cannot grow there cannot be erased there either, which is no news to the player
-        commands.forEach { if (paint.tab == PaintTab.PLANTS && paint.erase) session.send(it) {} else sender.send(it) }
+        val ignore = Refusal.WRONG_HABITAT.takeIf { paint.tab == PaintTab.PLANTS && paint.erase }
+        commands.forEach { sender.sendExpecting(it, ignore) }
     }
 
     fun tap(tile: TileIndex) {
@@ -302,9 +306,10 @@ fun WorldScreen(
                     if (options.newsLine) NewsLine(hud, camera, Modifier.align(Alignment.BottomCenter))
                 }
                 if (layout == WorldLayout.PHONE || layout == WorldLayout.MEDIUM) {
-                    sheet?.invoke(Modifier.fillMaxWidth().heightIn(max = halfHeight))
+                    // On a phone both would leave no map, so the inspector takes the sheet's place
+                    val under = if (layout == WorldLayout.PHONE) inspector ?: sheet else sheet
+                    under?.invoke(Modifier.fillMaxWidth().heightIn(max = halfHeight))
                 }
-                if (layout == WorldLayout.PHONE) inspector?.invoke(Modifier.fillMaxWidth().heightIn(max = halfHeight))
                 FlowRow(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     horizontalArrangement = if (layout == WorldLayout.SIDEWAYS) Arrangement.Start else Arrangement.SpaceEvenly,
@@ -331,9 +336,10 @@ fun WorldScreen(
 
                 WorldLayout.MEDIUM -> inspector?.invoke(Modifier.width(360.dp).fillMaxHeight())
 
-                WorldLayout.WIDE -> {
+                WorldLayout.WIDE -> if (inspector != null) {
+                    inspector(Modifier.width(400.dp).fillMaxHeight())
+                } else {
                     sheet?.invoke(Modifier.width(320.dp).fillMaxHeight())
-                    inspector?.invoke(Modifier.width(400.dp).fillMaxHeight())
                 }
             }
         }
@@ -347,7 +353,9 @@ fun WorldScreen(
         }, onClose = { mapModes = false })
     }
     if (saved) Notice(stringResource(R.string.world_saved), stringResource(R.string.home_ok), { saved = false })
-    CrashAndSaveNotices(session, crashed, status.saveFailed, saveFailed, onSaveNoticeClosed = { saveFailed = null }, onLeave = ::leave)
+    CrashAndSaveNotices(session, slot, crashed, status.saveFailed, saveFailed, onSaveNoticeClosed = {
+        saveFailed = null
+    }, onLeave = ::leave)
 }
 
 private fun seasonName(season: Season): Int = when (season) {
@@ -360,6 +368,7 @@ private fun seasonName(season: Season): Int = when (season) {
 @Composable
 private fun CrashAndSaveNotices(
     session: SimSession,
+    slot: String,
     crashedAt: Int?,
     autosaveFailed: SaveOutcome.Failed?,
     saveFailed: SaveOutcome.Failed?,
@@ -389,7 +398,16 @@ private fun CrashAndSaveNotices(
             confirm = stringResource(R.string.world_reopen_autosave),
             onConfirm = {
                 scope.launch {
-                    val auto = session.slots().firstOrNull { it.slot == "auto" || it.slot.startsWith("auto-") }
+                    val saves = session.slots()
+                    // A world that could not be started cannot be asked, but its save says which it is
+                    val (name, seed) = try {
+                        session.query { s, _ -> s.name to s.spec.seed }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        saves.firstOrNull { it.slot == slot }?.header.let { it?.name to it?.seed }
+                    }
+                    val auto = if (name == null || seed == null) null else autosaveOf(name, seed, saves)
                     reopenFailed = auto == null || session.load(auto.slot) is SaveOutcome.Failed
                 }
             },

@@ -50,6 +50,10 @@ fun freeSlot(name: String, seed: Long, saves: List<SaveSlot>): String {
 
 private fun isAutosave(slot: String) = slot == "auto" || slot.startsWith("auto-")
 
+/** The newest autosave of the world with this name and seed, or null. [saves] are the newest first. */
+fun autosaveOf(name: String, seed: Long, saves: List<SaveSlot>): SaveSlot? =
+    saves.firstOrNull { isAutosave(it.slot) && it.header?.name == name && it.header?.seed == seed }
+
 /** Where the world in [save] is saved to by hand: its own slot, also when it was opened from an autosave. */
 fun homeSlot(save: SaveSlot, saves: List<SaveSlot>): String {
     val header = save.header

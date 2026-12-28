@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -22,6 +23,7 @@ import game.perpetual.core.fixtures.makeState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.MainScope
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,6 +74,18 @@ class NewWorldScreenTest {
         assertEquals(listOf(4f, 3f, 1f, 5f, 6f), form.air.run { listOf(oxygen, carbonDioxide, poison, warmth, rain) })
         assertEquals(10 to 3, form.founders to form.perpetuals)
         compose.onNode(button(R.string.newworld_random_seed)).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertNotEquals("42", state.form.seed)
+        for (side in listOf(128, 192)) {
+            compose.onNodeWithText(side.toString()).performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(side, state.form.side)
+        }
+        compose.onNode(button(R.string.newworld_start_random)).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(false, state.form.blank)
+        compose.onNode(button(R.string.newworld_less)).performScrollTo().performClick()
+        compose.onNodeWithTag(text(R.string.newworld_latitude)).assertDoesNotExist()
     }
 
     @Test
