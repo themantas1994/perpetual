@@ -56,10 +56,17 @@ android {
         }
     }
 
-    // Fakes used by both the unit tests and the tests on a phone
     sourceSets {
+        // The art. Read a file with context.assets.open("atlas.png")
+        named("main") { assets.directories += layout.settingsDirectory.dir("assets/sprites").asFile.path }
+        // Fakes used by both the unit tests and the tests on a phone
         named("test") { kotlin.directories += "src/sharedTest/java" }
         named("androidTest") { kotlin.directories += "src/sharedTest/java" }
+    }
+
+    // The usual pattern, then what assets/sprites holds for people: its README and the source files of the art
+    androidResources {
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.md:!<dir>source"
     }
 
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
