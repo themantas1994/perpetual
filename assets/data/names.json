@@ -1,0 +1,18 @@
+{
+  "openings": [
+    "ar", "bel", "cor", "dam", "esh", "fen", "gal", "hiv", "ith", "jor",
+    "kel", "lum", "mor", "nel", "oru", "pim", "quo", "rad", "sil", "tor",
+    "ulm", "vex", "wen", "xo", "yar", "zen", "ab", "ebo", "ilo", "ume",
+    "ysa", "kal", "tam", "ren", "sho", "dro", "fai", "gwe", "hal", "ora"
+  ],
+  "middles": [
+    "ba", "de", "ki", "lo", "mu", "ne", "ri", "sa", "to", "vu",
+    "wa", "xe", "yo", "zi", "ka", "pe", "ru", "si", "ta", "ve",
+    "ho", "ga", "du", "fe", "je", "ly", "mo", "no", "ro", "te"
+  ],
+  "endings": [
+    "a", "en", "is", "ol", "um", "ara", "eth", "ix", "or", "ua",
+    "wen", "ysh", "ina", "dor", "ek", "ash", "ima", "ul", "ev", "orn",
+    "isa", "ame", "onn", "yr", "eka", "ith", "ula", "ob", "ume", "ene"
+  ]
+}
