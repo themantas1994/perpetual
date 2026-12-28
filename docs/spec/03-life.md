@@ -23,7 +23,7 @@ total = sum of biomass on tile
 if G*100 > total: B += growth * G * B * (1 − total/(100*G))
 else:             B −= 0.05 * B
 ```
-Fractions are rounded by chance. If B ≥ 30, with chance 0.1 it seeds one random suitable neighbour with 2. A species dead everywhere is extinct and recorded.
+Fractions are rounded by chance. If B ≥ 30, with chance 0.1 it seeds one random suitable neighbour with 2. A species dead everywhere is extinct and recorded. `alive` on the species keeps that it was there at the last count, so this is reported once, also after a load.
 
 **Adaptation:** the world is split into 16×16-tile regions. Each region keeps a warmth and poison tolerance shift per species. While a species is stressed there but alive, the shift moves 0.02 per year towards local conditions, at most 2 from the species value. Fast change outruns it.
 
@@ -72,8 +72,10 @@ All start with `poisonMax` 3 and `saltMax` 3, except: small fish, large fish and
 2. **Drink:** land animals need water with salt ≤ `saltMax` within 6 tiles, else −8 health. Drinking poisoned or acid water costs `waterHarm × 20`.
 3. **Flee:** if a hunter of its species or an armed human is within 2 tiles, move `speed` away; success chance `speed / (speed + hunterSpeed)`.
 4. **Eat when energy < 70:** plant eaters move to the best tile within `speed` and eat up to `0.2 × (size + 1)` biomass a day; each point gives `8 × max(1, edible)` energy, up to 100. Hunters attack prey within `speed`; success `0.25 × size/preySize`, clamped 0.05–0.6; a kill gives +60 energy.
-5. **Breed:** mature female, energy > 60, not pregnant, mature male of the species within 4 tiles: chance 0.01 per day × taper. Birth after gestation, then a rest of the same length. Energy −30.
-6. **Die:** health 0, or age beyond lifespan × (0.9–1.1, fixed per animal). Leaves a corpse sign for 30 days and `size × 8` food for finders.
+5. **Breed:** mature female, energy > 60, not pregnant, mature male of the species within 4 tiles: chance 0.01 per day × taper. Birth after gestation, then a rest of the same length (`restUntil`). Energy −30.
+6. **Die:** health 0, or age beyond lifespan × (0.9–1.1, worked out from the animal's id, so it stays the same). Leaves a corpse sign for 30 days and `size × 8` food for finders.
+
+Wild animals do not attack people.
 
 ### The 20,000 cap
 `capShare` gives each default species a ceiling of its share × 20,000. New species get 3%, and if shares exceed 100% all are scaled down to fit. Breeding chance × `clamp((ceiling − count)/(0.2 × ceiling), 0, 1)`, and × `clamp((20,000 − total)/2,000, 0, 1)`. A litter is cut short at the cap. Player placement past the cap is refused.
@@ -85,7 +87,7 @@ Each tolerance = average of the parents + normal(0, 0.05), change limited to 0.2
 Weed → small fish → large fish → bear, people. Grass and scrub → grazers → wolf, great cat → people. Salted or poisoned water kills plants beside it, then grazers, then hunters. Rats eat 0.1 food per day each from stores within 2 tiles and spread disease (4.13).
 
 ## 3.6 Herds
-A tamed animal has `owner` (a settlement). It stays within 5 tiles of home, breeds at ×1.5 and its temper falls 0.1 per generation (minimum 0). If the settlement dies, it turns wild.
+While a settlement has fewer tame animals than its herders can keep, a day of `HERD` also tames the nearest wild land animal of temper 3 or less within 4 tiles. A tamed animal has `owner` (a settlement). It stays within 5 tiles of home, breeds at ×1.5 and its temper falls 0.1 per generation (minimum 0). If the settlement dies, it turns wild.
 
 ## 3.7 Player-made species
 Any field can be set within its range. A species must have at least one food (animals) or non-zero growth (plants). Editing a species changes the species values at once and shifts living individuals by the same amount.

@@ -11,7 +11,5 @@ assignments were not declared.
 The changes are written into spec 13 (including the new 13.3 for app interfaces), 9.4, 14.1 and 15. No game behaviour changes.
 Assignment A9, a read-only tile inspector, is added at the user's choice because T-UI-1 includes an inspect step.
 
-## Still open
-- Before wave 2, one more contract pass: yearly birth and death counts, pins and the "followed" flag, settlement hunger days,
-  yearly edible average, violence rate, trust and month-long effects.
-- Study: 4.8 and 5.6 disagree about which study counts.
+## Afterwards
+The points left open here, a second contract pass and the two rules for study, are settled in [0003](0003-contracts-for-waves-2-to-5.md).

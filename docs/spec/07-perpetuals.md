@@ -18,7 +18,7 @@ Waiting souls stand in a queue, oldest first.
 - **On conception:** the soul at the front takes the new pregnancy.
 - With twins, each child can carry one soul.
 
-A pregnancy can hold one soul per child. If the pregnancy ends without a living child, its soul goes to the **front** of the queue, keeping its original waiting tick. A newborn that dies counts as a death (the soul is claimed again).
+A pregnancy can hold one soul per child. If the pregnancy ends without a living child, its soul goes to the **front** of the queue, keeping its original waiting tick: a soul keeps the tick it began waiting while it is in a womb, and loses it only when the child is born. A soul that enters a pregnancy straight from death gets the tick of the death. A newborn that dies counts as a death (the soul is claimed again).
 
 ## 7.3 Growing into old skills
 | Age | What returns |
@@ -58,4 +58,4 @@ Others do not know who is a Perpetual. There is no worship system.
 | Save made while a soul waits | Queue order and waiting ticks are saved exactly |
 
 ## 7.6 Life history view
-Lists each life: name, years, place, cause of death, notable memories, and nodes learned in that life.
+Lists each life: name, years, place, cause of death, notable memories, and nodes learned in that life. Those nodes come from the DISCOVERY, LESSON and GIFT memories between the two ticks of that life.
