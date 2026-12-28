@@ -73,7 +73,7 @@ class LandAirTest {
     fun `warmth above 7 dries the ground, and drought cuts the rain to 0,4`() {
         val hot = spring { setAir { copy(warmth = 10f) } }
         hot.pass(60, makeContext(state = hot))
-        assertEquals(21, hot.moistureAt(8, 8))
+        assertEquals(21, hot.moistureAt(8, 7), "warmth 10 all year on row 7, in the north")
 
         val dry = spring { world.droughtDaysLeft = 100 }
         dry.pass(20, makeContext(state = dry))
