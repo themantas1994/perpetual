@@ -10,4 +10,4 @@ The tech tree and everything about knowing.
 | Built by | B9, B10, B11 |
 | Test with | `./gradlew :core:test` |
 
-**Status:** empty. No code yet.
+**Status:** `tree` is built. The rest are stubs.

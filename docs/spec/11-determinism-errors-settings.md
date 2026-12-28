@@ -42,3 +42,4 @@ World settings (size, seed, latitude, richness) belong to the save, not here.
 - `Log` interface in `:core` with levels ERROR, WARN, INFO, DEBUG. The app writes to logcat in debug builds, and in all builds to a ring file of 512 KB (`filesDir/logs/perpetual.log`) at WARN and above.
 - Never logged: the player's file names or anything outside the app.
 - "Export error report" in Help makes a text file through the system picker: app version, device model, Android version, world header, last 200 log lines. It is never sent automatically.
+- The `debug` and `speed` builds also offer a "Debug file" with more in it, the open world included ([decision 0004](../decisions/0004-debug-file.md)). The release build does not.

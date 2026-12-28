@@ -405,7 +405,7 @@ sealed interface SaveOutcome {
 class SaveSlot(val slot: String, val header: SaveHeader?)                   // null = unreadable
 interface SimSession {
     val latest: AtomicReference<Snapshot?>   // null = no world. Use for one frame, never keep; A6 refills only the oldest of the three
-    val inspect: StateFlow<InspectView?>; val status: StateFlow<SessionStatus>
+    val inspect: StateFlow<InspectView?>; val status: StateFlow<SessionStatus>   // one section titled `inspect_error`, no rows = "Could not read this" (11.2)
     fun start(state: SimState); fun stop(); fun setSpeed(s: Speed); fun setMapMode(mode: MapMode, deposit: Deposit? = null)
     fun send(c: Command, onResult: (CommandResult) -> Unit)                 // onResult on the main thread
     fun select(ref: Ref?)

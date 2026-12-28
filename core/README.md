@@ -18,5 +18,5 @@ Only calls that Java 8 has compile here, because Android 10 lacks many newer one
 
 The files in `assets/data/` are packed into this module. Read one with `SimState::class.java.getResourceAsStream("/tech-tree.json")`.
 
-**Status:** the contracts and the random numbers work. Everything else is a stub that throws `NotImplementedError` with the id of the
-assignment that builds it.
+**Status:** stage 1 works: `contracts`, `engine`, `world`, `save`, `knowledge/tree`, and `inspect` for tiles. `src/test/.../integration` runs
+it as the app does. Everything else is a stub that throws `NotImplementedError` with the id of the assignment that builds it.

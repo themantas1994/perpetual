@@ -91,7 +91,7 @@ hit      = min(0.6, attack/(attack + defence)) × guard
 - **Hit:** the victim loses `min(60, 8 × size)` health through `hurt(…, ACCIDENT, …)`, their `wound` rises by the same amount (at most 100), and the animal gains 20 energy. An `INJURY` event is raised (13.4).
 - **Miss:** the animal is driven off and loses `min(50, 10 × defence)` health.
 
-If the victim's health is 0, `LifecycleSystem` ends the life that same day with cause `ACCIDENT`. Random numbers come from the `NATURE` stream. `bestEffect(…, ARM, …)` is asked only for people who know an ARM action.
+If the victim's health is 0, `LifecycleSystem` ends the life that same day. Random numbers come from the `NATURE` stream. `bestEffect(…, ARM, …)` is asked only for people who know an ARM action.
 
 | Protection | Effect |
 |---|---|

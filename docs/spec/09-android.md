@@ -87,7 +87,7 @@ end chunk "DONE"
 - **Versions:** `formatVersion` starts at 1. Each change adds a function `migrateNtoN+1` and a sample save in the tests. Newer than the app → `TOO_NEW`, not opened. All older versions stay supported from 1.0.
 - **Tree changes:** nodes and actions are matched by id, also in `Job.action`, `nodeState` and `doing`. Unknown ones are dropped and listed to the player; a job with an unknown action is dropped.
 - `keep` is written with `events`, not in the chronicle, where it is always true.
-- **Damage:** any bad magic, length or CRC → `DAMAGED`; then `.bak` is offered. The open world is never touched until loading has fully succeeded.
+- **Damage:** a bad magic → `NOT_A_SAVE`, a bad length or CRC → `DAMAGED`; for both, `.bak` is offered if there is one. The CRC32 of the header is kept in `SEED`, so a damaged header is found too. The open world is never touched until loading has fully succeeded.
 - Limits when reading: a chunk over 200 MB or a count over the hard limits → `DAMAGED`.
 - **Export and import** use the system file picker (`ACTION_CREATE_DOCUMENT`, `ACTION_OPEN_DOCUMENT`), so no storage permission is needed.
 - **Cloud backup:** Android's automatic backup is limited to 25 MB per app ✔. Settings are included; `worlds/` is excluded with `dataExtractionRules` and `fullBackupContent` (API 29–30), so an oversized world cannot stop the settings backup. The help page tells players to export worlds they care about.

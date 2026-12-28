@@ -1,16 +1,16 @@
 # Programmer's guide
 
-How the code fits together, and what is built. Stage 1 (the world) is being made, and it is not finished: the app still shows only its name. Where this guide says *stub*, the code is a placeholder. Some stubs throw `NotImplementedError` and name the assignment that builds them (most of `core`); others are placeholders in `app` that do nothing or return a fixed value, and the guide says which.
+How the code fits together, and what is built. Stage 1, the world, is joined and can be played. Plants, animals, people and knowledge (stages 2 to 4) are stubs that throw `NotImplementedError` and name the assignment that builds them. No screen offers what they are for.
 
 ## Modules
 
 | Module | What it is | Built now |
 |---|---|---|
-| `core` | The simulation, in plain Kotlin on the JVM. No Android code | Shared types in `contracts/`; random numbers; the tick loop, snapshots and speed check in `engine/`; the world rules and resource index in `world/`. The rest is stubs (see below) |
-| `app` | The Android app: one activity, Compose screens, OpenGL map, session | `MainActivity` shows the app's name. The map view with its camera, gestures and drawing is built (`map/`). Placeholders: `SimSession` and `SettingsStore` are interfaces with no implementation on main; `InspectorSheet` shows nothing; `eventText` and `memoryText` return the kind's name. `Settings` is a complete data class. No screens are built yet |
-| `tools` | Command-line runs on a computer | `speed` is built: a stand-in run on the computer, reported as not measured on a phone. `soak`, `balance` and `treecheck` print that they are not built yet |
-| `benchmark` | Speed tests on a real phone | `StartBenchmark` and `RandomBenchmark` examples. Nothing has been measured on a phone |
-| `assets` | Game data and art, outside the code | `data/tech-tree.json`: 323 nodes and 241 actions, copied unchanged from the specification. `sprites/` holds only its README |
+| `core` | The simulation, in plain Kotlin on the JVM. No Android code | Everything of stage 1; the tech tree loader. The rest is stubs (see below) |
+| `app` | The Android app: one activity, Compose screens, OpenGL map, session | The session, saving, settings, log, map, and the screens of stage 1. Still a placeholder: `eventText` and `memoryText` return the kind's name (B15) |
+| `tools` | Command-line runs on a computer | `speed`, `soak` and `treecheck`. `balance` prints that it is not built yet (C3) |
+| `benchmark` | Speed tests on a real phone | `StartBenchmark`, `RandomBenchmark` and `TickBenchmark` (one tick of the first speed gate). Nothing has been measured on a phone |
+| `assets` | Game data and art, outside the code | `data/tech-tree.json`: 323 nodes and 241 actions, copied unchanged from the specification; `data/materials.json`: the 24 materials. `sprites/` holds only its README |
 
 `core` is packed with `assets/data/*.json` as resources, so the app, the tests and `tools` read one copy. Read a file with `SimState::class.java.getResourceAsStream("/tech-tree.json")`.
 
@@ -21,16 +21,16 @@ The package names follow [spec 13](spec/13-contracts.md). Each package folder un
 | Package | Purpose | Status |
 |---|---|---|
 | `contracts` | Shared types and signatures. Only the overseer changes them | Built |
-| `engine` | Tick loop, random numbers, snapshots, speed check | Built, except `newSimulation` (the list of systems), a stub until J1 |
-| `world` | Land, water, air, fire, weather, generation, tags, painting | `rules/` and `tags/` built (air, fire, water, poison, warmth, growth, resources within reach). `generate/` and `paint/` are stubs |
-| `save` | Save format and migrations | Stub (`SaveCodec`) |
+| `engine` | Tick loop, random numbers, snapshots, speed check | Built. `newSimulation` in `Systems.kt` lists the systems that run: `EnvironmentSystem` and `PaintHandler` so far |
+| `world` | Land, water, air, fire, weather, generation, tags, painting | Built, except the marks that people leave on air and land (B4) |
+| `save` | Save format and migrations | Built: format version 1 |
 | `nature` | Plants and animals | Stubs |
 | `humans` | Genes, names, needs, birth, death, disease, memory | Stubs |
 | `behaviour` | Choosing, modes, settlements, violence | Stubs |
-| `knowledge` | Tech tree, phenomena, discovery, teaching | Stubs |
+| `knowledge` | Tech tree, phenomena, discovery, teaching | `tree/` built (the loader). The rest is stubs |
 | `perpetual` | Souls and rebirth | Stub |
 | `god` | Player commands | Stub |
-| `inspect` | Descriptions for the inspector | Stub |
+| `inspect` | Descriptions for the inspector | Built for tiles; every other thing is "Gone" (B14) |
 
 ## Rules in `core`
 - **Random numbers:** use the simulation's `Rng` streams from `createRng`. Do not use `kotlin.random`, `java.util.Random`, `Math.random` or clock reads. `scripts/check-banned-calls.sh` searches for them and runs in `check`; `scripts/test-check-banned-calls.sh` plants them and checks that the search finds them.
@@ -42,35 +42,42 @@ The package names follow [spec 13](spec/13-contracts.md). Each package folder un
 - **Test state:** `SimState` makes empty arrays of the right size. `makeState` and `makeFullState` (in `core/src/testFixtures`) fill them for tests.
 
 ## Threads and saving
-The design is in [spec 9.4](spec/09-android.md) (threads) and [9.7](spec/09-android.md) (save format). In `core`, the simulation (`Simulation`) and the snapshot painter exist. The app's side is not built: the session that runs the simulation on its own thread, the three snapshot buffers and the save files are still to come. `SaveCodec` is a stub.
+The design is in [spec 9.4](spec/09-android.md) (threads) and [9.7](spec/09-android.md) (save format).
+
+`ThreadedSimSession` (`app/session`) runs `newSimulation` on the thread `sim`, which alone touches the world. It fills three snapshots in turn; the map and the screens read the newest. Screens send commands and ask questions with `query`. `SaveCodec` (`core/save`) turns a world into bytes on that thread, and the files are written on another. Leaving the app pauses, saves to the slot `auto` and waits for the disk.
+
+## How the app is joined
+`PerpetualApp` holds one `AppContainer`: settings, log, tech tree. `GameModel`, a `ViewModel`, holds the session, so a rotation keeps it. `AppScreens` has the ways between the screens. At its top are the lists of menu entries, tabs and settings that the present stage has something behind: a later stage adds to them. After the system has ended the process, the player begins at Home, which offers to continue.
+
+A command that no handler takes makes `Simulation.apply` throw, and the session then stops the world. So a control may be shown only when its handler is in `newSimulation`.
 
 ## Tests
 
 | Where | What | Run with |
 |---|---|---|
-| `core/src/test` | Unit and fixture tests | `./gradlew :core:test` |
+| `core/src/test` | Unit and fixture tests; `integration/` runs stage 1 as the app does | `./gradlew :core:test` |
 | `core/src/testFixtures` | Helpers: `makeWorld`, `makeState`, `makeHuman`, `makeContext`, `fixtureTree`, `makeFullState`, `stateHash` | used by the tests |
 | `app/src/test` | Unit tests on the computer | `./gradlew :app:testDebugUnitTest` |
 | `app/src/androidTest` | Tests on a phone or emulator, JUnit 4 | `./gradlew :app:connectedDebugAndroidTest` |
 | `app/src/sharedTest` | Fakes (`FakeSession`, `FakeSettings`) used by both | not run on its own |
-| `tools/src/test` | Tests of the command-line entry point and the speed command | `./gradlew :tools:test` |
+| `tools/src/test` | Tests of the commands | `./gradlew :tools:test` |
 
-Each instrumented test runs in its own process, with the orchestrator on. The app's files stay between tests, so a test must clean up what it creates. `ProcessDeathTest` shows how a test checks what survives a killed process.
+Each instrumented test runs in its own process, with the orchestrator on. The app's files stay between tests, so a test must clean up what it creates. `ProcessDeathTest` shows how a test checks what survives a killed process, and `StageOneStoryTest` (T-UI-1) uses it.
 
 ## Builds
 
 | Build type | Use |
 |---|---|
 | `debug` | Working on the app |
-| `speed` | Speed tests on a phone. The same as `release`, shrunk by R8, but profileable and signed with this computer's debug key |
+| `speed` | Speed tests on a phone. The same as `release`, shrunk by R8, but not obfuscated, profileable and signed with this computer's debug key. Home has a speed test |
 | `release` | The store build. Not signed; no signing keys are in the repository |
 
 The debug key is made on each computer, so a debug APK from another computer does not install over this one.
 
 ## Continuous integration
-- `.github/workflows/check.yml`: on every push and pull request. Banned calls, ktlint, build, unit tests and lint. The tech-tree check is not there yet; it comes with B9.
+- `.github/workflows/check.yml`: on every push and pull request. Banned calls, ktlint, build, unit tests, tech tree and lint.
 - `.github/workflows/instrumented.yml`: on pull requests to `main`. Phone-side tests on emulators, API 29 and 36.
-- `.github/workflows/nightly.yml`: manual only (`workflow_dispatch`). It runs `tools` soak, which is not built yet. It has no schedule until J1.
+- `.github/workflows/nightly.yml`: every night and by hand. `tools` soak: 20 worlds of 500 years.
 
 ## Where to read next
 - [Spec 13](spec/13-contracts.md): names and types. It wins where two parts disagree.
