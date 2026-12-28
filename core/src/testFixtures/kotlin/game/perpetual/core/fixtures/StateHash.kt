@@ -93,11 +93,12 @@ private class StateHasher {
 
     private companion object {
         const val NOTHING = 0x6E6F7468696E67L
+        val CONTRACTS = SimState::class.java.name.substringBeforeLast('.')
         val properties = HashMap<Class<*>, List<Method>>()
 
         /** The getters of the public properties that hold a value, by name. */
         fun propertiesOf(type: Class<*>): List<Method> {
-            check(type.name.startsWith(SimState::class.java.packageName)) { "no hash for $type" }
+            check(type.name.startsWith(CONTRACTS)) { "no hash for $type" }
             val getters = type.methods.filter { it.parameterCount == 0 }.associateBy { it.name }
             return type.declaredFields
                 .filter { !Modifier.isStatic(it.modifiers) }
