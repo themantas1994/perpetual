@@ -95,9 +95,10 @@ private const val HUD_EVERY_MS = 250L
 private const val NEWS_FOR_MS = 4_000L
 
 /**
- * The map and everything around it (spec 10.4, 10.5). [slot] is where Save and leaving write the world to. [menu], [extraTools]
- * and [paintTabs] are what there is something behind. [onMenu] gets the entries that open another screen, and the debug file, which is
- * offered after a fault of the simulation too. [camera] should outlast a rotation.
+ * The map and everything around it (spec 10.4, 10.5). [slot] is where Save and leaving write the world to. [menu], [extraTools],
+ * [paintTabs] and [modes] are what there is something behind. [onMenu] gets the entries that open another screen, and the debug
+ * file, which is offered after a fault of the simulation too. [camera] should outlast a rotation. Without [news] there is no line
+ * for it, whatever the settings say.
  */
 @Composable
 fun WorldScreen(
@@ -111,6 +112,8 @@ fun WorldScreen(
     extraTools: List<ExtraTool> = emptyList(),
     paintTabs: Set<PaintTab> = PaintTab.entries.toSet(),
     camera: MapCamera = remember { MapCamera() },
+    modes: Set<MapMode> = MapMode.entries.toSet(),
+    news: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     val options by settings.current.collectAsStateWithLifecycle()
@@ -316,7 +319,7 @@ fun WorldScreen(
                         ZoomButton(R.string.world_zoom_in, stringResource(R.string.world_zoom_in_sign)) { camera.zoomBy(2f) }
                         ZoomButton(R.string.world_zoom_out, stringResource(R.string.world_zoom_out_sign)) { camera.zoomBy(0.5f) }
                     }
-                    if (options.newsLine) NewsLine(hud, camera, Modifier.align(Alignment.BottomCenter))
+                    if (news && options.newsLine) NewsLine(hud, camera, Modifier.align(Alignment.BottomCenter))
                 }
                 if (layout == WorldLayout.PHONE || layout == WorldLayout.MEDIUM) {
                     // On a phone both would leave no map, so the inspector takes the sheet's place
@@ -361,7 +364,7 @@ fun WorldScreen(
     }
 
     if (mapModes) {
-        MapModeDialog(mode, deposit, onPick = { m, d ->
+        MapModeDialog(modes, mode, deposit, onPick = { m, d ->
             mode = m
             deposit = d
             session.setMapMode(m, d.takeIf { m == MapMode.DEPOSIT })
@@ -497,13 +500,19 @@ private fun NewsLine(hud: Hud?, camera: MapCamera, modifier: Modifier) {
 }
 
 @Composable
-private fun MapModeDialog(mode: MapMode, deposit: Deposit, onPick: (MapMode, Deposit) -> Unit, onClose: () -> Unit) {
+private fun MapModeDialog(
+    offered: Set<MapMode>,
+    mode: MapMode,
+    deposit: Deposit,
+    onPick: (MapMode, Deposit) -> Unit,
+    onClose: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.world_menu_map_modes)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                for (m in MapMode.entries) RadioRow(stringResource(modeName(m)), m == mode, { onPick(m, deposit) })
+                for (m in MapMode.entries.filter { it in offered }) RadioRow(stringResource(modeName(m)), m == mode, { onPick(m, deposit) })
                 if (mode == MapMode.DEPOSIT) {
                     Spacer(Modifier.padding(4.dp))
                     for (d in Deposit.entries) {

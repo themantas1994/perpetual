@@ -80,6 +80,9 @@ class DebugSource(
     val log: () -> List<String>,
 )
 
+/** Which world is in the debug file, or that the file could not be written. */
+enum class DebugFileResult { OPEN_WORLD, AUTOSAVE, NO_WORLD, FAILED }
+
 /** The world for the end of the file. [bytes] is null if there is none, and [note] says why or where it is from. */
 private class WorldSave(val note: String, val bytes: ByteArray?)
 
@@ -90,7 +93,8 @@ private class OpenWorld(val header: SaveHeader, val save: ByteArrayOutputStream?
  * that can be read, then the open world as a save, or the newest autosave if none is open or the open one cannot be saved.
  *
  * It works without a [session], with no world and after a fault of the simulation, and it changes nothing. The open world is
- * turned into bytes on the simulation's thread, which takes as long as an autosave. Throws if [out] cannot be written.
+ * turned into bytes on the simulation's thread, which takes as long as an autosave. Returns which world is in the file. Throws if
+ * [out] cannot be written.
  */
 suspend fun writeDebugFile(
     out: OutputStream,
@@ -100,7 +104,7 @@ suspend fun writeDebugFile(
     time: Instant,
     maxSave: Int = MAX_SAVE,
     answerMillis: Long = ANSWER_MILLIS,
-) = withContext(Dispatchers.IO) {
+): DebugFileResult = withContext(Dispatchers.IO) {
     var trouble: String? = null
     val open = try {
         session?.let { openWorld(it, source.device.appVersion, time, answerMillis) }
@@ -137,6 +141,11 @@ suspend fun writeDebugFile(
         out.write("\n$END_SAVE\n".encodeToByteArray())
     }
     out.flush()
+    when {
+        save.bytes == null -> DebugFileResult.NO_WORLD
+        open?.save != null -> DebugFileResult.OPEN_WORLD
+        else -> DebugFileResult.AUTOSAVE
+    }
 }
 
 private const val LINE = 76

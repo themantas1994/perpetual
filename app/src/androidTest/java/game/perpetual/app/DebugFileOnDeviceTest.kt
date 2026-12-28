@@ -42,9 +42,10 @@ class DebugFileOnDeviceTest {
         File(context.filesDir, "worlds").deleteRecursively()
     }
 
-    private fun written(): String {
+    /** Writes the file and waits until the notice says that [holds] is in it. */
+    private fun written(holds: Int): String {
         compose.runOnUiThread { compose.activity.game.writeDebugFile { file.outputStream() } }
-        val said = hasText(text(R.string.debug_file_saved))
+        val said = hasText(text(R.string.debug_file_saved, text(holds)))
         compose.waitUntil(30_000) { compose.onAllNodes(said).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(button(R.string.home_ok)).performClick()
         return file.readText()
@@ -58,7 +59,7 @@ class DebugFileOnDeviceTest {
 
     @Test
     fun itIsWrittenWithoutAWorldAndWithOne() {
-        val without = written()
+        val without = written(R.string.debug_file_no_world)
         for (part in listOf("0.1.0 debug", Build.MODEL, "API ${Build.VERSION.SDK_INT}", "No world is open", "Memory class: ")) {
             assertTrue("$part is missing in\n$without", part in without)
         }
@@ -68,7 +69,9 @@ class DebugFileOnDeviceTest {
         val tree = game.container.tree!!
         session.start(generateWorld(WorldSpec(1, 128, 0.45f, 2f, 1f, Air(7f, 4f, 0f, 6.5f, 5f), 0, 0), tree))
         val hash = runBlocking { session.query { s, _ -> stateHash(s) } }
-        val save = written().substringAfter("-----BEGIN WORLD SAVE-----\n").substringBefore("-----END WORLD SAVE-----")
+        val save = written(
+            R.string.debug_file_open_world,
+        ).substringAfter("-----BEGIN WORLD SAVE-----\n").substringBefore("-----END WORLD SAVE-----")
         val loaded = SaveCodec.read(Base64.getMimeDecoder().decode(save).inputStream(), tree) as LoadResult.Loaded
         assertEquals(hash, stateHash(loaded.state))
     }

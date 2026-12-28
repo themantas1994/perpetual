@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.Locale
 
 private const val MILLI = 1_000_000L
 
@@ -48,6 +49,14 @@ class SpeedResultTest {
     fun `59 ticks a second do not pass the gate and 60 do`() {
         assertFalse(SpeedResult(590, 10_000 * MILLI, 0).passed)
         assertTrue(SpeedResult(600, 10_000 * MILLI, 0).passed)
+    }
+
+    @Test
+    fun `the figure that is shown never says 60 for a run that did not pass`() {
+        assertEquals("59.6", SpeedResult(596, 10_000 * MILLI, 0).shown(Locale.ROOT))
+        assertEquals("59.9", SpeedResult(59_999, 1_000_000 * MILLI, 0).shown(Locale.ROOT))
+        assertEquals("60.0", SpeedResult(600, 10_000 * MILLI, 0).shown(Locale.ROOT))
+        assertEquals("1,234.5", SpeedResult(12_345, 10_000 * MILLI, 0).shown(Locale.ROOT))
     }
 
     @Test

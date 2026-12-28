@@ -317,13 +317,17 @@
     <string name="debug_speed_about">Runs 10,000 stand-in people on the largest map for %1$d seconds, with nothing drawn. Unplug the phone, let it cool and leave this screen open. %2$d days a second or more is a pass.</string>
     <string name="debug_speed_start">Start</string>
     <string name="debug_speed_stop">Stop</string>
-    <!-- The result: days a second -->
-    <string name="debug_speed_result">%1$,.0f days a second</string>
+    <!-- The result: days a second, with one decimal -->
+    <string name="debug_speed_result">%1$s days a second</string>
     <string name="debug_speed_passed">Passed</string>
     <string name="debug_speed_failed">Not passed</string>
     <!-- Button and menu entry, and what is shown afterwards -->
     <string name="debug_file">Debug file</string>
-    <string name="debug_file_saved">The debug file is saved. It holds the world, the settings, the log and what this device is. It is not sent anywhere.</string>
+    <!-- The last part is one of the three texts below -->
+    <string name="debug_file_saved">The debug file is saved, and not sent anywhere. It holds the settings, the log and what this device is. %1$s</string>
+    <string name="debug_file_open_world">The open world is in it too.</string>
+    <string name="debug_file_autosave">The newest autosave is in it too, but no open world.</string>
+    <string name="debug_file_no_world">There is no world in it. The file says why.</string>
     <string name="debug_file_failed">The debug file could not be written.</string>
     <!-- The app cannot start: its own files are damaged -->
     <string name="debug_no_data">The game\'s data cannot be read. Install the game again. Your saved worlds stay if you install over this one.</string>

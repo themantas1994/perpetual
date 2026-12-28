@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import game.perpetual.app.logging.DebugFileResult
 import game.perpetual.app.logging.Moment
 import game.perpetual.app.logging.writeDebugFile
 import game.perpetual.app.screens.newworld.GeneratingWorldMaker
@@ -27,8 +28,8 @@ class GameModel(val container: AppContainer) : ViewModel() {
     /** False until the screens have been shown once in this process. */
     var shown = false
 
-    /** Whether the last debug file was written, until [debugFileSeen]. */
-    var debugFileWritten by mutableStateOf<Boolean?>(null)
+    /** How the last debug file went, until [debugFileSeen]. */
+    var debugFile by mutableStateOf<DebugFileResult?>(null)
         private set
     private var moment: Moment? = null
 
@@ -41,21 +42,21 @@ class GameModel(val container: AppContainer) : ViewModel() {
         val asked = moment ?: session?.let(Moment::of)
         moment = null
         viewModelScope.launch {
-            debugFileWritten = try {
+            debugFile = try {
+                val time = Instant.now().truncatedTo(ChronoUnit.SECONDS)
                 val out = withContext(Dispatchers.IO) { open() }
-                out?.use { writeDebugFile(it, container.debugSource, session, asked, Instant.now().truncatedTo(ChronoUnit.SECONDS)) }
-                out != null
+                out?.use { writeDebugFile(it, container.debugSource(), session, asked, time) } ?: DebugFileResult.FAILED
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // The provider that the player picked can throw anything
-                false
+                DebugFileResult.FAILED
             }
         }
     }
 
     fun debugFileSeen() {
-        debugFileWritten = null
+        debugFile = null
     }
 
     override fun onCleared() {

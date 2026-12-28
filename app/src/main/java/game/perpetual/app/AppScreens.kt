@@ -21,6 +21,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import game.perpetual.app.logging.DebugFileResult
 import game.perpetual.app.map.MapCamera
 import game.perpetual.app.screens.home.HomeScreen
 import game.perpetual.app.screens.home.SavedWorldsScreen
@@ -68,24 +69,18 @@ private val stageSettings = setOf(
     SettingItem.KEEP_SCREEN_ON,
     SettingItem.THEME,
     SettingItem.REDUCE_MOTION,
-    SettingItem.NEWS_LINE,
 )
+
+// Nobody has a settlement or knows anything yet: these two would paint the land in one colour
+private val stageMapModes = MapMode.entries.toSet() - MapMode.SETTLEMENTS - MapMode.KNOWLEDGE
+
+// Until B15 an event has no sentence, only the name of its kind. Then this goes, and NEWS_LINE comes into the settings
+private const val STAGE_NEWS = false
 
 /** The whole app under the theme: the screens, and the debug file, which works even when the game's data cannot be read. */
 @Composable
 internal fun Game(game: GameModel, modifier: Modifier = Modifier) {
-    val resolver = LocalContext.current.contentResolver
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        if (uri != null) game.writeDebugFile { resolver.openOutputStream(uri) }
-    }
-    val debugFile: (() -> Unit)? = if (hasDebugFile) {
-        {
-            game.debugFileAsked()
-            picker.launch("perpetual-debug-${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))}.txt")
-        }
-    } else {
-        null
-    }
+    val debugFile = if (BuildConfig.DEV_TOOLS) rememberDebugFile(game) else null
     val session = game.session
     val maker = game.maker
     if (session == null || maker == null) {
@@ -101,12 +96,35 @@ internal fun Game(game: GameModel, modifier: Modifier = Modifier) {
             newProcess = { !game.shown.also { game.shown = true } },
             modifier,
             onDebugFile = debugFile,
-            onSpeedResult = if (hasSpeedTest) game.container.lastSpeedTest::keep else null,
+            onSpeedResult = if (BuildConfig.DEV_TOOLS && BuildConfig.BUILD_TYPE == "speed") game.container::keepSpeedTest else null,
         )
     }
-    game.debugFileWritten?.let { written ->
-        val text = stringResource(if (written) R.string.debug_file_saved else R.string.debug_file_failed)
+}
+
+/** What the "Debug file" buttons do (decision 0004): ask where to, write it, and say how it went. */
+@Composable
+private fun rememberDebugFile(game: GameModel): () -> Unit {
+    val resolver = LocalContext.current.contentResolver
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) game.writeDebugFile { resolver.openOutputStream(uri) }
+    }
+    game.debugFile?.let { result ->
+        val holds = when (result) {
+            DebugFileResult.OPEN_WORLD -> R.string.debug_file_open_world
+            DebugFileResult.AUTOSAVE -> R.string.debug_file_autosave
+            DebugFileResult.NO_WORLD -> R.string.debug_file_no_world
+            DebugFileResult.FAILED -> null
+        }
+        val text = if (holds == null) {
+            stringResource(R.string.debug_file_failed)
+        } else {
+            stringResource(R.string.debug_file_saved, stringResource(holds))
+        }
         Notice(text, stringResource(R.string.home_ok), game::debugFileSeen)
+    }
+    return {
+        game.debugFileAsked()
+        picker.launch("perpetual-debug-${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))}.txt")
     }
 }
 
@@ -165,7 +183,8 @@ internal fun AppScreens(
         composable(NEW) { NewWorldScreen(session, maker, ::openWorld, ::back, people = false) }
         composable(SETTINGS) { SettingsScreen(settings, ::back, available = stageSettings) }
         composable(LAWS) { WorldLawsScreen(session, ::back, tabs = stageLawTabs) }
-        composable(SPEED) { SpeedScreen(onResult = { onSpeedResult?.invoke(it) }, onBack = ::back) }
+        // Gone from the release, code and all; the other builds reach it only with `onSpeedResult`
+        if (BuildConfig.DEV_TOOLS) composable(SPEED) { SpeedScreen(onResult = { onSpeedResult?.invoke(it) }, onBack = ::back) }
         composable(WORLD) { entry ->
             val visit = viewModel { VisitModel(session) }
             WorldScreen(
@@ -184,6 +203,8 @@ internal fun AppScreens(
                 menu = if (onDebugFile == null) stageMenu else stageMenu + WorldMenuItem.DEBUG_FILE,
                 paintTabs = stagePaintTabs,
                 camera = visit.camera,
+                modes = stageMapModes,
+                news = STAGE_NEWS,
             )
         }
     }

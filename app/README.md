@@ -31,5 +31,5 @@ The Android shell: screens, map drawing and the running session.
 
 **Status:** stage 1 is joined: home, new world, map, painting of land and water, the laws of air, water and land, tile inspector, settings,
 saving. Plants, animals, people, the tech tree, the chronicle and help are not there, and their controls are hidden. The map is drawn with
-placeholder pictures, and the news line shows the kind of an event instead of a sentence (B15). In the `speed` build, Home has a speed
+placeholder pictures. The news line waits for its sentences (B15). In the `speed` build, Home has a speed
 test; it and the `debug` build have a debug file ([decision 0004](../docs/decisions/0004-debug-file.md)).

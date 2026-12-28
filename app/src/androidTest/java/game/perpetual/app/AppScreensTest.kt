@@ -17,7 +17,10 @@ import game.perpetual.app.screens.button
 import game.perpetual.app.screens.newworld.WorldMaker
 import game.perpetual.app.screens.text
 import game.perpetual.app.session.SaveSlot
+import game.perpetual.core.contracts.EventKind
+import game.perpetual.core.contracts.SimEvent
 import game.perpetual.core.contracts.SimState
+import game.perpetual.core.contracts.Snapshot
 import game.perpetual.core.contracts.WorldSpec
 import game.perpetual.core.fixtures.makeState
 import game.perpetual.core.save.SaveHeader
@@ -120,7 +123,15 @@ class AppScreensTest {
         )) {
             compose.onNode(button(id)).assertDoesNotExist()
         }
-        click(R.string.laws_title)
+        click(R.string.world_menu_map_modes)
+        compose.onNode(button(R.string.world_mode_deposit)).assertExists()
+        compose.onNode(button(R.string.world_mode_settlements)).assertDoesNotExist()
+        compose.onNode(button(R.string.world_mode_knowledge)).assertDoesNotExist()
+        compose.onNode(button(R.string.world_done)).performClick()
+        menu(R.string.settings_title)
+        compose.onNodeWithText(text(R.string.settings_news_line)).assertDoesNotExist()
+        compose.back()
+        menu(R.string.laws_title)
         compose.onNode(button(R.string.laws_tab_land)).assertIsDisplayed()
         compose.onNode(button(R.string.laws_tab_plants)).assertDoesNotExist()
         compose.onNode(button(R.string.laws_tab_animals)).assertDoesNotExist()
@@ -128,6 +139,18 @@ class AppScreensTest {
         compose.onNode(button(R.string.world_tool_paint)).performClick()
         compose.onNode(button(R.string.world_paint_water)).assertExists()
         compose.onNode(button(R.string.world_paint_plants)).assertDoesNotExist()
+    }
+
+    @Test
+    fun newsWaitsUntilItHasSentences() {
+        fun snapshot(vararg news: SimEvent) = Snapshot(16).also { it.news = news.toList() }
+        session.latest.set(snapshot())
+        compose.setContent { Screens() }
+        continueWorld()
+        compose.mainClock.advanceTimeBy(300)
+        session.latest.set(snapshot(SimEvent(1, EventKind.DISASTER, tile = 3, tag = "FLOOD")))
+        compose.mainClock.advanceTimeBy(300)
+        compose.onNodeWithText(EventKind.DISASTER.name, substring = true).assertDoesNotExist()
     }
 
     @Test

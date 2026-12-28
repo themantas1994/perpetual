@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -50,13 +51,14 @@ private const val MEASURED_SECONDS = 60
 private const val NANOS = 1_000_000_000L
 
 /** What a run says: the figure for the screen, and the [report] for the benchmarks folder and the debug file. */
-private class Told(val ticksPerSecond: Float, val passed: Boolean, val report: String)
+private class Told(val result: SpeedResult, val report: String)
 
 /** The first speed gate on this phone (spec 12.5). [onResult] gets the report. Leaving the screen or the app stops a run. */
 @Composable
 fun SpeedScreen(onResult: (String) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     var run by remember { mutableStateOf<Job?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
     var told by remember { mutableStateOf<Told?>(null) }
@@ -97,8 +99,8 @@ fun SpeedScreen(onResult: (String) -> Unit, onBack: () -> Unit, modifier: Modifi
             Button(::start, button) { Text(stringResource(R.string.debug_speed_start)) }
         }
         told?.let {
-            Text(stringResource(R.string.debug_speed_result, it.ticksPerSecond), style = MaterialTheme.typography.headlineMedium)
-            Text(stringResource(if (it.passed) R.string.debug_speed_passed else R.string.debug_speed_failed))
+            Text(stringResource(R.string.debug_speed_result, it.result.shown(locale)), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(if (it.result.passed) R.string.debug_speed_passed else R.string.debug_speed_failed))
             SelectionContainer { Text(it.report) }
         }
     }
@@ -112,7 +114,7 @@ private suspend fun gate(heat: AndroidHeatSensor, clock: Clock, onProgress: (Flo
     fun figure(value: Double) = String.format(Locale.ROOT, "%.1f", value)
     val report = """
         First speed gate: ${SpeedGate.PEOPLE} stand-in people, side ${SpeedGate.SIDE}
-        Mean: ${figure(result.ticksPerSecond.toDouble())} ticks a second. The gate is ${SpeedGate.NEEDED_TICKS_PER_SECOND}
+        Mean: ${result.shown(Locale.ROOT)} ticks a second. The gate is ${SpeedGate.NEEDED_TICKS_PER_SECOND}
         Slowest tick: ${figure(result.slowestNanos / 1e6)} ms
         Measured: ${result.ticks} ticks in ${figure(result.nanos / 1e9)} s, after $WARM_UP_SECONDS s to warm up
         Thermal status before: $before
@@ -122,5 +124,5 @@ private suspend fun gate(heat: AndroidHeatSensor, clock: Clock, onProgress: (Flo
         App: ${device.appVersion} ${BuildConfig.BUILD_TYPE}
         Time: ${Instant.ofEpochMilli(clock.millis()).truncatedTo(ChronoUnit.SECONDS)}
     """.trimIndent()
-    return Told(result.ticksPerSecond, result.passed, report)
+    return Told(result, report)
 }

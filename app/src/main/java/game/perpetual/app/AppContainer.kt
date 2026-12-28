@@ -17,19 +17,13 @@ import game.perpetual.core.engine.newSimulation
 import game.perpetual.core.knowledge.TreeLoader
 import java.io.File
 
-/** The debug and the speed build offer the debug file, and keep the last crash for it (decision 0004). */
-val hasDebugFile: Boolean get() = BuildConfig.BUILD_TYPE != "release"
-
-/** The speed build offers the first speed gate (spec 15.3, J1). */
-val hasSpeedTest: Boolean get() = BuildConfig.BUILD_TYPE == "speed"
-
 class PerpetualApp : Application() {
     val container by lazy { AppContainer(this) }
 
     override fun onCreate() {
         super.onCreate()
-        // First of all, so that a fault in making anything else is kept too
-        if (hasDebugFile) {
+        // For the debug file (decision 0004). First of all, so that a fault in making anything else is kept too
+        if (BuildConfig.DEV_TOOLS) {
             val next = Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler(CrashKeeper(KeptText.lastCrash(this), BuildConfig.VERSION_NAME, next = next))
         }
@@ -42,7 +36,6 @@ class AppContainer(private val app: Context) {
     private val logFile = AppLog.file(app)
     private val log = AppLog.open(logFile)
     private val worlds = File(app.filesDir, "worlds")
-    val lastSpeedTest = KeptText.lastSpeedTest(app)
 
     /** Null if the game's own data cannot be read (spec 11.2). The log says why. */
     val tree: TechTree? = try {
@@ -55,14 +48,16 @@ class AppContainer(private val app: Context) {
     /** The caller closes it. */
     fun openSession(tree: TechTree) = ThreadedSimSession(::newSimulation, worlds, tree, settings, AndroidHeatSensor(app), log = log)
 
-    val debugSource = DebugSource(
+    fun keepSpeedTest(report: String) = KeptText.lastSpeedTest(app).keep(report)
+
+    fun debugSource() = DebugSource(
         device = DeviceInfo.ofThisPhone(),
         buildType = BuildConfig.BUILD_TYPE,
         phone = { PhoneState.now(app) },
         settings = { settings.current.value },
         worlds = worlds,
         lastCrash = KeptText.lastCrash(app)::read,
-        lastSpeedTest = lastSpeedTest::read,
+        lastSpeedTest = KeptText.lastSpeedTest(app)::read,
         log = { logFile.lastLines(Int.MAX_VALUE) },
     )
 }

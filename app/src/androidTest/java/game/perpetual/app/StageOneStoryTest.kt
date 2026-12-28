@@ -163,13 +163,20 @@ class StageOneStoryTest {
             compose.onNodeWithContentDescription(text(R.string.settings_back)).performClick()
             waitForTheMap(game)
 
-            // Save, and leave as the system would
+            // Save by hand
             menu(R.string.world_menu_save)
             waitFor(hasText(text(R.string.world_saved)))
             compose.onNodeWithText(text(R.string.home_ok)).performClick()
+            assertEquals(1, worlds.list().orEmpty().count { it.startsWith("w-") && it.endsWith(".ppw") })
+
+            // Go on without saving, and leave as the system would. Only leaving can save this
+            val saved = session.read { it.tick }
+            compose.onNodeWithContentDescription(text(R.string.world_speed_month_label)).performClick()
+            compose.waitUntil("a month has passed", LONG) { session.latest.get()!!.tick > saved + 30 }
+            compose.onNodeWithContentDescription(text(R.string.world_speed_pause_label)).performClick()
+            compose.waitUntil(LONG) { session.status.value.speed == Speed.PAUSED }
             note.writeText("${Process.myPid()} ${session.read { "${it.tick} ${stateHash(it)}" }}")
             app.moveToState(Lifecycle.State.CREATED)
-            assertEquals(1, worlds.list().orEmpty().count { it.startsWith("w-") && it.endsWith(".ppw") })
         }
     }
 

@@ -56,9 +56,11 @@ class DebugFileTest {
     ): String {
         val out = ByteArrayOutputStream()
         val source = DebugSource(device, "debug", { phone }, { Settings(autosaveMinutes = 15) }, dir, { crash }, { speedTest }, { log })
-        writeDebugFile(out, source, session, moment, time, maxSave, answerMillis = 1_000)
+        result = writeDebugFile(out, source, session, moment, time, maxSave, answerMillis = 1_000)
         return out.toString("UTF-8")
     }
+
+    private var result: DebugFileResult? = null
 
     private fun saveIn(file: String): ByteArray {
         val block = file.substringAfter("-----BEGIN WORLD SAVE-----\n").substringBefore("-----END WORLD SAVE-----")
@@ -104,6 +106,7 @@ class DebugFileTest {
         val file = fileOf(FakeSession(state, context))
 
         val loaded = SaveCodec.read(saveIn(file).inputStream(), state.tree) as LoadResult.Loaded
+        assertEquals(DebugFileResult.OPEN_WORLD, result)
         assertEquals(before, stateHash(loaded.state))
         assertArrayEquals(numbers, loaded.rng.getValue(Stream.NATURE))
         assertEquals(before, stateHash(state))
@@ -122,6 +125,7 @@ class DebugFileTest {
         assertTrue("No world is open" in file)
         assertArrayEquals(bytes, saveIn(file))
         assertTrue("auto-1" in file.substringAfter("World save"))
+        assertEquals(DebugFileResult.AUTOSAVE, result)
     }
 
     @Test
@@ -134,6 +138,7 @@ class DebugFileTest {
     @Test
     fun `with nothing at all it is still a file`() = runTest {
         val file = fileOf(NoWorld())
+        assertEquals(DebugFileResult.NO_WORLD, result)
         assertTrue("There is no autosave" in file, file)
         assertFalse("-----BEGIN WORLD SAVE-----" in file)
         assertTrue("Last crash: none" in file && "Last speed test: none" in file, file)
@@ -145,6 +150,7 @@ class DebugFileTest {
         val file = fileOf(FakeSession(makeFullState()), maxSave = 1_000)
         assertFalse("-----BEGIN WORLD SAVE-----" in file)
         assertTrue("Left out" in file, file.takeLast(500))
+        assertEquals(DebugFileResult.NO_WORLD, result)
     }
 
     @Test
