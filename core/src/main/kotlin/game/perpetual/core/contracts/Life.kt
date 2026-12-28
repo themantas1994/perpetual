@@ -1,6 +1,6 @@
 package game.perpetual.core.contracts
 
-/** [tolerance] is by [Tol] ordinal. */
+/** [tolerance] is by [Tol] ordinal. [alive] says that the last count found some; `NatureSystem` alone writes it. */
 class PlantSpecies(
     val id: Int,
     var name: String,
@@ -12,9 +12,10 @@ class PlantSpecies(
     var sap: Float,
     var habitat: Habitat,
     val tolerance: FloatArray,
+    var alive: Boolean = false,
 )
 
-/** [eatsPlants] and [eatsAnimals] hold species ids. [tolerance] is by [Tol] ordinal. */
+/** [eatsPlants] and [eatsAnimals] hold species ids. The rest is as in [PlantSpecies]. */
 class AnimalSpecies(
     val id: Int,
     var name: String,
@@ -32,11 +33,17 @@ class AnimalSpecies(
     var flies: Boolean,
     var capShare: Float,
     val tolerance: FloatArray,
+    var alive: Boolean = false,
 )
 
-/** One slot per animal. Slots 0 until [count] are alive; [remove] puts the last one in the gap. Only [add] and [remove] change [count]. */
+/**
+ * One slot per animal. Slots 0 until [count] are alive; [remove] puts the last one in the gap. Only [add] and [remove] change
+ * [count] and [id].
+ */
 class Animals(capacity: Int = Limits.MAX_ANIMALS) {
     private val columns = SlotColumns(capacity)
+    private val index = IdIndex(capacity)
+
     var count: Int = 0
     val id: IntArray = columns.ints()
     val species: ByteArray = columns.bytes()
@@ -59,17 +66,28 @@ class Animals(capacity: Int = Limits.MAX_ANIMALS) {
     /** `slot * 5 + Tol.ordinal`. */
     val unbornTolerance: FloatArray = columns.floats(perSlot = 5)
 
+    /** No new pregnancy before this tick. */
+    val restUntil: IntArray = columns.ints()
+
+    /** The slot of the living animal [id], or -1. */
+    fun slotOf(id: Int): Int = if (id < 0) -1 else index.find(id)
+
     /** Takes the next slot for the animal [id] and returns it. Every other value is 0, or -1 where that means none. */
     fun add(id: Int): Int {
         check(count < this.id.size) { "no room for another animal" }
+        require(slotOf(id) < 0) { "animal $id is there already" }
         columns.clear(count)
         this.id[count] = id
+        index.put(id, count)
         return count++
     }
 
     fun remove(slot: Int) {
         require(slot in 0 until count) { "no animal in slot $slot" }
+        index.remove(id[slot])
         count--
-        if (slot != count) columns.copy(count, slot)
+        if (slot == count) return
+        columns.copy(count, slot)
+        index.put(id[slot], slot)
     }
 }

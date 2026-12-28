@@ -18,3 +18,6 @@ fun growthFactor(s: SimState, t: TileIndex): Float = TODO("A3")
 fun effectiveWarmth(s: SimState, t: TileIndex): Float = TODO("A3")
 
 fun waterHarm(b: WaterBody): Float = TODO("A3")
+
+/** Sets the tile on fire (spec 2.8) and says whether a person did it. False if it cannot burn. */
+fun ignite(s: SimState, t: TileIndex, byPerson: Boolean): Boolean = TODO("A3")

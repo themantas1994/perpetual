@@ -28,11 +28,15 @@ class StateHashTest {
         walk.fieldsOf(state, "state")
 
         assertEquals(before, stateHash(state), "the walk did not put everything back")
-        assertEquals(setOf("Animals.columns", "Humans.columns", "Humans.index", "TechTree.actionById", "TechTree.nodeById"), walk.skipped)
+        assertEquals(
+            setOf("Animals.columns", "Animals.index", "Humans.columns", "Humans.index", "TechTree.actionById", "TechTree.nodeById"),
+            walk.skipped,
+        )
         val expected = setOf(
-            "ActionDef", "Air", "Animals", "AnimalSpecies", "Bond", "DepositSeen", "Did", "Experience", "Humans", "Language", "Material",
-            "MaterialSeen", "Memory", "Mind", "PastLife", "PhenomenonSeen", "PlantSpecies", "Record", "Settlement", "SimEvent", "SimState",
-            "Soul", "Storm", "Strain", "TechNode", "TechTree", "TileHold", "WaterBody", "World", "WorldSpec",
+            "ActionDef", "Air", "Animals", "AnimalSpecies", "Bond", "DepositSeen", "Did", "Experience",
+            "Humans", "Job", "Language", "Material", "MaterialSeen", "Memory", "Mind", "PastLife",
+            "PhenomenonSeen", "PlantSpecies", "Record", "Settlement", "SimEvent", "SimState", "Soul", "Storm",
+            "Strain", "TechNode", "TechTree", "TileHold", "WaterBody", "World", "WorldSpec", "YearCount",
         )
         assertEquals(expected, walk.classes.toSet())
     }
@@ -124,9 +128,16 @@ class StateHashTest {
             is Enum<*> -> value.javaClass.enumConstants.filter { it != value }
             is ArrayDeque<*> -> listOf(ArrayDeque(value + value.first()), ArrayDeque(value.reversed()))
             is List<*> -> listOf(ArrayList(value + value.firstOrNull())) + changedLast(value)
-            is HashMap<*, *> -> listOf(HashMap(value).apply { remove(value.keys.first()) })
-            is Map<*, *> -> listOf(value + ("other" to 1f)) + value.map { (key, element) -> value + (key to others(element!!)[0]) }
+            is Map<*, *> -> otherMaps(value)
             else -> if (value.javaClass.isArray) listOf(longer(value)) else emptyList()
+        }
+
+        /** One entry less, another key, and another value where [inside] does not go. */
+        private fun otherMaps(map: Map<*, *>): List<Any> {
+            fun changed(change: MutableMap<Any?, Any?>.() -> Unit) = LinkedHashMap<Any?, Any?>(map).apply(change)
+            val (key, value) = map.entries.firstOrNull() ?: return listOf(changed { put(1, 1f) })
+            return listOf(changed { remove(key) }, changed { put(others(key!!)[0], remove(key)) }) +
+                others(value!!).filter { !isContract(value) }.map { other -> changed { put(key, other) } }
         }
 
         private fun changedLast(list: List<*>): List<Any> =

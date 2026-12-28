@@ -1,22 +1,19 @@
 package game.perpetual.core.fixtures
 
 import game.perpetual.core.contracts.ActionDef
+import game.perpetual.core.contracts.Counter
 import game.perpetual.core.contracts.Exposure
 import game.perpetual.core.contracts.Mode
+import game.perpetual.core.contracts.Phenomenon
 import game.perpetual.core.contracts.Purpose
 import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.TechNode
 import game.perpetual.core.contracts.TechTree
 
-/** The 56 phenomena in the order of spec 5.3. */
-val phenomenonIds: List<String> =
-    """
-    naturalFire cookedByFire sparks nightSky animalTracks deadAnimal coldNight fishSeen illnessSeen woundSeen birthSeen drought
-    driedFood bentBranch floatingLog coloredEarth seedSprouting youngAnimal clayHardened spoiledFood flood soilTired richGrowth
-    tannedHide fermentedFood saltCrust heavyLoad oreChanged violenceSeen charredWood windFire rollingLog windPush meltedSand
-    hotFurnace flowingWater hardenedPowder epidemic pulpDried smokeIllness lightBent ashAndFat steam lodestonePull flashBurn
-    floodedShaft milkerImmunity staticSpark oilSeep elasticSap lightDarkens birdFlight iceFormed mouldKills pestSwarm pollution
-    """.trim().split(Regex("\\s+"))
+/** The 56 phenomena as the data file writes them, in the order of [Phenomenon]. */
+val phenomenonIds: List<String> = Phenomenon.entries.map { phenomenon ->
+    phenomenon.name.lowercase().split('_').reduce { id, word -> id + word.replaceFirstChar(Char::uppercaseChar) }
+}
 
 /** A bit for each of [tags], as in [TechNode.needs]. */
 fun tagMask(vararg tags: ResourceTag): Int = tags.fold(0) { mask, tag -> mask or (1 shl tag.ordinal) }
@@ -28,8 +25,15 @@ fun tagMask(vararg tags: ResourceTag): Int = tags.fold(0) { mask, tag -> mask or
 val fixtureTree: TechTree =
     TechTree(
         nodes = listOf(
-            node(0, "gestures", "Gestures", exposure = Exposure.Experience(0, 1), visible = true, minAge = 2),
-            node(1, "speech", "Speech", knowledge = intArrayOf(0), exposure = Exposure.Experience(0, 3), minAge = 2),
+            node(0, "gestures", "Gestures", exposure = Exposure.Experience(Counter.GROUP_YEARS.ordinal, 1), visible = true, minAge = 2),
+            node(
+                1,
+                "speech",
+                "Speech",
+                knowledge = intArrayOf(0),
+                exposure = Exposure.Experience(Counter.GROUP_YEARS.ordinal, 3),
+                minAge = 2,
+            ),
             node(
                 2,
                 "sharp-stone",
@@ -42,7 +46,7 @@ val fixtureTree: TechTree =
                 3,
                 "keep-fire",
                 "Keep fire",
-                exposure = seen("naturalFire"),
+                exposure = seen(Phenomenon.NATURAL_FIRE),
                 needs = intArrayOf(tagMask(ResourceTag.FIRE)),
                 visible = true,
             ),
@@ -51,7 +55,7 @@ val fixtureTree: TechTree =
                 "make-fire",
                 "Make fire",
                 knowledge = intArrayOf(3),
-                exposure = seen("sparks"),
+                exposure = seen(Phenomenon.SPARKS),
                 needs = intArrayOf(tagMask(ResourceTag.FIRE), tagMask(ResourceTag.WOOD, ResourceTag.STONE)),
                 visible = true,
             ),
@@ -61,7 +65,7 @@ val fixtureTree: TechTree =
                 "Smelting",
                 era = 2,
                 knowledge = intArrayOf(4),
-                exposure = seen("oreChanged"),
+                exposure = seen(Phenomenon.ORE_CHANGED),
                 needs = intArrayOf(tagMask(ResourceTag.COPPER, ResourceTag.TIN, ResourceTag.LEAD), tagMask(ResourceTag.HOT_FIRE)),
                 dailyChance = 0.002f,
             ),
@@ -78,7 +82,7 @@ val fixtureTree: TechTree =
         version = 2,
     )
 
-private fun seen(phenomenon: String) = Exposure.PhenomenonSeen(phenomenonIds.indexOf(phenomenon))
+private fun seen(phenomenon: Phenomenon) = Exposure.PhenomenonSeen(phenomenon.ordinal)
 
 /** Gives the action with the same index. */
 private fun node(

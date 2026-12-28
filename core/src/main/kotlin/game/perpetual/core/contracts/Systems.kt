@@ -2,6 +2,7 @@ package game.perpetual.core.contracts
 
 /** Which phenomena happened near a tile in the current and the previous 30 days. Only `Simulation.step()` calls [roll]. */
 interface Signs {
+    /** [phenomenon] is a [Phenomenon] ordinal. */
     fun raise(tile: TileIndex, phenomenon: Int)
 
     fun near(tile: TileIndex): Long
@@ -27,6 +28,8 @@ interface ResourceIndex {
 interface SimContext {
     val signs: Signs
     val resources: ResourceIndex
+
+    /** [SimState.events] itself. */
     val events: MutableList<SimEvent>
 
     fun rng(stream: Stream): Rng

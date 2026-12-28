@@ -59,6 +59,8 @@ s.minds.onEach { (id, mind) -> remember(id) }
 val x = s.minds.maxOfOrNull { it.key }
 val x = s.minds.asIterable()
 val x = s.minds.toList()
+for ((id, trust) in settlement.trust) weigh(id)
+val x = home.trust.values.sum()
 import android.util.Log
 val x = androidx.core.math.MathUtils.clamp(1, 2, 3)
 PLANTED
@@ -80,6 +82,8 @@ for (id in state.minds.keys.sorted()) remember(id)
 for ((id, mind) in state.minds.toSortedMap()) remember(id)
 val x = if (state.minds.isEmpty()) state.minds.size else state.minds.getValue(id).bonds.size
 state.minds.remove(id)
+val x = settlement.trust[other] ?: 0f
+for (id in settlement.trust.keys.sorted()) weigh(id)
 val mind = state.minds.getOrPut(id) { newMind() }
 val genes = randomGenes(rng)
 val seen = tiles.toSet()

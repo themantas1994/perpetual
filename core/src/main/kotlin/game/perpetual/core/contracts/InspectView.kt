@@ -22,6 +22,9 @@ sealed interface Row {
     data class Bar(val label: String, val value: Float, val max: Float) : Row
 
     data class Link(val label: String, val ref: Ref) : Row
+
+    /** A memory or an event, which the app puts into words. [index] is the one that `EditMemory` takes. */
+    data class Story(val event: SimEvent, val index: Int = -1) : Row
 }
 
 class InspectView(val ref: Ref, val title: String, val sections: List<Pair<String, List<Row>>>, val gone: Boolean)

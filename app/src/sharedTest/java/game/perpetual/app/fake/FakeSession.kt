@@ -35,6 +35,7 @@ open class FakeSession(var state: SimState = makeState(), val context: SimContex
     var result: CommandResult = CommandResult.Ok()
     var outcome: SaveOutcome = SaveOutcome.Done()
     var saved: List<SaveSlot> = emptyList()
+    var canPin = true
 
     override val latest = AtomicReference<Snapshot?>(null)
     override val inspect = MutableStateFlow<InspectView?>(null)
@@ -65,6 +66,11 @@ open class FakeSession(var state: SimState = makeState(), val context: SimContex
 
     override fun select(ref: Ref?) {
         calls += "select $ref"
+    }
+
+    override fun pin(human: Int, on: Boolean, onResult: (Boolean) -> Unit) {
+        calls += "pin $human $on"
+        onResult(canPin)
     }
 
     override suspend fun <T> query(read: (SimState, SimContext) -> T): T = read(state, context)

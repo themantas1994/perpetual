@@ -27,6 +27,7 @@ class SlotTableTest {
         val expected = slotValues(fresh, 0)
         val none = setOf(
             "mother", "father", "settlement", "soul", "infection", "dueTick", "unbornFather", "unbornSouls", "purpose", "action", "target",
+            "home", "doing",
         )
         for ((name, values) in expected - "id") {
             val clear = if (name == "name") {
@@ -57,6 +58,7 @@ class SlotTableTest {
 
         assertEquals(2, animals.count)
         assertEquals(listOf(40, 42), animals.id.take(2))
+        assertEquals(listOf(0, 1, -1, -1), listOf(40, 42, 41, -1).map(animals::slotOf))
         for ((name, values) in slotValues(animals, 1)) if (name != "id") assertEquals(setOf<Any?>(7), values.toSet(), name)
 
         animals.remove(1)
@@ -94,6 +96,11 @@ class SlotTableTest {
 
     @Test
     fun `mistakes are refused`() {
+        val animals = Animals(capacity = 2)
+        animals.add(5)
+        assertThrows(IllegalArgumentException::class.java) { animals.add(5) }
+        assertThrows(IllegalArgumentException::class.java) { animals.remove(1) }
+
         val humans = Humans(nodeCount = 1, actionCount = 1, capacity = 1)
         humans.add(5)
         assertThrows(IllegalStateException::class.java) { humans.add(6) }

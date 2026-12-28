@@ -63,6 +63,9 @@ interface SimSession {
 
     fun select(ref: Ref?)
 
+    /** [onResult] gets false if 20 living people are pinned already. */
+    fun pin(human: Int, on: Boolean, onResult: (Boolean) -> Unit)
+
     /** Runs [read] on the simulation thread. It copies out what it needs, changes nothing and draws no random numbers. */
     suspend fun <T> query(read: (SimState, SimContext) -> T): T
 

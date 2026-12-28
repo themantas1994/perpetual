@@ -67,13 +67,12 @@ fun SimState.makeHuman(patch: Humans.(slot: Int) -> Unit = {}): Int {
     return id
 }
 
-/** Random streams from [seed], and fakes for the signs and the resources. */
-fun makeContext(seed: Long = 1): FakeContext = FakeContext(seed)
+/** Random streams from [seed], and fakes for the signs and the resources. Pass the [state] to get its own list of events. */
+fun makeContext(seed: Long = 1, state: SimState? = null): FakeContext = FakeContext(seed, state?.events ?: ArrayList())
 
-class FakeContext(seed: Long) : SimContext {
+class FakeContext(seed: Long, override val events: MutableList<SimEvent>) : SimContext {
     override val signs = FakeSigns()
     override val resources = FakeResources()
-    override val events: MutableList<SimEvent> = ArrayList()
     private val streams = Stream.entries.map { createRng(seed, it) }
 
     override fun rng(stream: Stream): Rng = streams[stream.ordinal]

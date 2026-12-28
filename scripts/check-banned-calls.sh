@@ -38,9 +38,9 @@ ban "The simulation has one thread." \
 ban "Use StrictMath, which gives the same result on every device." \
   "kotlin\.math\.(($maths)\b|\*)|(^|[^A-Za-z])Math\.($maths)\b"
 ban "The order of a hash table is not fixed: use a list, an array, or mutableMapOf, which keeps the order of adding." \
-  '\b(HashMap|HashSet|hashMapOf|hashSetOf|toHashSet|Hashtable|IdentityHashMap|WeakHashMap)\b' '/contracts/SimState\.kt:'
-ban "Go through minds in the order of the sorted ids." \
-  '\bminds\.(keys|values|entries|iterator|(all|any|as|count|each|filter|find|first|flat|fold|forEach|map|max|min|none|on|partition|reduce|sum|to)[A-Za-z]*[ ({])|\bin ([a-z]+\.)*minds\b *[){]' '[sS]orted'
+  '\b(HashMap|HashSet|hashMapOf|hashSetOf|toHashSet|Hashtable|IdentityHashMap|WeakHashMap)\b' '/contracts/(SimState|Settlement)\.kt:'
+ban "Go through minds and trust in the order of the sorted ids." \
+  '\b(minds|trust)\.(keys|values|entries|iterator|(all|any|as|count|each|filter|find|first|flat|fold|forEach|map|max|min|none|on|partition|reduce|sum|to)[A-Za-z]*[ ({])|\bin ([a-zA-Z]+\.)*(minds|trust)\b *[){]' '[sS]orted'
 ban ":core has no Android code." \
   '^[[:space:]]*import (android|androidx|com\.google\.android|dalvik)\.|[^A-Za-z.](android|androidx)\.[a-z]+\.'
 

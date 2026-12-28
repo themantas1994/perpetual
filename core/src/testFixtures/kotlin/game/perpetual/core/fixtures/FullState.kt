@@ -1,6 +1,7 @@
 package game.perpetual.core.fixtures
 
 import game.perpetual.core.contracts.ActionDef
+import game.perpetual.core.contracts.Aid
 import game.perpetual.core.contracts.Air
 import game.perpetual.core.contracts.AnimalSpecies
 import game.perpetual.core.contracts.Bond
@@ -11,6 +12,7 @@ import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.Exposure
 import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Habitat
+import game.perpetual.core.contracts.Job
 import game.perpetual.core.contracts.Language
 import game.perpetual.core.contracts.Material
 import game.perpetual.core.contracts.Memory
@@ -37,6 +39,7 @@ import game.perpetual.core.contracts.TileHold
 import game.perpetual.core.contracts.WaterBody
 import game.perpetual.core.contracts.WaterKind
 import game.perpetual.core.contracts.WorldSpec
+import game.perpetual.core.contracts.YearCount
 import game.perpetual.core.engine.createRng
 
 /**
@@ -56,6 +59,11 @@ fun makeFullState(): SimState = SimState(fullSpec, fullTree).apply {
     chronicle +=
         SimEvent(70, EventKind.DISCOVERY, actor = 101, other = 102, tile = 9, tag = "keep-fire", actorName = "Ona", otherName = "Tamu")
     chronicle += SimEvent(80, EventKind.WORLD_EMPTY)
+    events += SimEvent(77_777, EventKind.REBIRTH, actor = 101, other = 401, tile = 9, actorName = "Ona", otherName = "Ona", keep = true)
+    events += SimEvent(77_777, EventKind.LESSON, actor = 102, other = 101, tile = 9, tag = "speech", actorName = "Tamu", otherName = "Ona")
+    repeat(3) { years += YearCount(births = 3 + rng.int(20), deaths = IntArray(DeathCause.entries.size) { rng.int(9) }) }
+    pins += listOf(102, 90)
+    fill(nodeState.size) { nodeState[it] = rng.int(3).toByte() }
     fill(firstKnown.size) { firstKnown[it] = rng.int(77_777) }
     fill(supply.size) { supply[it] = rng.nextLong().toInt() }
     fill(signs.size) { signs[it] = rng.nextLong() ushr 8 }
@@ -147,6 +155,7 @@ private fun SimState.fillWorld(rng: Rng) {
             carrion[it] = rng.int(256).toByte()
             carrionDays[it] = rng.int(31).toByte()
             litByPerson[it] = rng.int(2).toByte()
+            tended[it] = rng.int(366).toShort()
         }
         storms += Storm(tile = 40, radius = 6, daysLeft = 2)
         holds += TileHold(tile = 12, moisture = 50, fatigue = null, taint = 3)
@@ -175,7 +184,7 @@ private fun SimState.fillLife(rng: Rng) {
     val stands = floatArrayOf(3f, 9f, 2.5f, 3f, 3f)
     plantSpecies += PlantSpecies(0, "Meadow grass", 0xFF7FA650.toInt(), 0.25f, 0f, 3f, 1f, 0f, Habitat.LAND, stands.copyOf())
     plantSpecies += PlantSpecies(1, "Reed", 0xFF8FA05A.toInt(), 0.2f, 2f, 8f, 1f, 0f, Habitat.SHORE, stands.copyOf())
-    plantSpecies += PlantSpecies(2, "Sap tree", 0xFF2F6B3A.toInt(), 0.04f, 8f, 1f, 0f, 8f, Habitat.LAND, stands.copyOf())
+    plantSpecies += PlantSpecies(2, "Sap tree", 0xFF2F6B3A.toInt(), 0.04f, 8f, 1f, 0f, 8f, Habitat.LAND, stands.copyOf(), alive = true)
     animalSpecies += AnimalSpecies(
         id = 0,
         name = "Wolf",
@@ -211,6 +220,7 @@ private fun SimState.fillLife(rng: Rng) {
         flies = true,
         capShare = 0.1f,
         tolerance = stands.copyOf(),
+        alive = true,
     )
     fill(world.tiles) {
         plants[it * 24] = rng.percent()
@@ -229,6 +239,7 @@ private fun SimState.fillLife(rng: Rng) {
             dueTick[slot] = 77_800 + i
             owner[slot] = 301
             temper[slot] = rng.float() * 10
+            restUntil[slot] = 77_850 + i
             for (k in slot * 5 until slot * 5 + 5) {
                 tolerance[k] = rng.float() * 10
                 unbornTolerance[k] = rng.float() * 10
@@ -262,7 +273,12 @@ private fun SimState.fillPeople(rng: Rng) {
             clothing[slot] = rng.float() * 3
             infection[slot] = if (i == 0) 7 else -1
             infectionDays[slot] = 4
-            immunity[slot] = 1L shl i
+            treated[slot] = rng.float() * 3
+            fill(8) { immuneUntil[slot * 8 + it] = rng.int(100_000) }
+            home[slot] = rng.int(world.tiles)
+            doing[slot] = (11 + 5).toShort()
+            foodDebt[slot] = rng.float() * 20
+            fill(8) { met[slot * 8 + it] = rng.nextLong() }
             dueTick[slot] = 77_900
             unbornFather[slot] = 102
             unborn[slot] = if (i == 0) 2 else 1
@@ -290,10 +306,10 @@ private fun SimState.fillPeople(rng: Rng) {
     }
     unborn = humans.unborn.sumOf { it.toInt() }
     souls += makeSoul(401, "Ona", waitingSince = -1, rng, nodes, actions)
-    souls += makeSoul(402, "Bero", waitingSince = -1, rng, nodes, actions)
+    souls += makeSoul(402, "Bero", waitingSince = 76_800, rng, nodes, actions)
     souls += makeSoul(403, "Lumi", waitingSince = 77_000, rng, nodes, actions)
     souls += makeSoul(404, "Kesh", waitingSince = 77_100, rng, nodes, actions)
-    souls += makeSoul(405, "Miro", waitingSince = -1, rng, nodes, actions)
+    souls += makeSoul(405, "Miro", waitingSince = 76_900, rng, nodes, actions)
     soulQueue += listOf(404, 403)
 }
 
@@ -338,9 +354,25 @@ private fun SimState.fillSettlements(rng: Rng) {
         stock = floats(Good.entries.size, rng, 100f),
         hearthLit = true,
         toolLevel = 2f,
-        machinePower = 1f,
         order = 30f,
+        founders = intArrayOf(101, 102),
+        hungryDays = 12,
+        edibleAverage = 41.5f,
+        violenceRate = 0.2f,
+        epidemicSince = 77_700,
+        keptFood = 30f,
+        keptRate = 0.02f,
+        spoiledFood = 1.5f,
+        foodDays = 9,
+        trust = hashMapOf(302 to 4f, 303 to 2f),
+        aid = floats(Aid.entries.size, rng, 5f),
+        aidToday = floats(Aid.entries.size, rng, 5f),
+        aidUntil = IntArray(Aid.entries.size) { 77_778 + rng.int(365) },
     )
+    settlements +=
+        Settlement(302, "Oru", 200, 311, -1, 0, 100, FloatArray(Good.entries.size), hearthLit = false, toolLevel = 0f, order = 0f)
+    jobs += Job(tile = 9, action = 5, settlement = 301, workLeft = 120.5f)
+    jobs += Job(tile = 10, action = 328, settlement = 302, workLeft = 7f)
     records += Record(id = 320, node = 3, tile = 9, language = 312, RecordMaterial.HIDE, author = 101, tick = 75_000, condition = 80f)
     languages += Language(id = 311, parent = -1, splitTick = 0)
     languages += Language(id = 312, parent = 311, splitTick = 60_000)

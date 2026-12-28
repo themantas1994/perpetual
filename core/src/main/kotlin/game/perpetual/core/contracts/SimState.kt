@@ -25,6 +25,8 @@ class SimState(val spec: WorldSpec, val tree: TechTree) {
 
     /** Ids of the waiting souls, the next to be born first. */
     val soulQueue: ArrayDeque<Int> = ArrayDeque()
+
+    /** In the order of their ids. */
     val settlements: ArrayList<Settlement> = ArrayList()
     val records: ArrayList<Record> = ArrayList()
 
@@ -43,9 +45,34 @@ class SimState(val spec: WorldSpec, val tree: TechTree) {
     /** `block * 2`: the phenomena of the current and of the previous 30 days. */
     val signs: LongArray = LongArray(squares(spec.side, Limits.BLOCK) * 2)
 
+    /** Raised since the last tick ended. [SimContext.events] is this list. */
+    val events: ArrayList<SimEvent> = ArrayList()
+    val jobs: ArrayList<Job> = ArrayList()
+
+    /** The position is `tick / 365`. */
+    val years: ArrayList<YearCount> = ArrayList()
+
+    /** For each node 0 if nobody holds it, 1 if a living person does, 2 if only souls or records do. */
+    val nodeState: ByteArray = ByteArray(tree.nodes.size)
+
+    /** Human ids, at most 20. No system reads them except `kill`, for [SimEvent.keep]. */
+    val pins: ArrayList<Int> = ArrayList()
+
     init {
         world.airBase = spec.air
         world.air = spec.air
+    }
+
+    fun settlement(id: Int): Settlement? {
+        var low = 0
+        var high = settlements.size - 1
+        while (low <= high) {
+            val middle = (low + high) / 2
+            val found = settlements[middle]
+            if (found.id == id) return found
+            if (found.id < id) low = middle + 1 else high = middle - 1
+        }
+        return null
     }
 
     private companion object {

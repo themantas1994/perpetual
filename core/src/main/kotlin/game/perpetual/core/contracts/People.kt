@@ -18,11 +18,15 @@ class Bond(val other: Int, var kind: BondKind, var strength: Float)
 enum class BondKind { PARENT, CHILD, PARTNER, FRIEND, RIVAL }
 
 /** What a living person carries beside the arrays of [Humans]. Kept by human id in [SimState.minds]. */
-class Mind(val memories: ArrayList<Memory>, val bonds: ArrayList<Bond>, val languages: IntArray)
+class Mind(val memories: ArrayList<Memory>, val bonds: ArrayList<Bond>, var languages: IntArray)
 
 class PastLife(val name: String, val bornTick: Tick, val diedTick: Tick, val tile: TileIndex, val cause: DeathCause)
 
-/** What survives a Perpetual's death. [waitingSince] is -1 while the soul is in a body or a womb. */
+/**
+ * What survives a Perpetual's death. [waitingSince] is the tick it began to wait. It is kept while the soul is in a womb and is -1
+ * only once the child is born. A soul that enters a womb straight from death gets the tick of the death. A soul is waiting only if
+ * its id is in [SimState.soulQueue].
+ */
 class Soul(
     val id: Int,
     val firstName: String,
@@ -41,22 +45,6 @@ class Soul(
 )
 
 class Language(val id: Int, val parent: Int, val splitTick: Tick)
-
-/** [stock] is by [Good] ordinal. */
-class Settlement(
-    val id: Int,
-    var name: String,
-    var home: TileIndex,
-    var language: Int,
-    val parentLanguage: Int,
-    val splitTick: Tick,
-    val foundedTick: Tick,
-    val stock: FloatArray,
-    var hearthLit: Boolean,
-    var toolLevel: Float,
-    var machinePower: Float,
-    var order: Float,
-)
 
 class Record(
     val id: Int,

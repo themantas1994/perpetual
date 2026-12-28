@@ -22,7 +22,7 @@ enum class EventKind {
     WORLD_EMPTY,
 }
 
-/** Something that happened. The names are kept because they outlive the people. */
+/** Something that happened (spec 13.4). The names are there because they outlive the people. [keep] sends it to the chronicle. */
 class SimEvent(
     val tick: Tick,
     val kind: EventKind,
@@ -32,4 +32,8 @@ class SimEvent(
     val tag: String? = null,
     val actorName: String? = null,
     val otherName: String? = null,
+    val keep: Boolean = false,
 )
+
+/** Births, and deaths by [DeathCause] ordinal, in one year. */
+class YearCount(var births: Int = 0, val deaths: IntArray = IntArray(DeathCause.entries.size))

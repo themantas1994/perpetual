@@ -6,10 +6,10 @@ sealed interface Exposure {
 
     data class DepositSeen(val handled: Boolean, val anyOf: List<Deposit>, val min: Float) : Exposure
 
-    /** [index] in the order of spec 5.3. */
+    /** [index] is a [Phenomenon] ordinal. */
     data class PhenomenonSeen(val index: Int) : Exposure
 
-    /** [index] is 0 to 9, in the order of spec 5.4. */
+    /** [index] is a [Counter] ordinal. */
     data class Experience(val index: Int, val atLeast: Int) : Exposure
 
     /** [index] is 0 to 10 for the instincts, then the actions. */
@@ -36,7 +36,7 @@ class TechNode(
 /** [givenBy] is the index of the node that gives it. */
 class ActionDef(val index: Int, val id: String, val serves: Purpose, val mode: Mode, val tier: Int, val givenBy: Int)
 
-/** Nodes and actions in the order of the data file, phenomena in the order of spec 5.3. */
+/** Nodes and actions in the order of the data file, phenomena in the order of [Phenomenon]. */
 class TechTree(val nodes: List<TechNode>, val actions: List<ActionDef>, val phenomena: List<String>, val version: Int) {
     private val nodeById = nodes.associateBy { it.id }
     private val actionById = actions.associateBy { it.id }

@@ -34,6 +34,11 @@ class ContractsTest {
             .map { text(it, "id") }
         assertEquals(phenomenonIds.toSet(), phenomena.toSet())
         assertEquals(56, phenomenonIds.size)
+        val experiences = nodes.flatMap { it.jsonObject.getValue("exposure").jsonArray }
+            .filter { text(it, "kind") == "experience" }
+            .map { text(it, "id") }
+            .filter { !it.startsWith("did:") }
+        assertEquals(Counter.entries.map { it.name.replace("_", "").lowercase() }.toSet(), experiences.map { it.lowercase() }.toSet())
     }
 
     @Test

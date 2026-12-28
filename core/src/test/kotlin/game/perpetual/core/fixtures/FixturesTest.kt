@@ -6,6 +6,7 @@ import game.perpetual.core.contracts.Stream
 import game.perpetual.core.contracts.Trait
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -49,6 +50,9 @@ class FixturesTest {
         assertEquals(tagMask(ResourceTag.WOOD), ctx.resources.mask(tile = 0, reach = 5))
         assertEquals(0, ctx.resources.mask(tile = 0, reach = 2))
         assertEquals(255, ctx.resources.distance(ResourceTag.TIN, tile = 0))
+
+        val s = makeState()
+        assertSame(s.events, makeContext(state = s).events)
 
         ctx.signs.raise(tile = 9, phenomenon = 2)
         assertEquals(listOf(9 to 2), ctx.signs.raised)
