@@ -60,6 +60,9 @@ class World(val side: Int, val latitude: Float) {
 
     /** The age of [carrion] in days. */
     val carrionDays = ByteArray(tiles)
+
+    /** 1 while the fire on a tile was lit by a person or spread from one that was. Any other fire is natural (spec 5.3). */
+    val litByPerson = ByteArray(tiles)
     val storms = ArrayList<Storm>()
 
     /** At most one per tile. Saved in `WRLD`. */

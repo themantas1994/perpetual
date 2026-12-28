@@ -1,5 +1,6 @@
 package game.perpetual.core.fixtures
 
+import game.perpetual.core.contracts.ActionDef
 import game.perpetual.core.contracts.Air
 import game.perpetual.core.contracts.AnimalSpecies
 import game.perpetual.core.contracts.Bond
@@ -14,8 +15,10 @@ import game.perpetual.core.contracts.Language
 import game.perpetual.core.contracts.Material
 import game.perpetual.core.contracts.Memory
 import game.perpetual.core.contracts.Mind
+import game.perpetual.core.contracts.Mode
 import game.perpetual.core.contracts.PastLife
 import game.perpetual.core.contracts.PlantSpecies
+import game.perpetual.core.contracts.Purpose
 import game.perpetual.core.contracts.Record
 import game.perpetual.core.contracts.RecordMaterial
 import game.perpetual.core.contracts.Rng
@@ -33,18 +36,19 @@ import game.perpetual.core.contracts.TechTree
 import game.perpetual.core.contracts.TileHold
 import game.perpetual.core.contracts.WaterBody
 import game.perpetual.core.contracts.WaterKind
+import game.perpetual.core.contracts.WorldSpec
 import game.perpetual.core.engine.createRng
 
 /**
- * A world of 16 x 16 tiles with at least one of everything that a state can hold, and with values that differ from the starting
- * ones. For tests that save, load or compare states. It is not a world that could have grown by itself.
+ * A world of 16 x 16 tiles with at least one of everything that a state can hold. Every field differs from its starting value
+ * somewhere, which `FullStateTest` checks, so a test that saves, loads or compares states sees it when a field is lost. It is not a
+ * world that could have grown by itself.
  */
-fun makeFullState(): SimState = makeState(tree = fullTree) {
+fun makeFullState(): SimState = SimState(fullSpec, fullTree).apply {
     val rng = createRng(seed = 7, stream = Stream.WORLD_GEN)
     tick = 77_777
     nextId = 500
     name = "Ireka's World"
-    unborn = 1
     fillWorld(rng)
     fillLife(rng)
     fillPeople(rng)
@@ -57,10 +61,47 @@ fun makeFullState(): SimState = makeState(tree = fullTree) {
     fill(signs.size) { signs[it] = rng.nextLong() ushr 8 }
 }
 
-/** The fixture tree and one node that uses the parts of the format which the six do not. */
-private val fullTree = TechTree(
-    nodes = fixtureTree.nodes + TechNode(
-        index = 6,
+private val fullSpec = WorldSpec(
+    seed = -4_821_337_712_345_678,
+    side = 16,
+    seaLevel = 0.3f,
+    latitude = 3.5f,
+    richness = 1.5f,
+    air = Air(6.6f, 4.4f, 0.4f, 6.2f, 4.2f),
+    founders = 30,
+    perpetualFounders = 2,
+    blank = true,
+)
+
+/**
+ * The fixture tree; as many nodes as the shipped tree has, so that a set of nodes needs all six numbers of `known`; and at the end
+ * a node that uses the parts of the format which the six do not.
+ */
+private val fullTree: TechTree = run {
+    val nodes = ArrayList(fixtureTree.nodes)
+    val actions = ArrayList(fixtureTree.actions)
+    while (nodes.size < 329) {
+        val i = nodes.size
+        nodes += TechNode(
+            index = i,
+            id = "node-$i",
+            name = "Node $i",
+            era = i % 10,
+            knowledge = intArrayOf(i - 1),
+            knowledgeAny = emptyList(),
+            exposure = listOf(Exposure.PhenomenonSeen(i % phenomenonIds.size)),
+            needs = IntArray(0),
+            gives = intArrayOf(i),
+            improves = IntArray(0),
+            visible = false,
+            minAge = 6,
+            dailyChance = 0.002f,
+        )
+        actions += ActionDef(i, "action$i", Purpose.STUDY, Mode.STUDY, tier = i % 10, givenBy = i)
+    }
+    val last = nodes.size
+    nodes += TechNode(
+        index = last,
         id = "everything",
         name = "Everything",
         era = 9,
@@ -68,29 +109,31 @@ private val fullTree = TechTree(
         knowledgeAny = listOf(intArrayOf(1, 2)),
         exposure = listOf(
             Exposure.DepositSeen(handled = true, anyOf = listOf(Deposit.COPPER, Deposit.TIN), min = 3f),
-            Exposure.Did(index = 2, atLeast = 10),
+            Exposure.Experience(index = 4, atLeast = 5),
+            Exposure.Did(index = 12, atLeast = 10),
         ),
         needs = intArrayOf(1),
-        gives = intArrayOf(0),
+        gives = intArrayOf(last),
         improves = intArrayOf(5),
         visible = false,
         minAge = 12,
         dailyChance = 0.001f,
-    ),
-    actions = fixtureTree.actions,
-    phenomena = fixtureTree.phenomena,
-    version = 2,
-)
+    )
+    actions += ActionDef(last, "doEverything", Purpose.POWER, Mode.ELECTRIC, tier = 9, givenBy = last)
+    TechTree(nodes, actions, phenomenonIds, version = 2)
+}
 
 private fun SimState.fillWorld(rng: Rng) {
     with(world) {
-        materials += Material(1, "Copper rock", 0xFF5E8C6A.toInt(), 5f, 2f, 0f, 0f, 0f, floats(Deposit.entries.size, rng, 10f))
-        bodies += WaterBody(1, "Ona River", WaterKind.RIVER, 0.5f, 0.25f, 1f, 5f, emptyDays = 0)
+        // Ids above 127 are stored as negative bytes
+        fill(150) { materials += makeMaterial(it, rng) }
+        bodies += WaterBody(1, "Ona River", WaterKind.RIVER, 0.5f, 0.25f, 1f, 5f, emptyDays = 2)
         bodies += WaterBody(3, "South Sea", WaterKind.SEA, 8f, 0f, 1f, 6f)
-        val water3 = byteArrayOf(0, 1, 3)
+        bodies += WaterBody(200, "Far Lake", WaterKind.LAKE, 0f, 1f, 2f, 7f, emptyDays = 0)
+        val waterIds = intArrayOf(0, 1, 3, 200)
         fill(tiles) {
-            material[it] = rng.int(2).toByte()
-            water[it] = water3[rng.int(3)]
+            material[it] = rng.int(materials.size).toByte()
+            water[it] = waterIds[rng.int(waterIds.size)].toByte()
             mined[it] = rng.percent()
             moisture[it] = rng.percent()
             fireDays[it] = rng.int(11).toByte()
@@ -103,10 +146,12 @@ private fun SimState.fillWorld(rng: Rng) {
             powered[it] = rng.int(31).toByte()
             carrion[it] = rng.int(256).toByte()
             carrionDays[it] = rng.int(31).toByte()
+            litByPerson[it] = rng.int(2).toByte()
         }
         storms += Storm(tile = 40, radius = 6, daysLeft = 2)
         holds += TileHold(tile = 12, moisture = 50, fatigue = null, taint = 3)
         holds += TileHold(tile = 13, moisture = null, fatigue = 20, taint = null)
+        holds += TileHold(tile = 14, moisture = 0, fatigue = null, taint = null) // held at 0, which is not the same as free
         airBase = Air(6.5f, 4.5f, 0.5f, 6f, 4f)
         air = Air(6.4f, 4.6f, 0.6f, 6.1f, 4.1f)
         droughtDaysLeft = 100
@@ -114,16 +159,29 @@ private fun SimState.fillWorld(rng: Rng) {
     }
 }
 
+private fun makeMaterial(id: Int, rng: Rng) = Material(
+    id = id,
+    name = "Rock $id",
+    colour = 0xFF000000.toInt() or rng.int(0x1000000),
+    hardness = rng.float() * 10,
+    edge = rng.float() * 10,
+    fertility = rng.float() * 10,
+    poison = rng.float() * 10,
+    fuel = rng.float() * 10,
+    deposits = floats(Deposit.entries.size, rng, 10f),
+)
+
 private fun SimState.fillLife(rng: Rng) {
-    val stands = floatArrayOf(3f, 9f, 0f, 3f, 3f)
+    val stands = floatArrayOf(3f, 9f, 2.5f, 3f, 3f)
     plantSpecies += PlantSpecies(0, "Meadow grass", 0xFF7FA650.toInt(), 0.25f, 0f, 3f, 1f, 0f, Habitat.LAND, stands.copyOf())
     plantSpecies += PlantSpecies(1, "Reed", 0xFF8FA05A.toInt(), 0.2f, 2f, 8f, 1f, 0f, Habitat.SHORE, stands.copyOf())
+    plantSpecies += PlantSpecies(2, "Sap tree", 0xFF2F6B3A.toInt(), 0.04f, 8f, 1f, 0f, 8f, Habitat.LAND, stands.copyOf())
     animalSpecies += AnimalSpecies(
         id = 0,
         name = "Wolf",
         colour = 0xFF808080.toInt(),
-        eatsPlants = intArrayOf(1),
-        eatsAnimals = intArrayOf(0),
+        eatsPlants = IntArray(0),
+        eatsAnimals = intArrayOf(1),
         size = 4f,
         temper = 3f,
         speed = 8,
@@ -131,9 +189,27 @@ private fun SimState.fillLife(rng: Rng) {
         gestationDays = 63,
         matureDays = 600,
         lifespanDays = 4_015,
+        habitat = Habitat.LAND,
+        flies = false,
+        capShare = 0.03f,
+        tolerance = stands.copyOf(),
+    )
+    animalSpecies += AnimalSpecies(
+        id = 1,
+        name = "Wildfowl",
+        colour = 0xFFC8B070.toInt(),
+        eatsPlants = intArrayOf(1, 2),
+        eatsAnimals = IntArray(0),
+        size = 1f,
+        temper = 3f,
+        speed = 8,
+        litter = 6,
+        gestationDays = 28,
+        matureDays = 180,
+        lifespanDays = 2_555,
         habitat = Habitat.SHORE,
         flies = true,
-        capShare = 0.03f,
+        capShare = 0.1f,
         tolerance = stands.copyOf(),
     )
     fill(world.tiles) {
@@ -144,6 +220,7 @@ private fun SimState.fillLife(rng: Rng) {
     with(animals) {
         repeat(3) { i ->
             val slot = add(200 + i)
+            species[slot] = (i % 2).toByte()
             tile[slot] = rng.int(world.tiles)
             bornTick[slot] = 70_000 + i
             energy[slot] = rng.float() * 100
@@ -183,13 +260,13 @@ private fun SimState.fillPeople(rng: Rng) {
             health[slot] = rng.float() * 100
             wound[slot] = rng.float() * 100
             clothing[slot] = rng.float() * 3
-            infection[slot] = 0
+            infection[slot] = if (i == 0) 7 else -1
             infectionDays[slot] = 4
             immunity[slot] = 1L shl i
             dueTick[slot] = 77_900
             unbornFather[slot] = 102
-            unborn[slot] = 1
-            unbornSouls[slot * 2] = 402
+            unborn[slot] = if (i == 0) 2 else 1
+            if (i == 0) intArrayOf(402, 405).copyInto(unbornSouls, slot * 2)
             phenomena[slot] = rng.nextLong() ushr 8
             purpose[slot] = 7
             action[slot] = 5
@@ -201,7 +278,7 @@ private fun SimState.fillPeople(rng: Rng) {
             fill(5) { tolerance[slot * 5 + it] = rng.float() * 10 }
             fill(5) { needs[slot * 5 + it] = rng.float() * 100 }
             fill(DeathCause.entries.size) { harm[slot * DeathCause.entries.size + it] = rng.float() }
-            known[slot * 6] = rng.nextLong() ushr (64 - nodes)
+            someNodes(nodes, rng).copyInto(known, slot * 6)
             fill(nodes) { skill[slot * nodes + it] = rng.percent() }
             fill(nodes) { lastUsed[slot * nodes + it] = rng.int(2_592).toShort() }
             fill(18) { bestSeen[slot * 18 + it] = rng.percent() }
@@ -211,11 +288,20 @@ private fun SimState.fillPeople(rng: Rng) {
         }
         minds[id] = Mind(memories(id), arrayListOf(Bond(other = 102, BondKind.FRIEND, strength = 40f)), intArrayOf(311, 312))
     }
+    unborn = humans.unborn.sumOf { it.toInt() }
     souls += makeSoul(401, "Ona", waitingSince = -1, rng, nodes, actions)
     souls += makeSoul(402, "Bero", waitingSince = -1, rng, nodes, actions)
     souls += makeSoul(403, "Lumi", waitingSince = 77_000, rng, nodes, actions)
     souls += makeSoul(404, "Kesh", waitingSince = 77_100, rng, nodes, actions)
+    souls += makeSoul(405, "Miro", waitingSince = -1, rng, nodes, actions)
     soulQueue += listOf(404, 403)
+}
+
+/** About half of the nodes, as a bit set. */
+private fun someNodes(nodes: Int, rng: Rng): LongArray {
+    val known = LongArray(6)
+    fill(nodes) { if (rng.chance(0.5f)) known[it / 64] = known[it / 64] or (1L shl (it % 64)) }
+    return known
 }
 
 private fun makeSoul(id: Int, firstName: String, waitingSince: Int, rng: Rng, nodes: Int, actions: Int) = Soul(
@@ -226,7 +312,7 @@ private fun makeSoul(id: Int, firstName: String, waitingSince: Int, rng: Rng, no
     memories = memories(id),
     bonds = arrayListOf(Bond(other = 103, BondKind.CHILD, strength = 80f)),
     languages = intArrayOf(311),
-    known = LongArray(6).also { it[0] = rng.nextLong() ushr (64 - nodes) },
+    known = someNodes(nodes, rng),
     skill = ByteArray(nodes) { rng.percent() },
     phenomena = rng.nextLong() ushr 8,
     bestSeen = ByteArray(18) { rng.percent() },

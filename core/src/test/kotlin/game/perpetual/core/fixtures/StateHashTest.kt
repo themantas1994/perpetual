@@ -6,10 +6,8 @@ import game.perpetual.core.contracts.Mind
 import game.perpetual.core.contracts.SimState
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.lang.reflect.Field
-import java.lang.reflect.Modifier
 import java.util.TreeSet
 
 class StateHashTest {
@@ -55,98 +53,88 @@ class StateHashTest {
         assertEquals(stateHash(withMinds(listOf(0, far, 5))), stateHash(withMinds(listOf(5, far, 0))))
     }
 
+    /**
+     * Changes one value at a time, calls [check] and puts the value back. Each change is as small as it can be, because a hash that
+     * rounds a number, drops half of it or only counts letters would miss just those.
+     */
     private class Walk(private val check: (path: String) -> Unit) {
         val classes = TreeSet<String>()
         val skipped = TreeSet<String>()
 
         fun fieldsOf(owner: Any, path: String) {
-            classes += owner.javaClass.simpleName
-            for (field in owner.javaClass.declaredFields.filter { !Modifier.isStatic(it.modifiers) }) {
-                val name = "${owner.javaClass.simpleName}.${field.name}"
-                if (owner.javaClass.methods.none { it.parameterCount == 0 && it.name in getters(field) }) {
-                    skipped += name
+            val type = owner.javaClass.simpleName
+            val (public, private) = contractFields(owner.javaClass)
+            classes += type
+            skipped += private.map { "$type.${it.name}" }
+            val slots = (owner as? Humans)?.run { count to id.size } ?: (owner as? Animals)?.run { count to id.size }
+            for (field in public) {
+                val value = field.get(owner)
+                val name = "$path.${field.name}"
+                if (slots != null && value.javaClass.isArray) {
+                    elementsOf(value, sizeOf(value) / slots.second * slots.first, name)
                     continue
                 }
-                field.isAccessible = true
-                val value = field.get(owner)
-                val slots = (owner as? Humans)?.run { count to id.size } ?: (owner as? Animals)?.run { count to id.size }
-                if (slots != null && value.javaClass.isArray) {
-                    val perSlot = java.lang.reflect.Array.getLength(value) / slots.second
-                    elementsOf(value, slots.first * perSlot, "$path.${field.name}")
-                } else {
-                    for (other in otherValues(value, field)) {
-                        field.set(owner, other)
-                        check("$path.${field.name} of $name")
-                    }
-                    field.set(owner, value)
-                    inside(value, "$path.${field.name}")
+                for (other in if (value == null) listOf(somethingFor(field)) else others(value)) {
+                    field.set(owner, other)
+                    check("$name ($type.${field.name}) as $other instead of $value")
                 }
+                field.set(owner, value)
+                inside(value, name)
             }
         }
-
-        private fun getters(field: Field) = setOf(field.name, "get" + field.name.replaceFirstChar(Char::uppercaseChar))
 
         private fun inside(value: Any?, path: String) {
             when {
                 value == null -> Unit
-                value.javaClass.isArray -> elementsOf(value, java.lang.reflect.Array.getLength(value), path)
-                value is Collection<*> -> value.forEachIndexed { i, element -> inside(element, "$path[$i]") }
+                value.javaClass.isArray -> elementsOf(value, sizeOf(value), path)
+                value is Collection<*> -> ends(value.size).forEach { inside(value.elementAt(it), "$path[$it]") }
                 value is Map<*, *> -> value.forEach { (key, element) -> inside(element, "$path[$key]") }
-                value !is Enum<*> && value.javaClass.name.startsWith(SimState::class.java.packageName) -> fieldsOf(value, path)
+                isContract(value) -> fieldsOf(value, path)
             }
         }
 
-        /** Changes the first and the last of the [size] elements that count. */
+        /** Of the [size] elements that count, those at both ends and one in the middle. */
         private fun elementsOf(array: Any, size: Int, path: String) {
-            for (i in setOf(0, size - 1)) {
-                if (size == 0) return
-                val value = java.lang.reflect.Array.get(array, i)
-                java.lang.reflect.Array.set(array, i, otherElement(value))
-                check("$path[$i]")
+            if (size == 0) return
+            for (i in setOf(0, size / 2, size - 1)) {
+                val value = elementOf(array, i)
+                for (other in value?.let(::others)?.ifEmpty { listOf(null) }.orEmpty()) {
+                    java.lang.reflect.Array.set(array, i, other)
+                    check("$path[$i] as $other instead of $value")
+                }
                 java.lang.reflect.Array.set(array, i, value)
                 inside(value, "$path[$i]")
             }
         }
 
-        private fun otherElement(value: Any?): Any? = when (value) {
-            is Int -> value + 1
-            is Short -> (value + 1).toShort()
-            is Byte -> (value + 1).toByte()
-            is Long -> value + 1
-            is Float -> value + 1f
-            is Boolean -> !value
-            is String -> "$value."
-            else -> null // from something to nothing
-        }
+        /** The first and last few of [size]: enough of the 330 nodes, which are alike in the middle. */
+        private fun ends(size: Int) = (0 until size).filter { it < 8 || it >= size - 8 }
 
-        private fun otherValues(value: Any?, field: Field): List<Any?> = when (value) {
-            null -> listOf(if (field.type == String::class.java) "" else 0)
-            is Enum<*> -> listOf(value.javaClass.enumConstants[(value.ordinal + 1) % value.javaClass.enumConstants.size])
-            is ArrayDeque<*> -> listOf(ArrayDeque(value + value.first()))
-            is List<*> -> listOf(ArrayList(value + value.firstOrNull()))
+        private fun somethingFor(field: Field): Any = if (field.type == String::class.java) "" else 0
+
+        /** Values close to [value]. None for an object of the contracts, which is changed field by field. */
+        private fun others(value: Any): List<Any> = when (value) {
+            is Int -> listOf(value + 1, value xor Int.MIN_VALUE)
+            is Long -> listOf(value + 1, value xor Long.MIN_VALUE)
+            is Short -> listOf((value + 1).toShort(), (value.toInt() xor 0x8000).toShort())
+            is Byte -> listOf((value + 1).toByte(), (value.toInt() xor 0x80).toByte())
+            is Float -> listOf(Math.nextUp(value), -value)
+            is Boolean -> listOf(!value)
+            is String -> listOf("$value.") + if (value.isEmpty()) emptyList() else listOf(value.dropLast(1) + (value.last() + 1))
+            is Enum<*> -> value.javaClass.enumConstants.filter { it != value }
+            is ArrayDeque<*> -> listOf(ArrayDeque(value + value.first()), ArrayDeque(value.reversed()))
+            is List<*> -> listOf(ArrayList(value + value.firstOrNull())) + changedLast(value)
             is HashMap<*, *> -> listOf(HashMap(value).apply { remove(value.keys.first()) })
-            is Map<*, *> -> listOf(value + ("other" to 1f))
-            is Number, is Boolean, is String -> listOf(otherElement(value))
+            is Map<*, *> -> listOf(value + ("other" to 1f)) + value.map { (key, element) -> value + (key to others(element!!)[0]) }
             else -> if (value.javaClass.isArray) listOf(longer(value)) else emptyList()
         }
 
-        private fun longer(array: Any): Any {
-            val size = java.lang.reflect.Array.getLength(array)
-            return java.lang.reflect.Array.newInstance(array.javaClass.componentType, size + 1).also {
-                @Suppress("SuspiciousSystemArraycopy")
-                System.arraycopy(array, 0, it, 0, size)
-            }
-        }
-    }
+        private fun changedLast(list: List<*>): List<Any> =
+            list.lastOrNull()?.takeIf { it is Enum<*> || it is String }?.let(::others).orEmpty().map { ArrayList(list.dropLast(1) + it) }
 
-    @Test
-    fun `the full state leaves nothing out`() {
-        val s = makeFullState()
-        val lists = listOf(
-            s.world.materials, s.world.bodies, s.world.storms, s.world.holds, s.plantSpecies, s.animalSpecies, s.souls, s.soulQueue,
-            s.settlements, s.records, s.chronicle, s.languages, s.minds.values,
-        )
-        assertTrue(lists.all { it.isNotEmpty() })
-        assertTrue(s.humans.count >= 2 && s.animals.count >= 2)
+        private fun longer(array: Any): Any = java.lang.reflect.Array.newInstance(array.javaClass.componentType, sizeOf(array) + 1).also {
+            @Suppress("SuspiciousSystemArraycopy")
+            System.arraycopy(array, 0, it, 0, sizeOf(array))
+        }
     }
 }

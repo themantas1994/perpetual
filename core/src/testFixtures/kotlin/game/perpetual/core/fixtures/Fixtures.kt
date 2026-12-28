@@ -79,20 +79,25 @@ class FakeContext(seed: Long) : SimContext {
     override fun rng(stream: Stream): Rng = streams[stream.ordinal]
 }
 
-/** Remembers what was [raised]. [near] gives [mask], the same everywhere. */
+/**
+ * Remembers what was [raised]. [near] gives the signs of the [current] and the [previous] 30 days, the same everywhere; a test may
+ * set both.
+ */
 class FakeSigns : Signs {
     val raised = ArrayList<Pair<TileIndex, Int>>()
-    var mask = 0L
+    var current = 0L
+    var previous = 0L
 
     override fun raise(tile: TileIndex, phenomenon: Int) {
         raised += tile to phenomenon
-        mask = mask or (1L shl phenomenon)
+        current = current or (1L shl phenomenon)
     }
 
-    override fun near(tile: TileIndex): Long = mask
+    override fun near(tile: TileIndex): Long = current or previous
 
     override fun roll(tick: Tick) {
-        mask = 0
+        previous = current
+        current = 0
     }
 }
 

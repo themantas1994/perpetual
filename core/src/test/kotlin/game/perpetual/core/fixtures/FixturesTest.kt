@@ -54,4 +54,17 @@ class FixturesTest {
         assertEquals(listOf(9 to 2), ctx.signs.raised)
         assertEquals(0b100L, ctx.signs.near(tile = 9))
     }
+
+    @Test
+    fun `a sign lasts for the 30 days it was raised in and the next 30`() {
+        val signs = makeContext().signs
+        signs.raise(tile = 9, phenomenon = 2)
+        signs.roll(tick = 30)
+        signs.raise(tile = 9, phenomenon = 0)
+        assertEquals(0b101L, signs.near(tile = 9))
+        signs.roll(tick = 60)
+        assertEquals(0b001L, signs.near(tile = 9))
+        signs.roll(tick = 90)
+        assertEquals(0L, signs.near(tile = 9))
+    }
 }
