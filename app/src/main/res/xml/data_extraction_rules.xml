@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later. As backup_rules.xml for the cloud. A move from phone to phone has no size limit and keeps the worlds. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude
+            domain="file"
+            path="worlds/" />
+    </cloud-backup>
+</data-extraction-rules>
