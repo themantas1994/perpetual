@@ -83,7 +83,7 @@ then chunks: id (4 letters) | uncompressedLength u32 | storedLength u32 | CRC32 
 end chunk "DONE"
 ```
 - All numbers big-endian. **Header:** world name, tick, seed, side, people, game version, tree version, saved-at time, node ids in order, action ids in order. It can be read without loading the world, for the slot list.
-- **Chunks:** `WRLD` tiles (`tended` included), materials, bodies, air; `LIFE` species, plants, animals; `HUMN` people; `MIND` memories, bonds; `SOUL` souls and queue; `SETL` settlements, `jobs`, records, strains; `CHRN` chronicle, `events`, `years`, `nodeState`, `pins`; `RAND` random states; `SEED` world spec.
+- **Chunks:** `WRLD` tiles (`tended` included), materials, bodies, air; `LIFE` species, plants, animals; `HUMN` people; `MIND` memories, bonds; `SOUL` souls and queue; `SETL` settlements, `languages`, `jobs`, records, strains; `CHRN` chronicle, `events`, `years`, `nodeState`, `pins`; `RAND` random states; `SEED` world spec, `name`, `tick`, `nextId`, `unborn`, `firstKnown`.
 - **Versions:** `formatVersion` starts at 1. Each change adds a function `migrateNtoN+1` and a sample save in the tests. Newer than the app → `TOO_NEW`, not opened. All older versions stay supported from 1.0.
 - **Tree changes:** nodes and actions are matched by id, also in `Job.action`, `nodeState` and `doing`. Unknown ones are dropped and listed to the player; a job with an unknown action is dropped.
 - `keep` is written with `events`, not in the chronicle, where it is always true.
