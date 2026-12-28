@@ -13,4 +13,4 @@ Command-line runs on a computer.
 Run a command with `./gradlew :tools:run --args="soak --years 500"`. The commands are `speed`, `soak`, `balance` and `treecheck`, each
 in its own package.
 
-**Status:** the commands only say who builds them.
+**Status:** `speed` runs the first speed gate (spec 12.5) on the computer. The other commands only say who builds them.
