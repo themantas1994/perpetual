@@ -29,6 +29,8 @@ val x = Math.random()
 val x = tiles.random()
 val x = (1..6).random()
 val x = tiles.randomOrNull()
+val x = with(tiles) { random() }
+fun List<Int>.pick() = randomOrNull()
 val x = tiles.shuffled()
 java.util.Collections.shuffle(tiles)
 val x = java.util.UUID.randomUUID()
@@ -49,9 +51,14 @@ val x = Math.exp(1.0)
 val x = kotlin.math.ln(2.0)
 val x = HashMap<Int, Int>()
 val x = hashSetOf<Int>()
+val x = tiles.toHashSet()
 for ((id, mind) in state.minds) remember(id)
 state.minds.forEach { (id, mind) -> remember(id) }
 val x = s.minds.values.sumOf { it.memories.size }
+s.minds.onEach { (id, mind) -> remember(id) }
+val x = s.minds.maxOfOrNull { it.key }
+val x = s.minds.asIterable()
+val x = s.minds.toList()
 import android.util.Log
 val x = androidx.core.math.MathUtils.clamp(1, 2, 3)
 PLANTED
@@ -70,6 +77,12 @@ val x = mutableMapOf<Int, Int>()
 val x = LinkedHashMap<Int, Int>()
 val mind = state.minds[id]
 for (id in state.minds.keys.sorted()) remember(id)
+for ((id, mind) in state.minds.toSortedMap()) remember(id)
+val x = if (state.minds.isEmpty()) state.minds.size else state.minds.getValue(id).bonds.size
+state.minds.remove(id)
+val mind = state.minds.getOrPut(id) { newMind() }
+val genes = randomGenes(rng)
+val seen = tiles.toSet()
 val exponent = random.next()
 HARMLESS
 

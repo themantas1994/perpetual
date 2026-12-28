@@ -30,7 +30,7 @@ ban() {
 maths='sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|ln|ln1p|log|log1p|log2|log10|pow|cbrt|hypot'
 
 ban "Random numbers come from the simulation's Rng: ctx.rng(stream)." \
-  'kotlin\.random|java\.util\.(\*|Random|SplittableRandom|UUID|concurrent)|java\.security|Math\.random|\b(Secure|Splittable|ThreadLocal)Random\b|\bRandom[.(]|\bUUID\b|[.]random(OrNull)?\(|\bshuffled?\('
+  'kotlin\.random|java\.util\.(\*|Random|SplittableRandom|UUID|concurrent)|java\.security|Math\.random|\b(Secure|Splittable|ThreadLocal)Random\b|\bRandom[.(]|\bUUID\b|\brandom(OrNull)?\(|\bshuffled?\('
 ban "The simulation has no clock: use the tick." \
   'currentTimeMillis|nanoTime|java\.time|kotlin\.time|kotlin\.system|java\.util\.(Date|Calendar|Timer)|\bTimeSource\b|\bmeasure(NanoTime|TimeMillis|Time|TimedValue)\b'
 ban "The simulation has one thread." \
@@ -38,9 +38,9 @@ ban "The simulation has one thread." \
 ban "Use StrictMath, which gives the same result on every device." \
   "kotlin\.math\.(($maths)\b|\*)|(^|[^A-Za-z])Math\.($maths)\b"
 ban "The order of a hash table is not fixed: use a list, an array, or mutableMapOf, which keeps the order of adding." \
-  '\b(HashMap|HashSet|hashMapOf|hashSetOf|Hashtable|IdentityHashMap|WeakHashMap)\b' '/contracts/SimState\.kt:'
+  '\b(HashMap|HashSet|hashMapOf|hashSetOf|toHashSet|Hashtable|IdentityHashMap|WeakHashMap)\b' '/contracts/SimState\.kt:'
 ban "Go through minds in the order of the sorted ids." \
-  '\bminds\.(keys|values|entries|forEach|iterator|map|flatMap|filter|any|all|none|count|sumOf|maxBy|minBy|firstNotNull|asSequence|toList)|\bin ([a-z]+\.)*minds\b *[){]' 'sorted'
+  '\bminds\.(keys|values|entries|iterator|(all|any|as|count|each|filter|find|first|flat|fold|forEach|map|max|min|none|on|partition|reduce|sum|to)[A-Za-z]*[ ({])|\bin ([a-z]+\.)*minds\b *[){]' '[sS]orted'
 ban ":core has no Android code." \
   '^[[:space:]]*import (android|androidx|com\.google\.android|dalvik)\.|[^A-Za-z.](android|androidx)\.[a-z]+\.'
 
