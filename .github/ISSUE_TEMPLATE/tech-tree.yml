@@ -1,0 +1,41 @@
+name: Tech tree
+description: A node or its requirement
+labels: ["type: tech-tree"]
+body:
+  - type: textarea
+    id: node
+    attributes:
+      label: "Node"
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: "Current rule"
+    validations:
+      required: true
+  - type: textarea
+    id: proposed
+    attributes:
+      label: "Proposed rule"
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: "Historical reason"
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: "Source"
+    validations:
+      required: true
+  - type: checkboxes
+    id: honest
+    attributes:
+      label: Check
+      options:
+        - label: This is not only to open a path
+          required: true

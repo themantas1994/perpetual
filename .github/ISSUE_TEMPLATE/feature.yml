@@ -1,0 +1,22 @@
+name: Feature
+description: New behaviour
+labels: ["type: feature"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: "The need"
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: "The idea"
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: "Which goal it serves"
+    validations:
+      required: false

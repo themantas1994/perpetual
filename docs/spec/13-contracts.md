@@ -1,0 +1,249 @@
+# 13. Contracts (Kotlin signatures)
+
+These are the shared types. Assignment W0 creates them exactly; afterwards only the overseer changes them. All live in `:core` under `game.perpetual.core.contracts` unless shown. No Android types. These are signatures: bodies, starting values and array sizes that follow from the comments are left out.
+
+**Fixed index orders:** phenomena in the order of the table in 5.3, experiences in the order of the table in 5.4 (without `did:`), instincts in the order of `Instinct`, nodes and actions in the order of the data file.
+
+```kotlin
+typealias Tick = Int          // days since world start
+typealias TileIndex = Int     // y * side + x
+
+object Limits {
+    const val MAX_HUMANS = 10_000; const val TAPER_FROM = 8_000; const val MAX_ANIMALS = 20_000
+    const val DAYS_PER_YEAR = 365; const val MAX_AGE_LOW = 108f; const val MAX_AGE_HIGH = 132f
+    const val ORDINARY_MEMORIES = 100; const val MAX_MATERIALS = 200; const val MAX_WATER_BODIES = 200
+    const val MAX_PLANT_SPECIES = 24; const val MAX_ANIMAL_SPECIES = 40
+    const val MAX_SETTLEMENTS = 512; const val MAX_RECORDS = 4_000; const val BLOCK = 8
+    const val BREATHE_OXYGEN = 3f; const val FIRE_OXYGEN = 5f
+}
+
+enum class Deposit { COPPER, TIN, LEAD, IRON, PRECIOUS_METAL, LODESTONE, SULFUR, SALTPETRE, COAL, OIL, BAUXITE, URANIUM }
+enum class WaterKind { RIVER, LAKE, SEA }
+enum class Habitat { LAND, SHORE, WATER }
+enum class Sex { F, M }
+enum class Need { HUNGER, THIRST, FATIGUE, COLD, SOCIAL }
+enum class Trait { STRENGTH, ENDURANCE, DEXTERITY, CURIOSITY, MEMORY, SOCIABILITY, TEMPER, FERTILITY }
+enum class Tol { WARMTH_MIN, WARMTH_MAX, OXYGEN_MIN, POISON_MAX, SALT_MAX }
+enum class Purpose { FOOD, WATER, WARMTH, SHELTER, HEALTH, SAFETY, TRAVEL, MAKE, RECORD, TEACH, STUDY, POWER }
+enum class Instinct { EAT, DRINK, SLEEP, MOVE, SHELTER_NATURAL, FLEE, FIGHT_BODY, MATE, CARE_FOR_YOUNG, CALL_OUT, IMITATE }
+enum class Mode { HARVEST_ANIMAL, FARM, HERD, PREPARE, PRESERVE, CARRY, TRACK, TRADE, SUPPLY_WATER, CLEAN_WATER, FIRE,
+    INSULATE, BUILD_HOME, BUILD_AID, HABITAT, RESHAPE, TREAT, PREVENT, MIDWIFE, CLEAN_AIR, SLOW_AGEING, ARM, GUARD,
+    ORDER, FORESEE, CROSS_WATER, MOVE_FAST, BUILD_WAY, SPACE, EXTRACT, CRAFT, SMELT, FACTORY, RECORD, LEDGER, LINK,
+    TALK, CLASS, BROADCAST, STUDY, COMPUTE, FUEL_MAKE, MACHINE, ELECTRIC }
+enum class Good { FOOD, WATER, WOOD, STONE, FIBRE, HIDE, CLAY, SAND, COPPER, TIN, LEAD, IRON, PRECIOUS_METAL, LODESTONE,
+    SULFUR, SALTPETRE, COAL, OIL, BAUXITE, URANIUM, TOOLS, MEDICINE }
+enum class SiteType { NONE, HUT, HOUSE, STONE_HOUSE, CONCRETE_HOUSE, TOWER, FIELD, STORE, WELL, CHANNEL, ROAD, BRIDGE,
+    WALL, WORKSHOP, POWER_WORKS, SCHOOL, HOSPITAL }
+enum class DeathCause { HUNGER, THIRST, COLD, HEAT, POISON, SUFFOCATION, DISEASE, ACCIDENT, VIOLENCE, CHILDBIRTH, AGE, GOD }
+enum class RecordMaterial { CLAY, STONE, HIDE, PAPER, PRINT, DIGITAL }
+enum class DisasterKind { STORM, DROUGHT, FLOOD, FIRE, DISEASE, CALM }
+
+/** Ordinal is the bit number in a tag mask. The JSON name is `key`. */
+enum class ResourceTag(val key: String) {
+    FIRE("fire"), HOT_FIRE("hotFire"), COAL("coal"), OIL("oil"), STONE("stone"), SHARP_STONE("sharpStone"), CLAY("clay"),
+    SAND("sand"), SOIL("soil"), COPPER("copper"), TIN("tin"), LEAD("lead"), PRECIOUS_METAL("preciousMetal"), IRON("iron"),
+    LODESTONE("lodestone"), SULFUR("sulfur"), SALTPETRE("saltpetre"), BAUXITE("bauxite"), URANIUM("uranium"),
+    WATER("water"), FRESH_WATER("freshWater"), SALT_WATER("saltWater"), FISH_WATER("fishWater"), RIVER("river"),
+    WOOD("wood"), FIBRE("fibre"), EDIBLE("edible"), SAP("sap"), ANIMAL("animal"), BIG_ANIMAL("bigAnimal"),
+    TAME_ANIMAL("tameAnimal"), POWER("power")
+}
+
+// ---- Randomness
+interface Rng { fun nextLong(): Long; fun float(): Float; fun int(n: Int): Int; fun chance(p: Float): Boolean
+    fun normal(mean: Float, sd: Float): Float; var state: LongArray }
+enum class Stream { WORLD_GEN, ENVIRONMENT, NATURE, BEHAVIOUR, KNOWLEDGE, LIFECYCLE, DISEASE, PERPETUAL, GOD, NAMES }
+
+// ---- World
+class Material(val id: Int, var name: String, var colour: Int, var hardness: Float, var edge: Float, var fertility: Float,
+    var poison: Float, var fuel: Float, val deposits: FloatArray /* Deposit.ordinal */)
+class WaterBody(val id: Int, var name: String, var kind: WaterKind, var salt: Float, var poison: Float, var acid: Float,
+    var nourishment: Float)
+data class Air(val oxygen: Float, val carbonDioxide: Float, val poison: Float, val warmth: Float, val rain: Float)
+class World(val side: Int, val latitude: Float) {
+    val tiles: Int = side * side
+    val material = ByteArray(tiles); val water = ByteArray(tiles); val mined = ByteArray(tiles); val moisture = ByteArray(tiles)
+    val fireDays = ByteArray(tiles); val floodDays = ByteArray(tiles); val fatigue = ByteArray(tiles); val taint = ByteArray(tiles)
+    val siteType = ByteArray(tiles); val siteLevel = ByteArray(tiles); val siteCondition = ByteArray(tiles)
+    val materials = ArrayList<Material>(); val bodies = ArrayList<WaterBody>()
+    var airBase: Air; var air: Air; var droughtDaysLeft: Int; var windy: Boolean }   // bytes above 127 are read with toInt() and 0xFF
+data class WorldSpec(val seed: Long, val side: Int, val seaLevel: Float, val latitude: Float, val richness: Float,
+    val air: Air, val founders: Int, val perpetualFounders: Int)
+
+// ---- Life
+class PlantSpecies(val id: Int, var name: String, var colour: Int, var growth: Float, var woody: Float, var fibre: Float,
+    var edible: Float, var sap: Float, var habitat: Habitat, val tolerance: FloatArray /* Tol.ordinal */)
+class AnimalSpecies(val id: Int, var name: String, var colour: Int, var eatsPlants: IntArray, var eatsAnimals: IntArray,
+    var size: Float, var temper: Float, var speed: Int, var litter: Int, var gestationDays: Int, var matureDays: Int,
+    var lifespanDays: Int, var habitat: Habitat, var flies: Boolean, var capShare: Float, val tolerance: FloatArray)
+class Animals(capacity: Int = Limits.MAX_ANIMALS) {     // slots 0 until count are alive; removal swaps the last one in
+    var count: Int; val id: IntArray; val species: ByteArray; val tile: IntArray; val bornTick: IntArray; val energy: FloatArray
+    val health: FloatArray; val female: BooleanArray; val dueTick: IntArray /* -1 none */; val owner: ShortArray /* settlement, -1 wild */
+    val temper: FloatArray; val tolerance: FloatArray /* slot*5 + Tol.ordinal */ }
+
+// ---- People: one slot per person; slots 0 until count are alive; removal swaps the last one in
+class Humans(nodeCount: Int, actionCount: Int, capacity: Int = Limits.MAX_HUMANS) {
+    var count: Int; val id: IntArray; val name: Array<String?>; val sex: ByteArray; val mother: IntArray; val father: IntArray
+    val bornTick: IntArray; val tile: IntArray; val settlement: ShortArray; val soul: IntArray /* -1 none */
+    val traits: FloatArray /* slot*8 */; val looks: FloatArray /* slot*6 */; val maxAgeYears: FloatArray; val tolerance: FloatArray /* slot*5 */
+    val health: FloatArray; val needs: FloatArray /* slot*5 */; val wound: FloatArray; val clothing: FloatArray
+    val harm: FloatArray /* slot * DeathCause.size, health lost, decays 1/30 a day */
+    val infection: ByteArray /* strain, -1 none */; val infectionDays: ByteArray; val immunity: LongArray
+    val dueTick: IntArray /* -1 none */; val unbornFather: IntArray; val unborn: ByteArray; val unbornSouls: IntArray /* slot*2, -1 none */
+    val known: LongArray /* slot*6 bit set */; val skill: ByteArray /* slot*nodeCount */; val lastUsed: ShortArray /* slot*nodeCount, in 30-day units */
+    val phenomena: LongArray; val bestSeen: ByteArray /* slot*18, tenths */; val bestHandled: ByteArray /* slot*18, tenths */
+    val experience: ShortArray /* slot*10 */; val did: ShortArray /* slot*(11 + actionCount) */
+    val purpose: ByteArray; val action: ShortArray; val target: IntArray; val workLeft: FloatArray
+    fun slotOf(id: Int): Int /* -1 if not alive */ }
+class Memory(val tick: Tick, val kind: EventKind, val other: Int, val tile: TileIndex, val tag: String?, val feeling: Byte, var weight: Float)
+class Bond(val other: Int, var kind: BondKind, var strength: Float)
+enum class BondKind { PARENT, CHILD, PARTNER, FRIEND, RIVAL }
+class Mind(val memories: ArrayList<Memory>, val bonds: ArrayList<Bond>, val languages: IntArray)      // by human id
+class PastLife(val name: String, val bornTick: Tick, val diedTick: Tick, val tile: TileIndex, val cause: DeathCause)
+class Soul(val id: Int, val firstName: String, var waitingSince: Tick /* -1 = in a body or womb */, val pastLives: ArrayList<PastLife>,
+    var memories: ArrayList<Memory>, var bonds: ArrayList<Bond>, var languages: IntArray, var known: LongArray, var skill: ByteArray,
+    var phenomena: Long, var bestSeen: ByteArray, var bestHandled: ByteArray, var experience: ShortArray, var did: ShortArray)
+class Settlement(val id: Int, var name: String, var home: TileIndex, var language: Int, val parentLanguage: Int, val splitTick: Tick,
+    val foundedTick: Tick, val stock: FloatArray /* Good.ordinal */, var hearthLit: Boolean, var toolLevel: Float,
+    var machinePower: Float, var order: Float)
+class Record(val id: Int, val node: Int, val tile: TileIndex, val language: Int, val material: RecordMaterial, val author: Int,
+    val tick: Tick, var condition: Float)
+class Strain(val slot: Int, val name: String, val route: Route, val spread: Float, val lethality: Float, val days: Int,
+    val immunityDays: Int, val bornTick: Tick)
+enum class Route { CONTACT, WATER, ANIMAL, FOOD }
+
+// ---- Knowledge
+sealed interface Exposure {
+    data class MaterialSeen(val handled: Boolean, val min: Map<String, Float>) : Exposure
+    data class DepositSeen(val handled: Boolean, val anyOf: List<Deposit>, val min: Float) : Exposure
+    data class PhenomenonSeen(val index: Int) : Exposure
+    data class Experience(val index: Int, val atLeast: Int) : Exposure        // 0..9
+    data class Did(val index: Int, val atLeast: Int) : Exposure }             // 0..10 instincts, then actions
+class TechNode(val index: Int, val id: String, val name: String, val era: Int, val knowledge: IntArray, val knowledgeAny: List<IntArray>,
+    val exposure: List<Exposure>, val needs: IntArray /* one tag mask per group */, val gives: IntArray, val improves: IntArray,
+    val visible: Boolean, val minAge: Int, val dailyChance: Float)
+class ActionDef(val index: Int, val id: String, val serves: Purpose, val mode: Mode, val tier: Int, val givenBy: Int)
+class TechTree(val nodes: List<TechNode>, val actions: List<ActionDef>, val phenomena: List<String>) {
+    fun node(id: String): TechNode; fun action(id: String): ActionDef }
+
+// ---- Events, commands
+enum class EventKind { BIRTH, DEATH, REBIRTH, INJURY, DISCOVERY, LESSON, GIFT, FIRST_SIGHT, JOURNEY, DISASTER, PARTNERED,
+    RECORD_LOST, KNOWLEDGE_LOST, KNOWLEDGE_DORMANT, SETTLEMENT_FOUNDED, SETTLEMENT_ENDED, EPIDEMIC, EXTINCTION, WORLD_EMPTY }
+class SimEvent(val tick: Tick, val kind: EventKind, val actor: Int = -1, val other: Int = -1, val tile: TileIndex = -1, val tag: String? = null)
+enum class Refusal { UNKNOWN_MATERIAL, UNKNOWN_BODY, UNKNOWN_SPECIES, UNKNOWN_NODE, NOT_FOUND, OUT_OF_MAP, EMPTY_SELECTION, LIMIT_REACHED,
+    HUMAN_LIMIT, ANIMAL_LIMIT, VALUE_OUT_OF_RANGE, NAME_TAKEN, NAME_EMPTY, NO_FOOD_GIVEN, WRONG_HABITAT, ON_WATER, ALREADY_KNOWN,
+    NOT_KNOWN, ALREADY_SET, SOUL_NOT_WAITING, NOTHING_TO_AFFECT, NO_OXYGEN_FOR_FIRE, NOTHING_TO_UNDO }
+sealed interface CommandResult { data class Ok(val newId: Int = -1) : CommandResult; data class Refused(val reason: Refusal) : CommandResult }
+class HumanPatch(val name: String? = null, val tile: TileIndex? = null, val health: Float? = null, val needs: Map<Need, Float> = emptyMap(),
+    val traits: Map<Trait, Float> = emptyMap(), val tolerance: Map<Tol, Float> = emptyMap(), val maxAgeYears: Float? = null,
+    val ageYears: Float? = null, val wound: Float? = null)
+class AnimalPatch(val health: Float? = null, val energy: Float? = null, val ageDays: Int? = null, val tile: TileIndex? = null,
+    val tameOwner: Int? = null, val tolerance: Map<Tol, Float> = emptyMap())
+class SettlementPatch(val name: String? = null, val stock: Map<Good, Float> = emptyMap(), val order: Float? = null)
+class AirPatch(val oxygen: Float? = null, val carbonDioxide: Float? = null, val poison: Float? = null, val warmth: Float? = null, val rain: Float? = null)
+sealed interface Command {
+    class Paint(val tiles: IntArray, val material: Int) : Command
+    class PaintWater(val tiles: IntArray, val body: Int) : Command
+    class CreateWater(val body: WaterBody) : Command
+    class EditWater(val body: WaterBody) : Command
+    class SetAir(val patch: AirPatch) : Command
+    class DefineMaterial(val material: Material) : Command
+    class DefinePlant(val species: PlantSpecies) : Command      // together these two are "DefineSpecies" in 08
+    class DefineAnimal(val species: AnimalSpecies) : Command
+    class SpawnAnimals(val species: Int, val tile: TileIndex, val count: Int) : Command
+    class SetPlants(val tiles: IntArray, val species: Int, val biomass: Int) : Command
+    class EditAnimal(val id: Int, val patch: AnimalPatch) : Command
+    class RemoveAnimal(val id: Int) : Command
+    class PlaceHuman(val tile: TileIndex, val sex: Sex, val ageYears: Float, val perpetual: Boolean) : Command
+    class EditHuman(val id: Int, val patch: HumanPatch) : Command
+    class GrantNode(val human: Int, val node: Int) : Command
+    class ForgetNode(val human: Int, val node: Int) : Command
+    class EditMemory(val human: Int, val index: Int) : Command
+    class Heal(val id: Int) : Command
+    class Kill(val id: Int) : Command
+    class SetPerpetual(val id: Int, val value: Boolean) : Command
+    class RemoveSoul(val soul: Int) : Command
+    class RemoveRecord(val id: Int) : Command
+    class EditSite(val tile: TileIndex, val type: SiteType, val level: Int, val condition: Int) : Command
+    class EditSettlement(val id: Int, val patch: SettlementPatch) : Command
+    class Disaster(val kind: DisasterKind, val tile: TileIndex, val radius: Int) : Command
+    object UndoPaint : Command }
+
+// ---- State and systems
+class SimState(val spec: WorldSpec, val tree: TechTree) {
+    var tick: Tick; var nextId: Int; val world: World; val plantSpecies: ArrayList<PlantSpecies>; val animalSpecies: ArrayList<AnimalSpecies>
+    val plants: ByteArray /* tile*24 + species */; val plantShift: FloatArray /* region*24*2 */
+    val animals: Animals; val humans: Humans; val minds: HashMap<Int, Mind>; val souls: ArrayList<Soul>; val soulQueue: ArrayDeque<Int>
+    val settlements: ArrayList<Settlement>; val records: ArrayList<Record>; val strains: Array<Strain?>; val chronicle: ArrayList<SimEvent>
+    val firstKnown: IntArray /* node -> tick, -1 never */; var unborn: Int }
+interface Signs { fun raise(tile: TileIndex, phenomenon: Int); fun near(tile: TileIndex): Long; fun roll(tick: Tick) }
+interface ResourceIndex { fun rebuild(state: SimState); fun rebuildNear(state: SimState, tiles: IntArray)
+    fun distance(tag: ResourceTag, tile: TileIndex): Int
+    fun mask(tile: TileIndex, reach: Int): Int /* bit per ResourceTag */ }
+interface SimContext { val signs: Signs; val resources: ResourceIndex; val events: MutableList<SimEvent>; fun rng(stream: Stream): Rng }
+interface SimSystem { val name: String; fun update(state: SimState, ctx: SimContext) }
+interface CommandHandler { fun handle(state: SimState, command: Command, ctx: SimContext): CommandResult? /* null = not mine */ }
+
+// ---- What the screen sees
+class Snapshot(val side: Int) { var tick: Tick; val tileColour: IntArray; val overlay: ByteArray /* fire, flood, site */
+    val animalTile: IntArray; val animalSpecies: ByteArray; var animalCount: Int
+    val humanTile: IntArray; val humanId: IntArray; val humanFlags: ByteArray /* 1 perpetual, 2 sick, 4 child, 8 followed */; var humanCount: Int
+    var ticksPerSecond: Float; val news: MutableList<SimEvent>; var stats: WorldStats }
+class WorldStats(val people: Int, val unborn: Int, val perpetuals: Int, val waitingSouls: Int, val animals: Int, val settlements: Int, val nodesKnown: Int)
+sealed interface Ref { data class Tile(val index: TileIndex) : Ref; data class Animal(val id: Int) : Ref; data class Human(val id: Int) : Ref
+    data class Settlement(val id: Int) : Ref; data class Record(val id: Int) : Ref; data class Soul(val id: Int) : Ref }
+sealed interface Row { data class Value(val label: String, val value: String) : Row; data class Bar(val label: String, val value: Float, val max: Float) : Row
+    data class Link(val label: String, val ref: Ref) : Row }      // labels are string keys, resolved by the app
+class InspectView(val ref: Ref, val title: String, val sections: List<Pair<String, List<Row>>>, val gone: Boolean)
+```
+
+## 13.1 Module functions (who provides what)
+```kotlin
+// core.engine
+fun createRng(seed: Long, stream: Stream): Rng
+class Simulation(state: SimState, systems: List<SimSystem>, handlers: List<CommandHandler>) { fun step(); fun apply(c: Command): CommandResult; fun fill(s: Snapshot) }
+// core.save
+object SaveCodec { fun write(s: SimState, rng: Map<Stream, LongArray>, out: OutputStream); fun read(input: InputStream, tree: TechTree): LoadResult }
+sealed interface LoadResult { class Loaded(val state: SimState, val rng: Map<Stream, LongArray>, val report: List<String>) : LoadResult
+    class Failed(val reason: SaveError) : LoadResult }
+enum class SaveError { NOT_A_SAVE, TOO_NEW, DAMAGED, TOO_LARGE, IO }
+// core.world
+class EnvironmentSystem : SimSystem;  class PaintHandler : CommandHandler;  class DistanceResourceIndex : ResourceIndex
+fun generateWorld(spec: WorldSpec): SimState            // steps 1 to 5 of 2.11
+fun canBreathe(air: Air): Boolean;  fun canBurn(s: SimState, t: TileIndex): Boolean;  fun fuelAt(s: SimState, t: TileIndex): Float
+fun poisonAt(s: SimState, t: TileIndex): Float;  fun growthFactor(s: SimState, t: TileIndex): Float
+fun effectiveWarmth(s: SimState, t: TileIndex): Float;  fun waterHarm(b: WaterBody): Float
+// core.nature
+class NatureSystem : SimSystem;  class NatureHandler : CommandHandler;  fun seedLife(s: SimState, rng: Rng)
+// core.humans
+class Genes(val traits: FloatArray, val looks: FloatArray, val maxAgeYears: Float, val tolerance: FloatArray)
+fun randomGenes(rng: Rng): Genes;  fun inheritGenes(a: Genes, b: Genes, rng: Rng): Genes
+fun makeName(rng: Rng, taken: (String) -> Boolean, parent: String?): String;  fun appearanceKeys(looks: FloatArray): List<String>
+class LifecycleSystem : SimSystem;  fun conceptionFactor(livingPlusUnborn: Int): Float
+fun createHuman(s: SimState, tile: TileIndex, sex: Sex, bornTick: Tick, genes: Genes, mother: Int, father: Int, ctx: SimContext): Int
+fun kill(s: SimState, id: Int, cause: DeathCause, ctx: SimContext)
+object PopulationCap { fun tryReserve(s: SimState, count: Int): Boolean }
+class DiseaseSystem : SimSystem;  class MemorySystem : SimSystem;  fun remember(s: SimState, human: Int, m: Memory)
+// core.behaviour
+class BehaviourSystem(modes: Map<Mode, ModeRule>) : SimSystem
+interface ModeRule { fun canStart(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): Boolean; fun work(s: SimState, slot: Int, a: ActionDef, e: Float, ctx: SimContext) }
+fun canDo(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): Boolean;  fun effect(s: SimState, slot: Int, a: ActionDef): Float
+fun reachOf(s: SimState, slot: Int): Int;  class SettlementSystem : SimSystem
+// core.knowledge
+object TreeLoader { fun load(json: String): TechTree }  // throws TreeError with node id and reason
+class DiscoverySystem : SimSystem;  class TransferSystem : SimSystem
+fun meetsNeeds(s: SimState, slot: Int, n: TechNode, ctx: SimContext): Boolean
+fun grant(s: SimState, human: Int, node: Int, ctx: SimContext): IntArray;  fun forget(s: SimState, human: Int, node: Int): IntArray
+fun teach(s: SimState, teacher: Int, learner: Int, node: Int, ctx: SimContext): Boolean;  fun practise(s: SimState, slot: Int, node: Int, days: Float)
+// core.perpetual
+class PerpetualSystem : SimSystem;  fun onDeath(s: SimState, id: Int, cause: DeathCause, ctx: SimContext);  fun claimSoul(s: SimState): Int
+fun releaseSoul(s: SimState, soul: Int);  fun inhabit(s: SimState, child: Int, soul: Int);  fun bodyCan(s: SimState, slot: Int, n: TechNode): Boolean
+fun setPerpetual(s: SimState, human: Int, value: Boolean, ctx: SimContext)
+// core.god
+class GodHandler : CommandHandler
+// core.inspect
+fun describe(s: SimState, ref: Ref): InspectView
+```
+`bestSeen` and `bestHandled` hold 5 material properties, 12 deposits and the pair value `min(hardness, edge)`: 18 bytes.
+
+## 13.2 System order in a tick
+commands → `EnvironmentSystem` → `NatureSystem` → `BehaviourSystem` → `SettlementSystem` → `DiscoverySystem` → `TransferSystem` → `DiseaseSystem` → `LifecycleSystem` → `PerpetualSystem` → `MemorySystem` → events to chronicle → tick + 1. The resource index rebuilds inside `EnvironmentSystem` when `tick % 30 == 0`.

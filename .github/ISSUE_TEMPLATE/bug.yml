@@ -1,0 +1,34 @@
+name: Bug
+description: Something behaves wrongly
+labels: ["type: bug"]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: "What happened"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "What you expected"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps, world seed and year"
+    validations:
+      required: true
+  - type: textarea
+    id: device
+    attributes:
+      label: "Phone, Android version, app version"
+    validations:
+      required: false
+  - type: textarea
+    id: save
+    attributes:
+      label: "Is a save attached?"
+    validations:
+      required: false
