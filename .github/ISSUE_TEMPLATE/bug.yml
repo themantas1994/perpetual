@@ -20,15 +20,31 @@ body:
       label: "Steps, world seed and year"
     validations:
       required: true
-  - type: textarea
-    id: device
+  - type: input
+    id: phone
     attributes:
-      label: "Phone, Android version, app version"
+      label: "Phone"
+      placeholder: "For example: the model name shown in the phone's settings"
     validations:
       required: false
-  - type: textarea
+  - type: input
+    id: android
+    attributes:
+      label: "Android version"
+    validations:
+      required: false
+  - type: input
+    id: app
+    attributes:
+      label: "App version"
+    validations:
+      required: false
+  - type: dropdown
     id: save
     attributes:
       label: "Is a save attached?"
+      options:
+        - "No"
+        - "Yes, the world file (.ppw)"
     validations:
-      required: false
+      required: true

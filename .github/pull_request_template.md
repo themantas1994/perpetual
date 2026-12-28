@@ -1,5 +1,6 @@
 **Assignment id:**
 **Spec sections:**
+**Labels (one `type` and one `area`):**
 
 ## What changed
 
