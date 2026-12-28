@@ -307,5 +307,151 @@
     <string name="settings_tile_editing">Editing of single tiles</string>
 
     <!-- ==== Inspector ==== -->
-
+    <!-- Button that closes the inspector -->
+    <string name="inspector_close">Close</string>
+    <!-- Title of the inspector when what it showed is no longer there -->
+    <string name="inspector_gone">Gone</string>
+    <!-- A measured value in the inspector, for example "3.5 / 10". %1$s is the value, %2$s the most it can be -->
+    <string name="inspector_bar_value">%1$s / %2$s</string>
+    <!-- Inspector heading: the water body on a water tile -->
+    <string name="inspector_section_water">Water</string>
+    <!-- Inspector heading: the material of the tile -->
+    <string name="inspector_section_land">Land</string>
+    <!-- Inspector heading: minerals in the ground -->
+    <string name="inspector_section_deposits">Deposits left</string>
+    <!-- Inspector heading: moisture, fatigue and pollution of dry land -->
+    <string name="inspector_section_ground">Ground</string>
+    <!-- Inspector heading: the building or works on the tile -->
+    <string name="inspector_section_site">Site</string>
+    <!-- Inspector heading: what grows on the tile -->
+    <string name="inspector_section_plants">Plants</string>
+    <!-- Inspector heading: written records lying on the tile -->
+    <string name="inspector_section_records">Records</string>
+    <!-- Inspector heading: who stands on the tile -->
+    <string name="inspector_section_people">People here</string>
+    <!-- Inspector row: name of the kind of land -->
+    <string name="inspector_label_material">Material</string>
+    <!-- Inspector row: property of land, 0 to 10 -->
+    <string name="inspector_label_hardness">Hardness</string>
+    <!-- Inspector row: property of land, 0 to 10: how sharp it breaks -->
+    <string name="inspector_label_edge">Edge</string>
+    <!-- Inspector row: property of land, 0 to 10 -->
+    <string name="inspector_label_fertility">Fertility</string>
+    <!-- Inspector row: of land or water, 0 to 10 -->
+    <string name="inspector_label_poison">Poison</string>
+    <!-- Inspector row: property of land, 0 to 10: how well it burns -->
+    <string name="inspector_label_fuel">Fuel</string>
+    <!-- Inspector row: deposit left, 0 to 10 -->
+    <string name="inspector_label_copper">Copper</string>
+    <!-- Inspector row: deposit left, 0 to 10 -->
+    <string name="inspector_label_tin">Tin</string>
+    <!-- Inspector row: the metal, deposit left, 0 to 10 -->
+    <string name="inspector_label_lead">Lead</string>
+    <!-- Inspector row: deposit left, 0 to 10 -->
+    <string name="inspector_label_iron">Iron</string>
+    <!-- Inspector row: deposit left, 0 to 10 -->
+    <string name="inspector_label_precious_metal">Gold and silver</string>
+    <!-- Inspector row: magnetic stone, deposit left, 0 to 10 -->
+    <string name="inspector_label_lodestone">Lodestone</string>
+    <!-- Inspector row: deposit left, 0 to 10 -->
+    <string name="inspector_label_sulfur">Sulfur</string>
+    <!-- Inspector row: deposit left, 0 to 10 -->
+    <string name="inspector_label_saltpetre">Saltpetre</string>
+    <!-- Inspector row: deposit left, 0 to 10 -->
+    <string name="inspector_label_coal">Coal</string>
+    <!-- Inspector row: mineral oil, deposit left, 0 to 10 -->
+    <string name="inspector_label_oil">Oil</string>
+    <!-- Inspector row: aluminium ore, deposit left, 0 to 10 -->
+    <string name="inspector_label_bauxite">Bauxite</string>
+    <!-- Inspector row: deposit left, 0 to 10 -->
+    <string name="inspector_label_uranium">Uranium</string>
+    <!-- Inspector row: percent of the deposits of the tile that was dug out -->
+    <string name="inspector_label_mined">Already taken</string>
+    <!-- Inspector row: name of the river, lake or sea -->
+    <string name="inspector_label_body">Body of water</string>
+    <!-- Inspector row: whether the water is a river, a lake or a sea -->
+    <string name="inspector_label_flow">Flow</string>
+    <!-- Inspector row: property of water, 0 to 10 -->
+    <string name="inspector_label_salt">Salt</string>
+    <!-- Inspector row: property of water, 0 to 10 -->
+    <string name="inspector_label_acid">Acid</string>
+    <!-- Inspector row: property of water, 0 to 10: food for water life -->
+    <string name="inspector_label_nourishment">Nourishment</string>
+    <!-- Inspector row: of the ground, 0 to 100 -->
+    <string name="inspector_label_moisture">Moisture</string>
+    <!-- Inspector row: how worn out the soil is, 0 to 100 -->
+    <string name="inspector_label_fatigue">Soil fatigue</string>
+    <!-- Inspector row: of the ground, 0 to 100 -->
+    <string name="inspector_label_pollution">Pollution</string>
+    <!-- Inspector row: kind of building or works -->
+    <string name="inspector_label_site">Building</string>
+    <!-- Inspector row: how well the building was made, 0 to 10 -->
+    <string name="inspector_label_level">Level</string>
+    <!-- Inspector row: of a building or a record, 0 to 100 -->
+    <string name="inspector_label_condition">Condition</string>
+    <!-- Inspector row: name of a plant that grows here -->
+    <string name="inspector_label_plant">Plant</string>
+    <!-- Inspector row: how much of that plant grows here, 0 to 100 -->
+    <string name="inspector_label_biomass">Amount</string>
+    <!-- Inspector row: what a written record teaches -->
+    <string name="inspector_label_record">Record about</string>
+    <!-- Inspector row: what a record is written on -->
+    <string name="inspector_label_written_on">Written on</string>
+    <!-- Inspector row: name of a person on the tile -->
+    <string name="inspector_label_person">Name</string>
+    <!-- Inspector value: the kind of a body of water -->
+    <string name="inspector_flow_river">River</string>
+    <!-- Inspector value: the kind of a body of water -->
+    <string name="inspector_flow_lake">Lake</string>
+    <!-- Inspector value: the kind of a body of water -->
+    <string name="inspector_flow_sea">Sea</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_none">None</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_hut">Hut</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_house">House</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_stone_house">Stone house</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_concrete_house">Concrete house</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_tower">Tower</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_field">Field</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_store">Store</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_well">Well</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_channel">Channel</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_road">Road</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_bridge">Bridge or tunnel</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_wall">Wall</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_workshop">Workshop</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_power_works">Power works</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_school">School or library</string>
+    <!-- Inspector value: the kind of a building or works -->
+    <string name="inspector_site_hospital">Hospital</string>
+    <!-- Inspector value: what a record is written on -->
+    <string name="inspector_record_clay">Clay</string>
+    <!-- Inspector value: what a record is written on -->
+    <string name="inspector_record_stone">Stone</string>
+    <!-- Inspector value: what a record is written on -->
+    <string name="inspector_record_hide">Hide</string>
+    <!-- Inspector value: what a record is written on -->
+    <string name="inspector_record_paper">Paper</string>
+    <!-- Inspector value: what a record is written on -->
+    <string name="inspector_record_print">Print</string>
+    <!-- Inspector value: what a record is written on -->
+    <string name="inspector_record_digital">Digital</string>
+    <!-- Inspector: shown in place of the rows when what was tapped could not be read -->
+    <string name="inspector_section_inspect_error">Could not read this</string>
+    <!-- ==== End of Inspector ==== -->
 </resources>
