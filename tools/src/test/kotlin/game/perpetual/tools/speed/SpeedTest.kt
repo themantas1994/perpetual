@@ -1,24 +1,11 @@
 package game.perpetual.tools.speed
 
+import game.perpetual.tools.printed
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.io.ByteArrayOutputStream
-import java.io.PrintStream
 
 class SpeedTest {
-    private fun printed(block: () -> Unit): String {
-        val bytes = ByteArrayOutputStream()
-        val before = System.out
-        System.setOut(PrintStream(bytes, true, "UTF-8"))
-        try {
-            block()
-        } finally {
-            System.setOut(before)
-        }
-        return bytes.toString("UTF-8")
-    }
-
     @Test
     fun `an option that is not known or has no number fails`() {
         assertEquals(2, speed(listOf("--fast")))

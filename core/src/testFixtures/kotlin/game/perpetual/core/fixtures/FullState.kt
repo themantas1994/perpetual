@@ -58,6 +58,7 @@ fun makeFullState(): SimState = SimState(fullSpec, fullTree).apply {
     fillSettlements(rng)
     chronicle += SimEvent(70, EventKind.DISCOVERY, actor = 101, tile = 9, tag = "keep-fire", actorName = "Ona", keep = true)
     chronicle += SimEvent(80, EventKind.WORLD_EMPTY, keep = true)
+    chronicle += SimEvent(90, EventKind.EXTINCTION, other = 1, tag = "Wildfowl", otherName = "Wildfowl", keep = true)
     events += SimEvent(77_777, EventKind.REBIRTH, actor = 101, other = 401, tile = 9, actorName = "Ona", otherName = "Ona", keep = true)
     events += SimEvent(77_777, EventKind.LESSON, actor = 102, other = 101, tile = 9, tag = "speech", actorName = "Tamu", otherName = "Ona")
     repeat(3) { years += YearCount(births = 3 + rng.int(20), deaths = IntArray(DeathCause.entries.size) { rng.int(9) }) }

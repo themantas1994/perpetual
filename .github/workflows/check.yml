@@ -1,5 +1,4 @@
-# Runs on every push and pull request: style, banned calls, build, tests on the computer, lint (spec 14.6)
-# Not here yet: the tech tree check, which comes with B9
+# Runs on every push and pull request: style, banned calls, build, tests on the computer, tech tree, lint (spec 14.6)
 name: check
 
 on:
@@ -43,6 +42,8 @@ jobs:
         run: ./gradlew :core:test
       - name: Test :app and :tools
         run: ./gradlew :app:testDebugUnitTest :tools:test
+      - name: Tech tree
+        run: ./gradlew :tools:run --args="treecheck"
       - name: Android lint
         run: ./gradlew :app:lintDebug
 
