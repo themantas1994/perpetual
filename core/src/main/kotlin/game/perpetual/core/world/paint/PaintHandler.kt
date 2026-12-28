@@ -62,6 +62,7 @@ class PaintHandler : CommandHandler {
         if (command.body != 0 && body == null) return refused(Refusal.UNKNOWN_BODY)
         checkTiles(state, command.tiles)?.let { return it }
         remember(state, command.tiles)
+        val turned = BooleanArray(world.tiles)
         for (t in command.tiles) {
             val wasWater = world.water[t] != 0.toByte()
             if (body == null) {
@@ -69,6 +70,7 @@ class PaintHandler : CommandHandler {
                 removeWaterPlants(state, t)
                 if (world.siteType[t].toInt() == SiteType.BRIDGE.ordinal) removeSite(state, t)
             } else if (!wasWater) {
+                turned[t] = true
                 for (species in state.plantSpecies) if (species.habitat != Habitat.WATER) state.plants[plant(t, species.id)] = 0
                 removeSite(state, t)
                 world.fireDays[t] = 0
@@ -77,6 +79,7 @@ class PaintHandler : CommandHandler {
             world.water[t] = command.body.toByte()
         }
         body?.emptyDays = 0
+        putAshore(state, turned)
         ctx.resources.rebuildNear(state, command.tiles)
         return CommandResult.Ok()
     }
@@ -150,7 +153,7 @@ class PaintHandler : CommandHandler {
 
     private fun undo(state: SimState, ctx: SimContext): CommandResult {
         val stroke = history.removeLastOrNull() ?: return refused(Refusal.NOTHING_TO_UNDO)
-        stroke.restore(state, history)
+        putAshore(state, stroke.restore(state, history))
         ctx.resources.rebuildNear(state, stroke.tiles)
         return CommandResult.Ok()
     }

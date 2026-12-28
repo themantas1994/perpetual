@@ -20,12 +20,17 @@ internal class Stroke(state: SimState, painted: IntArray) {
     /** The bodies of [water], so that one that is deleted later can be put back. */
     private val bodies: Array<WaterBody?> = Array(tiles.size) { state.world.body(water[it].toInt() and 0xFF) }
 
-    /** Puts the tiles back. A body that was replaced under a new id is noted in [history]. */
-    fun restore(state: SimState, history: Iterable<Stroke>) {
+    /**
+     * Puts the tiles back and says which of them turned from land to water. A body that was replaced under a new id is noted
+     * in [history].
+     */
+    fun restore(state: SimState, history: Iterable<Stroke>): BooleanArray {
         val world = state.world
+        val turned = BooleanArray(world.tiles)
         for (i in tiles.indices) {
             val t = tiles[i]
             val body = bodies[i]?.let { bringBack(state, it, history) }
+            if (body != null && world.water[t] == 0.toByte()) turned[t] = true
             world.material[t] = material[i]
             world.water[t] = body?.id?.toByte() ?: 0
             world.mined[t] = mined[i]
@@ -42,6 +47,7 @@ internal class Stroke(state: SimState, painted: IntArray) {
             }
             plants.copyInto(state.plants, t * PLANTS, i * PLANTS, (i + 1) * PLANTS)
         }
+        return turned
     }
 
     /** The body that stands for [old] now. If it was deleted it is added again, under a new id if another has taken its own. */

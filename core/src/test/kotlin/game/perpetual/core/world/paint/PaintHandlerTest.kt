@@ -1,8 +1,10 @@
 package game.perpetual.core.world
 
 import game.perpetual.core.contracts.AirPatch
+import game.perpetual.core.contracts.AnimalSpecies
 import game.perpetual.core.contracts.Command
 import game.perpetual.core.contracts.CommandResult
+import game.perpetual.core.contracts.DeathCause
 import game.perpetual.core.contracts.Deposit
 import game.perpetual.core.contracts.Habitat
 import game.perpetual.core.contracts.Material
@@ -16,6 +18,7 @@ import game.perpetual.core.contracts.WaterBody
 import game.perpetual.core.contracts.WaterKind
 import game.perpetual.core.fixtures.FakeResources
 import game.perpetual.core.fixtures.makeContext
+import game.perpetual.core.fixtures.makeHuman
 import game.perpetual.core.fixtures.makeState
 import game.perpetual.core.fixtures.stateHash
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -23,6 +26,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import kotlin.math.abs
 
 class PaintHandlerTest {
     private val handler = PaintHandler()
@@ -257,6 +261,108 @@ class PaintHandlerTest {
             },
         )
         s.refused(Refusal.UNKNOWN_BODY, Command.EditWater(river(2)))
+    }
+
+    // ---- People and animals on painted water
+
+    private fun SimState.animals() {
+        fun kind(id: Int, habitat: Habitat, flies: Boolean) =
+            AnimalSpecies(id, "A$id", 0, IntArray(0), IntArray(0), 1f, 1f, 1, 1, 1, 1, 1, habitat, flies, 0.1f, FloatArray(5))
+        animalSpecies += kind(0, Habitat.LAND, false)
+        animalSpecies += kind(1, Habitat.WATER, false)
+        animalSpecies += kind(2, Habitat.SHORE, false)
+        animalSpecies += kind(3, Habitat.LAND, true)
+    }
+
+    private fun SimState.animal(species: Int, tile: Int): Int {
+        val id = nextId++
+        val slot = animals.add(id)
+        animals.species[slot] = species.toByte()
+        animals.tile[slot] = tile
+        animals.health[slot] = 100f
+        return id
+    }
+
+    private fun SimState.personTile(id: Int) = humans.tile[humans.slotOf(id)]
+
+    private fun SimState.personHealth(id: Int) = humans.health[humans.slotOf(id)]
+
+    private fun SimState.animalTile(id: Int) = animals.tile[animals.slotOf(id)]
+
+    private fun SimState.animalHealth(id: Int) = animals.health[animals.slotOf(id)]
+
+    private fun at(x: Int, y: Int) = y * 16 + x
+
+    /** The square of tiles within [radius] of (8, 8), from its middle outwards, so that the near ones are painted first. */
+    private fun square(radius: Int) = (0 until 256)
+        .filter { maxOf(abs(it % 16 - 8), abs(it / 16 - 8)) <= radius }
+        .sortedBy { maxOf(abs(it % 16 - 8), abs(it / 16 - 8)) }
+        .toIntArray()
+
+    @Test
+    fun `people and land animals go to the nearest land once the whole stroke is painted`() {
+        val s = state { animals() }
+        val person = s.makeHuman { tile[it] = at(8, 8) }
+        val beast = s.animal(0, at(9, 8))
+        val dry = s.makeHuman { tile[it] = at(1, 1) }
+        s.ok(Command.PaintWater(square(2), 1))
+        // The lowest index among the land tiles at the shortest distance
+        assertEquals(at(5, 5), s.personTile(person))
+        assertEquals(at(11, 6), s.animalTile(beast))
+        assertEquals(at(1, 1), s.personTile(dry))
+        assertEquals(100f, s.personHealth(person))
+        assertEquals(100f, s.animalHealth(beast))
+    }
+
+    @Test
+    fun `they drown when there is no land within 3 tiles, and undo does not revive them`() {
+        val s = state { animals() }
+        val person = s.makeHuman { tile[it] = at(8, 8) }
+        val beast = s.animal(0, at(8, 8))
+        s.ok(Command.PaintWater(square(3), 1))
+        assertEquals(at(8, 8), s.personTile(person))
+        assertEquals(1, s.humans.count)
+        assertEquals(1, s.animals.count)
+        assertEquals(0f, s.personHealth(person))
+        assertEquals(0f, s.animalHealth(beast))
+        val slot = s.humans.slotOf(person)
+        assertEquals(1000f, s.humans.harm[slot * DeathCause.entries.size + DeathCause.ACCIDENT.ordinal])
+        s.ok(Command.UndoPaint)
+        assertEquals(0f, s.personHealth(person))
+        assertEquals(0f, s.animalHealth(beast))
+    }
+
+    @Test
+    fun `fish, shore animals, flyers, people away and those already on water are left alone`() {
+        val s = state {
+            animals()
+            tick = 10
+            world.water[at(0, 0)] = 1
+        }
+        val others = listOf(1, 2, 3).map { s.animal(it, at(8, 8)) }
+        val away = s.makeHuman { slot ->
+            tile[slot] = at(8, 8)
+            awayUntil[slot] = 11
+        }
+        val boat = s.makeHuman { tile[it] = at(0, 0) }
+        s.ok(Command.PaintWater(square(4) + at(0, 0), 1))
+        for (id in others) assertEquals(at(8, 8) to 100f, s.animalTile(id) to s.animalHealth(id))
+        assertEquals(at(8, 8) to 100f, s.personTile(away) to s.personHealth(away))
+        assertEquals(at(0, 0) to 100f, s.personTile(boat) to s.personHealth(boat))
+    }
+
+    @Test
+    fun `undo that turns land back into water moves those on it`() {
+        val s = state {
+            animals()
+            for (t in square(1)) world.water[t] = 1
+        }
+        s.ok(Command.Paint(square(1), 0))
+        val person = s.makeHuman { tile[it] = at(8, 8) }
+        val beast = s.animal(0, at(9, 9))
+        s.ok(Command.UndoPaint)
+        assertEquals(at(6, 6), s.personTile(person))
+        assertEquals(at(10, 8), s.animalTile(beast))
     }
 
     // ---- Air
