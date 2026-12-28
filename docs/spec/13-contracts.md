@@ -178,6 +178,7 @@ sealed interface Command {
     class EditSite(val tile: TileIndex, val type: SiteType, val level: Int, val condition: Int) : Command
     class EditSettlement(val id: Int, val patch: SettlementPatch) : Command
     class Disaster(val kind: DisasterKind, val tile: TileIndex, val radius: Int) : Command
+    class EditTile(val tile: TileIndex, val moisture: Int? = null, val fatigue: Int? = null, val taint: Int? = null) : Command
     object UndoPaint : Command }
 
 // ---- State and systems
@@ -315,7 +316,8 @@ enum class Theme { SYSTEM, LIGHT, DARK }
 data class Settings(val autosaveMinutes: Int = 5, val heatLimits: Boolean = true, val frameCap: Int = 60, val keepScreenOn: Boolean = true,
     val palette: Palette = Palette.DEFAULT, val theme: Theme = Theme.SYSTEM, val reduceMotion: Boolean? = null /* null = system */,
     val newsLine: Boolean = true, val pauseOnDiscovery: Boolean = false, val pauseOnPerpetualDeath: Boolean = true,
-    val pauseOnLastDeath: Boolean = true, val confirmEndLife: Boolean = true, val tutorialDone: Boolean = false)
+    val pauseOnLastDeath: Boolean = true, val confirmEndLife: Boolean = true, val tutorialDone: Boolean = false,
+    val tileEditing: Boolean = false)
 interface SettingsStore { val current: StateFlow<Settings>; suspend fun update(change: (Settings) -> Settings) }
 // app.map (A5 fills in)
 enum class MapTool { LOOK, PAINT, PLACE }

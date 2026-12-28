@@ -14,5 +14,4 @@ Assignment A9, a read-only tile inspector, is added at the user's choice because
 ## Still open
 - Before wave 2, one more contract pass: yearly birth and death counts, pins and the "followed" flag, settlement hunger days,
   yearly edible average, violence rate, trust and month-long effects.
-- Whether tiles need an `EditTile` command (goal G1 against the list in 8.4).
 - Study: 4.8 and 5.6 disagree about which study counts.
