@@ -10,6 +10,8 @@ import game.perpetual.core.fixtures.makeHuman
 import game.perpetual.core.fixtures.makeState
 import game.perpetual.core.fixtures.stateHash
 import game.perpetual.core.save.SaveError
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
@@ -26,7 +28,10 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Saving, loading, autosave, saving on stop, export, import and a tick that fails (spec 9.6, 9.7, 11.2). */
 class SessionSaveTest {
@@ -319,6 +324,105 @@ class SessionSaveTest {
     }
 
     @Test
+    fun `a new world does not take the place of one that cannot be saved`() = runTest {
+        started("First")
+        val before = hash()
+        File(folder.apply { mkdirs() }, "auto-1.tmp").mkdir()
+
+        session.start(world("Second"))
+
+        assertEquals("First", name())
+        assertEquals(before, hash())
+        assertEquals(Speed.PAUSED, kit.status.speed)
+        assertEquals(SaveError.IO, kit.status.saveFailed?.reason)
+        assertTrue(kit.status.saveFailed!!.bytesNeeded > 0)
+
+        File(folder, "auto-1.tmp").delete()
+        session.start(world("Second"))
+        assertEquals("Second", name())
+        assertNull(kit.status.saveFailed)
+        assertEquals("First", session.slots().single().header!!.name)
+    }
+
+    @Test
+    fun `running out of memory in the save keeps the open world, for a new world and for a load`() = runTest {
+        started("First")
+        done(session.save("one"))
+        session.start(world("Second"))
+        kit.clock.fault = OutOfMemoryError("no memory")
+
+        session.start(world("Third"))
+        assertEquals("Second", name())
+        assertEquals(SaveError.TOO_LARGE, kit.status.saveFailed?.reason)
+
+        assertEquals(SaveError.TOO_LARGE, failed(session.load("one")).reason)
+        assertEquals("Second", name())
+
+        kit.clock.fault = null
+        done(session.load("one"))
+        assertEquals("First", name())
+    }
+
+    @Test
+    fun `a world that no save can hold does not stop another from being opened`() = runTest {
+        started("First")
+        kit.clock.fault = IllegalArgumentException("a chunk too large to read again")
+
+        session.start(world("Second"))
+
+        assertEquals("Second", name())
+        assertEquals(SaveError.TOO_LARGE, kit.status.saveFailed?.reason)
+    }
+
+    @Test
+    fun `a slow export does not hold up saving`() = runBlocking {
+        started()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val slow = object : OutputStream() {
+            override fun write(b: Int) {
+                entered.countDown()
+                release.await(30, TimeUnit.SECONDS)
+            }
+
+            override fun write(b: ByteArray, off: Int, len: Int) = write(0)
+        }
+        val export = async(Dispatchers.Default) { session.export(slow) }
+        assertTrue(entered.await(10, TimeUnit.SECONDS))
+
+        session.stop()
+        val savedOnLeaving = File(folder, "auto.ppw").isFile
+        release.countDown()
+
+        assertTrue(savedOnLeaving)
+        done(export.await())
+        Unit
+    }
+
+    @Test
+    fun `a slow import does not hold up saving`() = runBlocking {
+        started()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val slow = object : InputStream() {
+            override fun read(): Int {
+                entered.countDown()
+                release.await(30, TimeUnit.SECONDS)
+                return -1
+            }
+        }
+        val import = async(Dispatchers.Default) { session.import(slow) }
+        assertTrue(entered.await(10, TimeUnit.SECONDS))
+
+        session.stop()
+        val savedOnLeaving = File(folder, "auto.ppw").isFile
+        release.countDown()
+
+        assertTrue(savedOnLeaving)
+        assertEquals(SaveError.NOT_A_SAVE, failed(import.await()).reason)
+    }
+
+    @Test
     fun `the open world is kept if it cannot be saved before a load`() = runTest {
         started("First")
         done(session.save("one"))
@@ -415,10 +519,13 @@ class SessionSaveTest {
     }
 
     @Test
-    fun `a command that throws stops the simulation too`() {
+    fun `a command that throws stops the simulation, and is answered`() {
         started()
-        session.send(Command.UndoPaint) { throw AssertionError("no result: $it") }
+        val results = ArrayList<CommandResult>()
 
+        session.send(Command.UndoPaint) { results += it }
+
+        assertEquals(listOf<CommandResult>(CommandResult.Refused(Refusal.NOTHING_TO_AFFECT)), results)
         assertEquals(0, kit.status.crashedAt)
     }
 

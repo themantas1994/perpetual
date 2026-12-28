@@ -21,15 +21,21 @@ import game.perpetual.core.fixtures.FakeResources
 import game.perpetual.core.fixtures.FakeSigns
 import game.perpetual.core.fixtures.fixtureTree
 import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executor
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 const val SECOND = 1_000_000_000L
 const val MINUTE = 60 * SECOND
 
 class FakeClock : Clock {
     var time = 0L
+
+    /** Thrown when a save asks for the time, as if the save ran out of memory. */
+    var fault: Throwable? = null
     override fun nanos(): Long = time
-    override fun millis(): Long = 1_798_000_000_000 + time / 1_000_000
+    override fun millis(): Long = fault?.let { throw it } ?: (1_798_000_000_000 + time / 1_000_000)
 }
 
 class FakeHeat(override var status: Int = 0, var headroom: Float = 0.5f, override var batterySaver: Boolean = false) : HeatSensor {
@@ -46,23 +52,52 @@ class FakeHeat(override var status: Int = 0, var headroom: Float = 0.5f, overrid
     }
 }
 
-/** Does the session's work on the thread that asks for it, so that a test decides when a turn comes. */
+/**
+ * Does the session's work on the thread that asks for it, so that a test decides when a turn comes. Another thread's task never
+ * waits for the test's: whoever holds the session runs it, as the queue of the real thread would.
+ */
 class ManualDriver : SimDriver {
     private var turns: (() -> Long)? = null
+    private val test = Thread.currentThread()
+    private val queue = ConcurrentLinkedQueue<() -> Unit>()
+    private val lock = ReentrantLock()
+
+    @Volatile
     var open = true
 
     override fun start(turn: () -> Long) {
         turns = turn
     }
 
-    @Synchronized
     override fun post(task: () -> Unit): Boolean {
-        if (open) task()
-        return open
+        if (!open) return false
+        queue.add(task)
+        if (Thread.currentThread() == test) lock.withLock(::drain) else drainIfFree()
+        return true
     }
 
-    @Synchronized
-    fun turn(): Long = turns!!.invoke()
+    fun turn(): Long {
+        val wait = lock.withLock {
+            drain()
+            turns!!.invoke()
+        }
+        drainIfFree()
+        return wait
+    }
+
+    private fun drain() {
+        while (true) (queue.poll() ?: return)()
+    }
+
+    private fun drainIfFree() {
+        while (queue.isNotEmpty() && lock.tryLock()) {
+            try {
+                drain()
+            } finally {
+                lock.unlock()
+            }
+        }
+    }
 
     override fun close() {
         open = false

@@ -46,6 +46,21 @@ class SimThreadTest {
     }
 
     @Test
+    fun `a turn that keeps throwing does not spin the thread`() {
+        val thread = SimThread()
+        val turns = AtomicInteger()
+        thread.start {
+            turns.incrementAndGet()
+            error("every turn fails")
+        }
+
+        Thread.sleep(300)
+        thread.close()
+
+        assertTrue(turns.get() in 1..3, "turns: ${turns.get()}")
+    }
+
+    @Test
     fun `a task that throws does not end the thread`() {
         val thread = SimThread()
         val turns = AtomicInteger()

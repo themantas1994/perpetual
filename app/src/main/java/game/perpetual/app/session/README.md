@@ -22,4 +22,5 @@ an `AndroidHeatSensor`, and keep it in a `ViewModel`. Add a `SessionLifecycle` t
 - `status.heat` is `SEVERE` when the screen must say that the phone is too hot. `status.frameCap` is what the map may draw.
 - `status.crashedAt` is the day of a failed tick. Nothing more of that world is saved; `load` another or `start` anew.
 - `status.saveFailed` is a failed autosave or save on leaving. `save` and `export` answer for themselves.
-- `load` and `import` autosave the open world first, and keep it if the disk has no room for that.
+- `start`, `load` and `import` autosave the open world first. If there is no room or memory for that, the open world stays:
+  `load` and `import` answer with the failure, and after `start` it is in `status.saveFailed`.

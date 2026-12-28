@@ -26,7 +26,7 @@ class SaveStoreTest {
 
     private fun bytes(text: String) = text.encodeToByteArray()
 
-    private fun read(slot: String, backup: Boolean = false) = store.read(slot, backup) { it.readBytes().decodeToString() }
+    private fun read(slot: String, backup: Boolean = false) = store.open(slot, backup).use { it.readBytes().decodeToString() }
 
     private fun files() = folder.list().orEmpty().sorted()
 
@@ -82,6 +82,22 @@ class SaveStoreTest {
 
         assertEquals("first", read("one"))
         assertEquals(listOf("one.ppw"), files())
+    }
+
+    @Test
+    fun `a backup that cannot be renamed back is still listed and can be read`() {
+        store.write("one", bytes("first"))
+        store.write("one", bytes("second"))
+        File(folder, "one.ppw").delete()
+        val stuck = SaveStore(folder) { _, _ -> throw IOException("cannot rename") }
+
+        val slot = stuck.slots().single()
+
+        assertEquals("one", slot.slot)
+        assertNull(slot.header)
+        assertTrue(stuck.hasBackup("one"))
+        assertEquals("first", stuck.open("one", backup = true).use { it.readBytes().decodeToString() })
+        assertThrows(IOException::class.java) { stuck.open("one", backup = false) }
     }
 
     @Test

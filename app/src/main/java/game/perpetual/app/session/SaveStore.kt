@@ -9,11 +9,16 @@ import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 
+/** Renames [from] to [to] in one step, over what was there. */
+private fun renameInOneStep(from: File, to: File) {
+    Files.move(from.toPath(), to.toPath(), ATOMIC_MOVE)
+}
+
 /**
  * The saved worlds in [folder] (spec 9.7): one file `<slot>.ppw` each, written to `<slot>.tmp`, flushed to disk and renamed, with
  * the one before kept as `<slot>.bak`. Not thread safe: the session gives it one thread at a time.
  */
-class SaveStore(private val folder: File) {
+class SaveStore(private val folder: File, private val rename: (File, File) -> Unit = ::renameInOneStep) {
     fun write(slot: String, bytes: ByteArray) = write(slot) { it.write(bytes) }
 
     /** Replaces the save in [slot] by what [content] writes. If it throws, the slot is left as it was. */
@@ -36,10 +41,13 @@ class SaveStore(private val folder: File) {
 
     fun writeAutosave(bytes: ByteArray) = writeAutosave { it.write(bytes) }
 
-    /** Gives [parse] the save of [slot], or with [backup] the one before it. Throws [IOException] if there is none. */
-    fun <T> read(slot: String, backup: Boolean, parse: (InputStream) -> T): T {
+    /**
+     * The save of [slot], or with [backup] the one before it; the caller closes it. A later write does not change what it reads.
+     * Throws [IOException] if there is none.
+     */
+    fun open(slot: String, backup: Boolean): InputStream {
         recover(slot)
-        return (if (backup) backupFile(slot) else file(slot)).inputStream().buffered().use(parse)
+        return (if (backup) backupFile(slot) else file(slot)).inputStream().buffered()
     }
 
     fun hasBackup(slot: String): Boolean = backupFile(slot).isFile
@@ -56,7 +64,8 @@ class SaveStore(private val folder: File) {
     private fun slot(name: String): Pair<SaveSlot, Long>? {
         recover(name)
         val file = file(name)
-        if (!file.isFile) return null
+        // With only a backup left, it is listed without a header, so that the player can still ask for it
+        if (!file.isFile && !hasBackup(name)) return null
         val header = try {
             file.inputStream().buffered().use(SaveCodec::readHeader)
         } catch (e: IOException) {
@@ -67,7 +76,12 @@ class SaveStore(private val folder: File) {
 
     /** A write that stopped between its two renames left only the backup: that becomes the save again. */
     private fun recover(slot: String) {
-        if (!file(slot).exists() && backupFile(slot).isFile) move(backupFile(slot), file(slot))
+        if (file(slot).exists() || !backupFile(slot).isFile) return
+        try {
+            move(backupFile(slot), file(slot))
+        } catch (e: IOException) {
+            // The backup stays where it is and can still be asked for
+        }
     }
 
     private fun fill(slot: String, content: (OutputStream) -> Unit): File {
@@ -86,10 +100,7 @@ class SaveStore(private val folder: File) {
         return temporary
     }
 
-    /** Renames [from] to [to] in one step, over what was there. */
-    private fun move(from: File, to: File) {
-        Files.move(from.toPath(), to.toPath(), ATOMIC_MOVE)
-    }
+    private fun move(from: File, to: File) = rename(from, to)
 
     private fun file(slot: String) = File(folder, slot + SAVE)
 

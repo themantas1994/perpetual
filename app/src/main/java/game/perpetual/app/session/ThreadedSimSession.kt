@@ -26,7 +26,6 @@ import game.perpetual.core.save.LoadResult
 import game.perpetual.core.save.SaveCodec
 import game.perpetual.core.save.SaveError
 import game.perpetual.core.save.SaveMeta
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +36,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -55,8 +55,9 @@ typealias SimulationFactory = (state: SimState, rng: Map<Stream, LongArray>?, lo
 const val UNREADABLE_SECTION = "inspect_error"
 
 /**
- * [SimSession] on one thread of its own (spec 9.4), which alone touches the world. Files are read and written on [io], one at a
- * time and in the order that they were asked for.
+ * [SimSession] on one thread of its own (spec 9.4), which alone touches the world. Files are read and written on [io]: the saved
+ * worlds one at a time and in the order that they were asked for, the player's own streams and the parsing of a save beside that,
+ * so that a slow one holds up no save.
  *
  * [folder] holds the saved worlds and [tree] is what a loaded world is matched against. [main] is where [send] and [pin] answer.
  * [close] it when the owner goes; it saves nothing, so [stop] comes first.
@@ -72,7 +73,7 @@ class ThreadedSimSession(
     private val strict: Boolean = BuildConfig.DEBUG,
     private val gameVersion: String = BuildConfig.VERSION_NAME,
     private val main: Executor = mainThread(),
-    io: CoroutineDispatcher = Dispatchers.IO,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
     private val driver: SimDriver = SimThread(log),
     private val describer: (SimState, Ref) -> InspectView = ::describe,
 ) : SimSession,
@@ -128,10 +129,15 @@ class ThreadedSimSession(
         driver.start(::turn)
     }
 
+    /**
+     * Opens [state], paused, after an autosave of the open world. If that cannot be written for lack of room or memory, the open
+     * world stays and the failure is in [status].
+     */
     override fun start(state: SimState) = fromScreen {
         count(clock.nanos())
-        savable()?.let(::autosave)
         speed = Speed.PAUSED
+        publish()
+        if (keepOpenWorld() != null) return@fromScreen
         try {
             open(build(state, null))
         } catch (e: Throwable) {
@@ -193,11 +199,11 @@ class ThreadedSimSession(
             } catch (e: Throwable) {
                 // The world may be half changed
                 crash(e)
-                null
+                CommandResult.Refused(Refusal.NOTHING_TO_AFFECT)
             }
         }
         changed()
-        if (result != null) main.execute { onResult(result) }
+        main.execute { onResult(result) }
     }
 
     override fun select(ref: Ref?) = fromScreen {
@@ -240,13 +246,13 @@ class ThreadedSimSession(
     override suspend fun load(slot: String, backup: Boolean): SaveOutcome {
         if (!SaveStore.isName(slot)) return SaveOutcome.Failed(SaveError.IO)
         resume()
-        val result = withContext(files) {
-            try {
-                store.read(slot, backup) { SaveCodec.read(it, tree) }
-            } catch (e: IOException) {
-                log?.warn("a save could not be read: ${e.javaClass.simpleName}")
-                LoadResult.Failed(SaveError.IO)
-            }
+        val result = try {
+            val stream = withContext(files) { store.open(slot, backup) }
+            // Parsed beside the saves: an open file stays readable when a later save takes its name
+            withContext(io) { stream.use { SaveCodec.read(it, tree) } }
+        } catch (e: IOException) {
+            log?.warn("a save could not be read: ${e.javaClass.simpleName}")
+            LoadResult.Failed(SaveError.IO)
         }
         return when (result) {
             is LoadResult.Loaded -> replace(result)
@@ -261,10 +267,18 @@ class ThreadedSimSession(
     override suspend fun export(out: OutputStream): SaveOutcome {
         val (save, failure) = onSim {
             val running = savable()
-            if (running == null) null to unsavable() else serialise(running)
+            if (running == null) {
+                null to unsavable()
+            } else {
+                try {
+                    serialise(running) to null
+                } catch (e: Throwable) {
+                    null to saveFailure(e, null)
+                }
+            }
         }
         if (save == null) return failure!!
-        return withContext(files) {
+        return withContext(io) {
             try {
                 save.writeTo(out)
                 out.flush()
@@ -279,7 +293,7 @@ class ThreadedSimSession(
 
     override suspend fun import(input: InputStream): SaveOutcome {
         resume()
-        return when (val result = withContext(files) { SaveCodec.read(input, tree) }) {
+        return when (val result = withContext(io) { SaveCodec.read(input, tree) }) {
             is LoadResult.Loaded -> replace(result)
             is LoadResult.Failed -> SaveOutcome.Failed(result.reason)
         }
@@ -463,25 +477,17 @@ class ThreadedSimSession(
     }
 
     /** Puts a loaded world in the place of the open one, which is autosaved first. Until then the open one is untouched. */
-    private suspend fun replace(loaded: LoadResult.Loaded): SaveOutcome {
+    private suspend fun replace(loaded: LoadResult.Loaded): SaveOutcome = onSim {
         val next = try {
-            onSim { build(loaded.state, loaded.rng) }
-        } catch (e: CancellationException) {
-            throw e
+            build(loaded.state, loaded.rng)
         } catch (e: Throwable) {
             log?.error("the loaded world could not be started", e)
-            return SaveOutcome.Failed(SaveError.DAMAGED)
+            return@onSim SaveOutcome.Failed(SaveError.DAMAGED)
         }
-        val kept = onSim {
-            count(clock.nanos())
-            speed = Speed.PAUSED
-            publish()
-            savable()?.let(::autosave)
-        }?.await()
-        // With no room on the disk, going on would lose the open world. Any other fault would come again each time
-        if (kept is SaveOutcome.Failed && kept.reason == SaveError.IO) return kept
-        onSim { open(next) }
-        return SaveOutcome.Done(loaded.report)
+        count(clock.nanos())
+        speed = Speed.PAUSED
+        publish()
+        keepOpenWorld() ?: SaveOutcome.Done(loaded.report).also { open(next) }
     }
 
     // Saving
@@ -500,16 +506,35 @@ class ThreadedSimSession(
         return persist(running, shown = true) { save -> store.writeAutosave { save.writeTo(it) } }
     }
 
-    /** The whole world as the bytes of a save, or why there are none. */
-    private fun serialise(running: Running): Pair<ByteArrayOutputStream?, SaveOutcome.Failed?> = try {
+    /**
+     * Autosaves the open world before another takes its place (spec 9.6), and waits here for the disk, so that what the screen
+     * asks next comes after. Returns the failure if the open world has to stay.
+     */
+    private fun keepOpenWorld(): SaveOutcome.Failed? {
+        val running = savable() ?: return null
+        ran = 0
+        var save: ByteArrayOutputStream? = null
+        var mayWorkLater = false
+        val failed = try {
+            val bytes = serialise(running).also { save = it }
+            runBlocking(files) { store.writeAutosave { bytes.writeTo(it) } }
+            null
+        } catch (e: Throwable) {
+            mayWorkLater = save != null || e is OutOfMemoryError
+            saveFailure(e, save)
+        }
+        // Posted, so that it comes after the answers of the writes that were on their way
+        driver.post { noteSave(failed ?: SaveOutcome.Done(), shown = true) }
+        // A world that no save can ever hold would keep every other world out, so it does not stay
+        return failed.takeIf { mayWorkLater }
+    }
+
+    /** The whole world as the bytes of a save. */
+    private fun serialise(running: Running): ByteArrayOutputStream {
         val out = ByteArrayOutputStream(lastSaveSize + lastSaveSize / 8)
         SaveCodec.write(running.state, running.simulation.rngStates(), SaveMeta(clock.millis(), gameVersion), out)
         lastSaveSize = out.size()
-        out to null
-    } catch (e: Throwable) {
-        log?.error("the world could not be turned into a save", e)
-        val tooLarge = e is IllegalArgumentException || e is OutOfMemoryError
-        null to SaveOutcome.Failed(if (tooLarge) SaveError.TOO_LARGE else SaveError.DAMAGED)
+        return out
     }
 
     /**
@@ -517,9 +542,11 @@ class ThreadedSimSession(
      * the status, for a save that nobody waits for.
      */
     private fun persist(running: Running, shown: Boolean, write: (ByteArrayOutputStream) -> Unit): Deferred<SaveOutcome> {
-        val (save, failure) = serialise(running)
-        if (save == null) {
-            noteSave(failure!!, shown)
+        val save = try {
+            serialise(running)
+        } catch (e: Throwable) {
+            val failure = saveFailure(e, null)
+            noteSave(failure, shown)
             return CompletableDeferred(failure)
         }
         return writes.async {
@@ -527,13 +554,28 @@ class ThreadedSimSession(
                 write(save)
                 SaveOutcome.Done()
             } catch (e: Exception) {
-                // Its message holds the path, and file names are not logged (spec 11.4)
-                log?.warn("a save could not be written: ${e.javaClass.simpleName}")
-                SaveOutcome.Failed(SaveError.IO, save.size().toLong())
+                saveFailure(e, save)
             }
             driver.post { noteSave(outcome, shown) }
             outcome
         }
+    }
+
+    /** Why there is no save: [save] is null if the world could not even be turned into bytes. */
+    private fun saveFailure(cause: Throwable, save: ByteArrayOutputStream?): SaveOutcome.Failed {
+        if (save == null) {
+            log?.error("the world could not be turned into a save", cause)
+        } else {
+            // The message of a file's fault holds its path, and file names are not logged (spec 11.4)
+            log?.warn("a save could not be written: ${cause.javaClass.simpleName}")
+        }
+        val reason = when {
+            cause is OutOfMemoryError -> SaveError.TOO_LARGE
+            save != null -> SaveError.IO
+            cause is IllegalArgumentException -> SaveError.TOO_LARGE
+            else -> SaveError.DAMAGED
+        }
+        return SaveOutcome.Failed(reason, save?.size()?.toLong() ?: 0)
     }
 
     private fun noteSave(outcome: SaveOutcome, shown: Boolean) {

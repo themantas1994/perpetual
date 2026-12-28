@@ -57,7 +57,11 @@ class SimThread(private val log: Log? = null) : SimDriver {
                 for (task in batch) safely { task() }
                 batch.clear()
             }
-            if (running) safely { wait = turn() }
+            if (running) {
+                // A turn that throws is not tried again at once
+                wait = AFTER_FAULT
+                safely { wait = turn() }
+            }
         }
     }
 
@@ -67,5 +71,9 @@ class SimThread(private val log: Log? = null) : SimDriver {
         } catch (e: Throwable) {
             log?.error("the simulation thread caught a fault", e)
         }
+    }
+
+    private companion object {
+        const val AFTER_FAULT = 1_000_000_000L
     }
 }
