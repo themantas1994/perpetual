@@ -46,9 +46,10 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          heap-size: 192M # What the game may use (spec 9.8). Without this the Android 10 image gives an app 16 MB
           disable-animations: true
-          script: ./gradlew :app:connectedDebugAndroidTest
+          script: |
+            scripts/set-emulator-memory.sh
+            ./gradlew :app:connectedDebugAndroidTest
 
       - name: Show the test results on the pull request
         if: always()
