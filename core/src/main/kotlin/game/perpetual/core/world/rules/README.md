@@ -5,7 +5,7 @@ One day of weather, water, air and fire, and the figures other parts read from t
 | | |
 |---|---|
 | Holds | `EnvironmentSystem`, `canBreathe`, `canBurn`, `fuelAt`, `poisonAt`, `growthFactor`, `effectiveWarmth`, `waterHarm`, `ignite`, `WorldRates` |
-| May use | `contracts` |
+| May use | `contracts`, `behaviour.reachOf` (assignment B2) |
 | Test with | `./gradlew :core:test` |
 
 - `fireDays`, `floodDays` and `droughtDaysLeft` are days **left**. A system that runs after this one reads 0 on the last day.
