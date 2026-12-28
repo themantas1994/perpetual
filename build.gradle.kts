@@ -16,20 +16,19 @@ dependencies {
     }
 }
 
-val kotlinFiles = fileTree(layout.projectDirectory) {
-    include("*.gradle.kts", "*/*.gradle.kts", "*/src/**/*.kt")
-}
+val kotlinFiles = listOf("*.gradle.kts", "*/*.gradle.kts", "*/src/**/*.kt")
 
 val ktlintCheck = tasks.register<JavaExec>("ktlintCheck") {
     group = "verification"
     description = "Checks the Kotlin style (.editorconfig)."
     val stamp = layout.buildDirectory.file("ktlint/passed")
-    inputs.files(kotlinFiles, ".editorconfig").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree(layout.projectDirectory) { include(kotlinFiles) }, ".editorconfig").withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.file(stamp)
     classpath = ktlint
     mainClass = "com.pinterest.ktlint.Main"
     jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-    args("--relative", "*.gradle.kts", "*/*.gradle.kts", "*/src/**/*.kt")
+    args("--relative")
+    args(kotlinFiles)
     doLast { stamp.get().asFile.writeText("") }
 }
 
@@ -39,7 +38,8 @@ tasks.register<JavaExec>("ktlintFormat") {
     classpath = ktlint
     mainClass = "com.pinterest.ktlint.Main"
     jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-    args("--format", "--relative", "*.gradle.kts", "*/*.gradle.kts", "*/src/**/*.kt")
+    args("--format", "--relative")
+    args(kotlinFiles)
 }
 
 val bannedCalls = tasks.register<Exec>("bannedCalls") {
