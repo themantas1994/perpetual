@@ -95,8 +95,13 @@ class KillTest {
         assertEquals(listOf("release 41", "death $mother VIOLENCE"), calls.souls)
     }
 
-    /** How many of [n] unborn, 240 days along, live through their mother's death. */
-    private fun survivors(n: Int, known: Boolean): Int {
+    @Test
+    fun `on day 239 no child lives, even where operate is known`() {
+        assertEquals(0, survivors(2000, known = true, days = 239))
+    }
+
+    /** How many of [n] unborn, [days] along, live through their mother's death. */
+    private fun survivors(n: Int, known: Boolean, days: Int = 240): Int {
         val life = Life(calmState(side = 64, tree = workTree()))
         val s = life.s
         val town = s.addSettlement()
@@ -106,7 +111,7 @@ class KillTest {
             s.humans.known[s.slot(surgeon) * 6] = 1L shl 4
         }
         val mothers = List(n) { s.person(settlement = town.id) }
-        for (id in mothers) s.pregnant(id, due = s.tick + 30)
+        for (id in mothers) s.pregnant(id, due = s.tick + 270 - days)
         for (id in mothers) kill(s, id, DeathCause.ACCIDENT, life.ctx, life.calls)
         assertEquals(0, s.unborn)
         val born = s.events.count { it.kind == EventKind.BIRTH }

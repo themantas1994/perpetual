@@ -41,12 +41,19 @@ class LifecycleSystem internal constructor(private val calls: LifeCalls) : SimSy
     private val withBaby = BooleanArray(Limits.MAX_HUMANS)
     private var dead = 0
 
+    // What the members of each settlement can do today
+    private val healers = BestOfSettlement(Mode.TREAT, calls)
+    private val midwives = BestOfSettlement(Mode.MIDWIFE, calls)
+    private val chill = AnyInSettlement("chill", calls)
+
     override fun update(state: SimState, ctx: SimContext) {
         prepare(state)
-        val healers = BestOfSettlement(Mode.TREAT, calls)
-        live(state, ctx, healers)
+        healers.forget()
+        midwives.forget()
+        chill.forget()
+        live(state, ctx)
         for (i in 0 until dead) kill(state, ids[i], checkNotNull(causes[i]), ctx, calls)
-        births(state, ctx, healers)
+        births(state, ctx)
         conceptions(state, ctx, calls, withBaby)
     }
 
@@ -82,22 +89,21 @@ class LifecycleSystem internal constructor(private val calls: LifeCalls) : SimSy
         tile / side / Limits.BLOCK * ((side + Limits.BLOCK - 1) / Limits.BLOCK) + tile % side / Limits.BLOCK
 
     /** The day of each living person. Those who die are only noted, so that no slot moves. */
-    private fun live(s: SimState, ctx: SimContext, healers: BestOfSettlement) {
+    private fun live(s: SimState, ctx: SimContext) {
         val h = s.humans
         val rng = ctx.rng(Stream.LIFECYCLE)
-        val chill = Chill(s, ctx)
         for (i in 0 until h.count * DeathCause.entries.size) h.harm[i] *= LifecycleRates.HARM_KEPT
         for (slot in 0 until h.count) {
             val away = h.awayUntil[slot] > s.tick
             val home = atHome(s, slot)
             needs(s, slot, home, away)
-            if (!away) surroundings(s, slot, home, chill)
+            if (!away) surroundings(s, slot, home, ctx)
             accident(s, slot, ctx, rng)
             h.clothing[slot] = maxOf(0f, h.clothing[slot] - LifecycleRates.CLOTHING_WEAR)
             recover(s, slot)
             when {
                 h.health[slot] <= 0f -> note(h.id[slot], worstHarm(s, slot))
-                h.soul[slot] < 0 && diesOfAge(s, slot, ctx, rng, healers) -> note(h.id[slot], DeathCause.AGE)
+                h.soul[slot] < 0 && diesOfAge(s, slot, ctx, rng) -> note(h.id[slot], DeathCause.AGE)
             }
         }
     }
@@ -172,7 +178,7 @@ class LifecycleSystem internal constructor(private val calls: LifeCalls) : SimSy
     }
 
     /** Suffocation, heat and the poison of land and air (spec 4.12). */
-    private fun surroundings(s: SimState, slot: Int, home: Int, chill: Chill) {
+    private fun surroundings(s: SimState, slot: Int, home: Int, ctx: SimContext) {
         val h = s.humans
         val tile = h.tile[slot]
         val air = s.world.air
@@ -183,7 +189,7 @@ class LifecycleSystem internal constructor(private val calls: LifeCalls) : SimSy
         var excess = warmth[tile / s.world.side] - h.tolerance[slot * TOLERANCES + Tol.WARMTH_MAX.ordinal]
         if (home != 0) {
             excess -= LifecycleRates.HOME_COOLING
-            if (excess > 0f && chill.at(h.settlement[slot])) {
+            if (excess > 0f && chill.at(s, h.settlement[slot], ctx)) {
                 excess -= LifecycleRates.CHILL_COOLING - LifecycleRates.HOME_COOLING
             }
         }
@@ -193,22 +199,6 @@ class LifecycleSystem internal constructor(private val calls: LifeCalls) : SimSy
         val poison = LifecycleRates.LAND_POISON * maxOf(0f, poisonAt(s, tile) - stands) +
             LifecycleRates.AIR_POISON * maxOf(0f, air.poison - stands)
         if (poison > 0f) h.hurt(slot, DeathCause.POISON, poison)
-    }
-
-    /** Which settlements have a member who can do `chill` now. Each is asked about at most once a day. */
-    private inner class Chill(private val s: SimState, private val ctx: SimContext) {
-        private val asked = mutableMapOf<Int, Boolean>()
-
-        fun at(town: Int): Boolean {
-            if (town < 0) return false
-            return asked.getOrPut(town) {
-                val action = s.tree.actions.firstOrNull { it.id == "chill" } ?: return@getOrPut false
-                val h = s.humans
-                (0 until h.count).any {
-                    h.settlement[it] == town && s.knows(it, action.givenBy) && calls.canDo(s, it, action, ctx)
-                }
-            }
-        }
     }
 
     /** The accidents of everyday life: most wound, the rest kill. */
@@ -264,7 +254,7 @@ class LifecycleSystem internal constructor(private val calls: LifeCalls) : SimSy
     }
 
     /** Old age, for those without a soul: certain at their maximum age, and before that a chance that grows with the years. */
-    private fun diesOfAge(s: SimState, slot: Int, ctx: SimContext, rng: Rng, healers: BestOfSettlement): Boolean {
+    private fun diesOfAge(s: SimState, slot: Int, ctx: SimContext, rng: Rng): Boolean {
         val h = s.humans
         val years = (s.tick - h.bornTick[slot]).toFloat() / Limits.DAYS_PER_YEAR
         if (years >= h.maxAgeYears[slot]) return true
@@ -279,12 +269,10 @@ class LifecycleSystem internal constructor(private val calls: LifeCalls) : SimSy
     }
 
     /** The women who are due. Their ids are taken first, because a death in childbirth moves slots. */
-    private fun births(s: SimState, ctx: SimContext, healers: BestOfSettlement) {
+    private fun births(s: SimState, ctx: SimContext) {
         val h = s.humans
         var due = 0
         for (slot in 0 until h.count) if (h.dueTick[slot] in 0..s.tick) ids[due++] = h.id[slot]
-        if (due == 0) return
-        val midwives = BestOfSettlement(Mode.MIDWIFE, calls)
         for (i in 0 until due) deliver(s, ids[i], ctx, calls, midwives, healers)
     }
 

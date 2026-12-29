@@ -43,12 +43,14 @@ internal fun conceptions(s: SimState, ctx: SimContext, calls: LifeCalls, withBab
         val hunger = h.needs[slot * NEEDS]
         val food = ((LifecycleRates.FED_HUNGER - hunger) / LifecycleRates.HUNGER_SPAN).coerceIn(0f, 1f)
         if (food <= 0f) continue
+        var scale = LifecycleRates.CONCEPTION * food * conceptionFactor(h.count + s.unborn)
+        if (withBaby[slot]) scale *= LifecycleRates.WITH_BABY
+        val hers = h.traits[slot * TRAITS + Trait.FERTILITY.ordinal]
+        // Drawn first: looking a partner up allocates, so it is done only when the most fertile man could make this a child
+        val draw = rng.float()
+        if (draw >= scale * (hers + 1f)) continue
         val man = partnerOf(s, slot)
-        if (man < 0) continue
-        val fertility = h.traits[slot * TRAITS + Trait.FERTILITY.ordinal] + h.traits[man * TRAITS + Trait.FERTILITY.ordinal]
-        var chance = LifecycleRates.CONCEPTION * fertility * food * conceptionFactor(h.count + s.unborn)
-        if (withBaby[slot]) chance *= LifecycleRates.WITH_BABY
-        if (rng.float() < chance) conceive(s, slot, man, ctx, calls)
+        if (man >= 0 && draw < scale * (hers + h.traits[man * TRAITS + Trait.FERTILITY.ordinal])) conceive(s, slot, man, ctx, calls)
     }
 }
 
@@ -275,7 +277,8 @@ private fun attended(s: SimState, mother: Int, child: Int) {
     if (town < 0) return
     val side = s.world.side
     for (slot in 0 until h.count) {
-        if (slot == mother || slot == child || h.settlement[slot] != town) continue
+        // Nor has anyone born today: a first twin does not attend the second, or the next birth
+        if (slot == mother || slot == child || h.settlement[slot] != town || h.bornTick[slot] == s.tick) continue
         if (near(h.tile[slot], h.tile[mother], side, ATTENDING)) count(s, slot, Counter.BIRTHS_ATTENDED)
     }
 }

@@ -56,6 +56,15 @@ class BirthTest {
     }
 
     @Test
+    fun `at 9,000 living and unborn a couple conceives half as often`() {
+        val couples = Couples(2000)
+        couples.s.unborn = 9_000 - couples.s.humans.count
+        // 0.002 a day at first and less as places fill: about 300 in 100 days, against 660 without the taper
+        val n = couples.conceived(100)
+        assertTrue(n in 230..400) { "$n of 2000" }
+    }
+
+    @Test
     fun `a pregnancy lasts 270 days, keeps the father's genes and counts at once`() {
         val couples = Couples(1)
         val s = couples.s
@@ -182,6 +191,22 @@ class BirthTest {
         val attended = Counter.BIRTHS_ATTENDED.ordinal
         assertEquals(1, h.experience[s.slot(near) * 10 + attended].toInt())
         for (id in listOf(mother, far, stranger, child)) assertEquals(0, h.experience[s.slot(id) * 10 + attended].toInt())
+    }
+
+    @Test
+    fun `a child born today has not attended the birth that follows`() {
+        val life = Life()
+        val s = life.s
+        val town = s.addSettlement()
+        val mothers = List(20) { s.person(settlement = town.id) }
+        for (id in mothers) s.pregnant(id, due = 0, n = 2)
+        life.day()
+        val attended = Counter.BIRTHS_ATTENDED.ordinal
+        val children = life.births().map { it.actor }.filter { s.humans.slotOf(it) >= 0 }
+        assertTrue(children.size > 30)
+        for (id in children) assertEquals(0, s.humans.experience[s.slot(id) * 10 + attended].toInt())
+        // The grown attend each other's: the first mother saw the two children of each of the others
+        assertTrue(s.humans.experience[s.slot(mothers[0]) * 10 + attended] > 30)
     }
 
     @Test
