@@ -2,9 +2,9 @@ package game.perpetual.core.humans
 
 import game.perpetual.core.contracts.Route
 import game.perpetual.core.contracts.Stream
+import game.perpetual.core.engine.createRng
 import game.perpetual.core.fixtures.makeHuman
 import game.perpetual.core.fixtures.makeState
-import game.perpetual.core.engine.createRng
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull

@@ -33,6 +33,9 @@ class DiseaseSystem : SimSystem {
     private var crowd = IntArray(0)
     private var carriers = IntArray(0)
 
+    /** The wild rats on each tile. */
+    private var rats = IntArray(0)
+
     override fun update(state: SimState, ctx: SimContext) {
         val rng = ctx.rng(Stream.DISEASE)
         lungIllness(state, rng)
@@ -157,14 +160,15 @@ class DiseaseSystem : SimSystem {
         val drain = s.tree.actions.firstOrNull { it.id == "drain" }?.givenBy ?: -1
         val animals = s.animals
         val tame = IntArray(s.settlements.size)
-        val rats = ArrayList<Int>()
+        if (rats.size != s.world.tiles) rats = IntArray(s.world.tiles)
+        rats.fill(0)
         for (a in 0 until animals.count) {
             val owner = animals.owner[a]
             if (owner >= 0) {
                 val town = position(s.settlements, owner)
                 if (town >= 0) tame[town]++
             } else if ((animals.species[a].toInt() and 0xFF) == DiseaseRates.RAT) {
-                rats += animals.tile[a]
+                rats[animals.tile[a]]++
             }
         }
         for ((g, town) in s.settlements.withIndex()) {
@@ -181,7 +185,7 @@ class DiseaseSystem : SimSystem {
                             (1 - cleaned(s, town, g))
                     }
 
-                    Route.ANIMAL -> (tame[g] + rats.count { distance(s, it, town.home) <= DiseaseRates.RAT_RANGE }) / DiseaseRates.ANIMALS
+                    Route.ANIMAL -> (tame[g] + ratsNear(s, town.home)) / DiseaseRates.ANIMALS
 
                     Route.FOOD -> town.spoiledFood / (count * DiseaseRates.SPOILED_PER_MEMBER)
                 }
@@ -254,6 +258,18 @@ class DiseaseSystem : SimSystem {
         return cut * minOf(1f, covered / count)
     }
 
+    private fun ratsNear(s: SimState, home: Int): Int {
+        val side = s.world.side
+        val x = home % side
+        val y = home / side
+        val range = DiseaseRates.RAT_RANGE
+        var found = 0
+        for (ny in maxOf(0, y - range)..minOf(side - 1, y + range)) {
+            for (nx in maxOf(0, x - range)..minOf(side - 1, x + range)) found += rats[ny * side + nx]
+        }
+        return found
+    }
+
     /** The harm of the nearest water near [home] that can be drunk, 0 if there is none. */
     private fun harmNear(s: SimState, home: Int): Float {
         val side = s.world.side
@@ -292,12 +308,8 @@ class DiseaseSystem : SimSystem {
 
     private fun blocksAcross(s: SimState): Int = (s.world.side + Limits.BLOCK - 1) / Limits.BLOCK
 
-    private fun blockOf(s: SimState, tile: Int): Int = tile / s.world.side / Limits.BLOCK * blocksAcross(s) + tile % s.world.side / Limits.BLOCK
-
-    private fun distance(s: SimState, a: Int, b: Int): Int {
-        val side = s.world.side
-        return maxOf(kotlin.math.abs(a % side - b % side), kotlin.math.abs(a / side - b / side))
-    }
+    private fun blockOf(s: SimState, tile: Int): Int =
+        tile / s.world.side / Limits.BLOCK * blocksAcross(s) + tile % s.world.side / Limits.BLOCK
 
     private companion object {
         /** More than anyone's health, so that disease is the cause of the death. */

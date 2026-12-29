@@ -110,7 +110,10 @@ class NewStrainTest {
         val slots = s.addMembers(s.addTown(), 6)
         s.addStrain(7, days = 60)
         for (slot in slots) infect(s, slot, 7)
-        DiseaseSystem().update(s, ScriptContext(s, ScriptRng { it < 0.001f && it > 0f && it != 0.001f / 60 }))
+        // Yes only to the roll for a water-borne strain, 0.00001 x 6 x 2
+        val rng = ScriptRng { it > 0.0001f && it < 0.0002f }
+        DiseaseSystem().update(s, ScriptContext(s, rng))
+        assertEquals(1, rng.asked.count { it > 0.0001f && it < 0.0002f })
         assertEquals(listOf(7), s.strains.indices.filter { s.strains[it] != null })
     }
 }
