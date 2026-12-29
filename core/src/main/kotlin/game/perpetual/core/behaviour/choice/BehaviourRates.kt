@@ -55,6 +55,9 @@ object BehaviourRates {
     /** How near home a person counts as being at home for what is within reach. */
     const val HOME_RANGE = 5
 
+    /** How far from the home tile the homes and walls of a settlement stand. */
+    const val TOWN_RANGE = 10
+
     // Effect (4.6, 4.7)
     const val TRAIT_BASE = 0.7f
     const val TRAIT_GAIN = 0.6f
@@ -124,6 +127,10 @@ object BehaviourRates {
 
     /** Less than this in a day is not worth foraging for. */
     const val LEAST_FORAGED = 0.1f
+
+    /** With this much near them people do not look further, and no more than so many are sent to one tile. */
+    const val GOOD_FORAGE = 1f
+    const val FORAGERS_A_TILE = 6
     const val NURSING_FOOD = 0.3f
 
     /** The daily chance that an infant dies who is not fed by its mother: half of them live through a year. */

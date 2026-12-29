@@ -4,11 +4,15 @@ import game.perpetual.core.contracts.ActionDef
 import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Humans
 import game.perpetual.core.contracts.Instinct
+import game.perpetual.core.contracts.Mode
 import game.perpetual.core.contracts.Need
+import game.perpetual.core.contracts.Purpose
 import game.perpetual.core.contracts.ResourceIndex
+import game.perpetual.core.contracts.Rng
 import game.perpetual.core.contracts.Settlement
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
+import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.TechTree
 import game.perpetual.core.contracts.TileIndex
 import game.perpetual.core.contracts.Trait
@@ -18,6 +22,7 @@ import game.perpetual.core.fixtures.makeHuman
 import game.perpetual.core.fixtures.makeState
 import game.perpetual.core.knowledge.TreeLoader
 import game.perpetual.core.world.DistanceResourceIndex
+import game.perpetual.core.world.build
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -92,3 +97,93 @@ fun apart(s: SimState, a: TileIndex, b: TileIndex): Int {
 class MapContext(val fake: FakeContext, override val resources: ResourceIndex) : SimContext by fake
 
 fun SimState.mapContext(seed: Long = 1): MapContext = MapContext(makeContext(seed, this), DistanceResourceIndex().also { it.rebuild(this) })
+
+/** A mode whose work a test decides and which remembers who did what. */
+class FakeRule(
+    var can: (SimState, Int) -> Boolean = { _, _ -> true },
+    var where: (SimState, Int) -> TileIndex = { s, slot -> s.humans.tile[slot] },
+    var does: (SimState, Int, ActionDef, Float) -> Unit = { _, _, _, _ -> },
+) : ModeRule {
+    class Worked(val tick: Int, val slot: Int, val action: String, val e: Float, val tile: TileIndex)
+
+    val worked = ArrayList<Worked>()
+
+    override fun canStart(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): Boolean = can(s, slot)
+
+    override fun target(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): TileIndex = where(s, slot)
+
+    override fun work(s: SimState, slot: Int, a: ActionDef, e: Float, ctx: SimContext) {
+        worked += Worked(s.tick, slot, a.id, e, s.humans.tile[slot])
+        does(s, slot, a, e)
+    }
+}
+
+/** The parts of the game that other assignments build. */
+internal class FakeParts : OtherParts {
+    val practised = ArrayList<Triple<Int, Int, Float>>()
+    val looked = ArrayList<Int>()
+    val feelings = HashMap<TileIndex, Float>()
+    val bonded = ArrayList<Triple<Int, Int, Float>>()
+    var dream: TileIndex = -1
+    var landSpeed = 1f
+    var waterSpeed = 0f
+    var waterRange = 3
+    var names = 0
+
+    override fun practise(s: SimState, slot: Int, node: Int, days: Float) {
+        practised += Triple(slot, node, days)
+    }
+
+    override fun lookAround(s: SimState, slot: Int) {
+        looked += slot
+    }
+
+    override fun feelingAt(s: SimState, human: Int, tile: TileIndex): Float = feelings[tile] ?: 0f
+
+    override fun changeBond(s: SimState, a: Int, b: Int, by: Float) {
+        bonded += Triple(a, b, by)
+    }
+
+    override fun dreamHome(s: SimState, human: Int): TileIndex = dream
+
+    override fun landSpeedFactor(s: SimState, slot: Int, ctx: SimContext): Float = landSpeed
+
+    override fun waterSpeed(s: SimState, slot: Int, ctx: SimContext): Float = waterSpeed
+
+    override fun waterRange(s: SimState, slot: Int, ctx: SimContext): Int = waterRange
+
+    override fun makeName(rng: Rng, taken: (String) -> Boolean): String {
+        var name: String
+        do name = "Place ${++names}" while (taken(name))
+        return name
+    }
+}
+
+/** People alone, with fakes for everything others build. Give [rules] by the mode they are for. */
+internal class Village(val s: SimState, vararg rules: Pair<Mode, FakeRule>, val ctx: SimContext = s.mapContext()) {
+    val parts = FakeParts()
+    val rules = rules.toMap()
+    val behaviour = BehaviourSystem(this.rules, parts)
+
+    /** One day of choosing, as `Simulation.step` would run it. Nobody's needs rise unless [each] does that. */
+    fun days(count: Int = 1, each: (SimState) -> Unit = {}) = repeat(count) {
+        behaviour.update(s, ctx)
+        each(s)
+        s.tick++
+    }
+
+    fun rule(mode: Mode): FakeRule = rules.getValue(mode)
+}
+
+/** Sets what they are about to do. A slot plans anew only when `slot % 3 == tick % 3`, so start at tick 1 with slot 0. */
+fun Humans.busy(slot: Int, purpose: Purpose, action: String? = null, target: TileIndex) {
+    this.purpose[slot] = purpose.ordinal.toByte()
+    this.action[slot] = action?.let { action(it).index.toShort() } ?: -1
+    this.target[slot] = target
+}
+
+/** Purposes a person is content with, so that a test can look at the others: a home, a full store, water and health. */
+fun SimState.contentTown(home: TileIndex, food: Float = 10_000f): Settlement {
+    build(SiteType.HOUSE, home)
+    return town(home, food).also { it.stock[Good.TOOLS.ordinal] = 1_000f }
+}
