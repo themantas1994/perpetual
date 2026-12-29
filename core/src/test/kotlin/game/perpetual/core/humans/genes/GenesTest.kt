@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 class GenesTest {
     private fun genesOf(trait: Float, maxAge: Float = 120f, look: Float = 0.5f, oxygenMin: Float = 3f): Genes = Genes(
@@ -15,6 +16,24 @@ class GenesTest {
         looks = FloatArray(6) { look },
         maxAgeYears = maxAge,
         tolerance = floatArrayOf(3.5f, 8.5f, oxygenMin, 3f, 3f),
+    )
+
+    /**
+     * Two parents well away from the founders' means (traits 0.5, age 120, tolerances 3.5, 8.5, 3, 3, 3), so that a child
+     * which is drawn fresh, or copies one parent, fails the average checks below. Ages are 126 and 122: with the clamp at 132,
+     * a pair averaging near 128 would shift the child average by more than the 0.05 being checked.
+     */
+    private val parentA = Genes(
+        traits = FloatArray(8) { 0.9f },
+        looks = FloatArray(6) { 0.9f },
+        maxAgeYears = 126f,
+        tolerance = floatArrayOf(4.0f, 9.5f, 3f, 1.0f, 5.0f),
+    )
+    private val parentB = Genes(
+        traits = FloatArray(8) { 0.7f },
+        looks = FloatArray(6) { 0.7f },
+        maxAgeYears = 122f,
+        tolerance = floatArrayOf(4.4f, 9.1f, 3f, 1.6f, 5.6f),
     )
 
     /** T-HUM-1, founders: 10,000 draws keep the maximum age in 108 to 132 and the traits and looks in 0 to 1. */
@@ -32,17 +51,42 @@ class GenesTest {
         }
     }
 
-    /** The founders' tolerances start at the values of spec 4.2, each moved by normal(0, 0.1). */
+    /**
+     * Founders' traits and looks are normal(0.5, 0.15) and maximum age is normal(120, 5) clamped to 108 to 132. The clamp
+     * removes about 0.2 % of the age tail on each side, so the expected spread is 4.93, not 5 (5 × sqrt(0.9705)).
+     */
     @Test
-    fun `founder tolerances average to their starting values`() {
+    fun `10,000 founders have traits and looks averaging 0_5 with spread 0_15, and ages averaging 120 with spread 4_93`() {
+        val rng = createRng(seed = 22, stream = Stream.LIFECYCLE)
+        val n = 50_000
+        val traitValues = DoubleArray(n * 14)
+        val ageValues = DoubleArray(n)
+        repeat(n) { i ->
+            val genes = randomGenes(rng)
+            for (j in 0 until 8) traitValues[i * 14 + j] = genes.traits[j].toDouble()
+            for (j in 0 until 6) traitValues[i * 14 + 8 + j] = genes.looks[j].toDouble()
+            ageValues[i] = genes.maxAgeYears.toDouble()
+        }
+        assertTrue(abs(traitValues.average() - 0.5) < 0.01, "trait and look mean ${traitValues.average()}")
+        assertTrue(abs(spread(traitValues) - 0.15) < 0.01, "trait and look spread ${spread(traitValues)}")
+        assertTrue(abs(ageValues.average() - 120.0) < 0.1, "age mean ${ageValues.average()}")
+        assertTrue(abs(spread(ageValues) - 4.93) < 0.15, "age spread ${spread(ageValues)}")
+    }
+
+    /** The founders' tolerances start at the values of spec 4.2. Oxygen minimum is exactly 3 and is not drawn (ruling). */
+    @Test
+    fun `founder tolerances average to their starting values, and oxygen minimum is exactly 3`() {
         val rng = createRng(seed = 14, stream = Stream.LIFECYCLE)
         val start = doubleArrayOf(3.5, 8.5, 3.0, 3.0, 3.0)
         val sums = DoubleArray(5)
         repeat(10_000) {
             val tolerance = randomGenes(rng).tolerance
+            assertEquals(3f, tolerance[Tol.OXYGEN_MIN.ordinal])
             for (i in 0 until 5) sums[i] += tolerance[i]
         }
-        for (i in 0 until 5) assertTrue(abs(sums[i] / 10_000 - start[i]) < 0.01, "tolerance $i averages ${sums[i] / 10_000}")
+        for (i in listOf(Tol.WARMTH_MIN.ordinal, Tol.WARMTH_MAX.ordinal, Tol.POISON_MAX.ordinal, Tol.SALT_MAX.ordinal)) {
+            assertTrue(abs(sums[i] / 10_000 - start[i]) < 0.01, "tolerance $i averages ${sums[i] / 10_000}")
+        }
     }
 
     /** T-HUM-2, genes: 10,000 people, no two with an equal gene set. */
@@ -67,39 +111,51 @@ class GenesTest {
         assertEquals(first.tolerance.toList(), second.tolerance.toList())
     }
 
-    /** T-HUM-1, children: the average child is within 0.05 of the parents' average, over 10,000 pairs. */
+    /**
+     * T-HUM-1, children, with fixed parents: the average child is within 0.05 of the parents' average for every trait, look,
+     * tolerance and the maximum age. A child drawn fresh (average 0.5, age 120) or a copy of one parent misses these.
+     */
     @Test
-    fun `10,000 children have traits and looks within 0_05 of their parents' average`() {
+    fun `children of fixed parents average within 0_05 of the parents' average`() {
         val rng = createRng(seed = 13, stream = Stream.LIFECYCLE)
+        val n = 50_000
         val traitSums = DoubleArray(8)
         val lookSums = DoubleArray(6)
-        repeat(10_000) {
-            val a = randomGenes(rng)
-            val b = randomGenes(rng)
-            val child = inheritGenes(a, b, rng)
-            for (i in 0 until 8) traitSums[i] += child.traits[i] - (a.traits[i] + b.traits[i]) / 2.0
-            for (i in 0 until 6) lookSums[i] += child.looks[i] - (a.looks[i] + b.looks[i]) / 2.0
+        val toleranceSums = DoubleArray(5)
+        var ageSum = 0.0
+        repeat(n) {
+            val child = inheritGenes(parentA, parentB, rng)
+            for (i in 0 until 8) traitSums[i] += child.traits[i]
+            for (i in 0 until 6) lookSums[i] += child.looks[i]
+            for (i in 0 until 5) toleranceSums[i] += child.tolerance[i]
+            ageSum += child.maxAgeYears
         }
-        traitSums.forEachIndexed { i, sum -> assertTrue(abs(sum / 10_000) <= 0.05, "trait $i differs by ${sum / 10_000}") }
-        lookSums.forEachIndexed { i, sum -> assertTrue(abs(sum / 10_000) <= 0.05, "look $i differs by ${sum / 10_000}") }
+        traitSums.forEachIndexed { i, sum -> assertTrue(abs(sum / n - 0.8) <= 0.05, "trait $i averages ${sum / n}") }
+        lookSums.forEachIndexed { i, sum -> assertTrue(abs(sum / n - 0.8) <= 0.05, "look $i averages ${sum / n}") }
+        val toleranceAverage = doubleArrayOf(4.2, 9.3, 3.0, 1.3, 5.3)
+        toleranceSums.forEachIndexed { i, sum ->
+            assertTrue(abs(sum / n - toleranceAverage[i]) <= 0.05, "tolerance $i averages ${sum / n}")
+        }
+        assertTrue(abs(ageSum / n - 124.0) <= 0.05, "age averages ${ageSum / n}")
     }
 
-    /** The child's maximum age is the parents' average with normal(0, 3) added, clamped to 108 to 132. */
+    /** Spec 4.2: child traits and looks are the average plus normal(0, 0.08); tolerances plus normal(0, 0.05); age plus normal(0, 3). */
     @Test
-    fun `a child's maximum age is near the parents' average and stays 108 to 132`() {
-        val rng = createRng(seed = 15, stream = Stream.LIFECYCLE)
-        val a = genesOf(trait = 0.5f, maxAge = 120f)
-        val b = genesOf(trait = 0.5f, maxAge = 120f)
-        var total = 0.0
-        repeat(10_000) {
-            val child = inheritGenes(a, b, rng)
-            assertTrue(child.maxAgeYears in 108f..132f, "maximum age ${child.maxAgeYears}")
-            total += child.maxAgeYears
+    fun `children of fixed parents spread as their rule says`() {
+        val rng = createRng(seed = 18, stream = Stream.LIFECYCLE)
+        val n = 50_000
+        val traits = DoubleArray(n)
+        val ages = DoubleArray(n)
+        repeat(n) { i ->
+            val child = inheritGenes(parentA, parentB, rng)
+            traits[i] = child.traits[0].toDouble()
+            ages[i] = child.maxAgeYears.toDouble()
         }
-        assertTrue(abs(total / 10_000 - 120.0) < 0.1, "average maximum age ${total / 10_000}")
+        assertTrue(abs(spread(traits) - 0.08) < 0.01, "trait spread ${spread(traits)}")
+        assertTrue(abs(spread(ages) - 3.0) < 0.15, "age spread ${spread(ages)}")
     }
 
-    /** Parents at the edges of their ranges: the child is still inside them. */
+    /** The child's traits are kept in 0 to 1, its maximum age in 108 to 132, with parents at the edges. */
     @Test
     fun `children of parents at the edges stay inside their ranges`() {
         val rng = createRng(seed = 16, stream = Stream.LIFECYCLE)
@@ -164,5 +220,11 @@ class GenesTest {
     @Test
     fun `appearance keys need exactly six looks`() {
         assertThrows(IllegalArgumentException::class.java) { appearanceKeys(FloatArray(5) { 0.5f }) }
+    }
+
+    /** Population standard deviation. */
+    private fun spread(values: DoubleArray): Double {
+        val mean = values.average()
+        return sqrt(values.sumOf { (it - mean) * (it - mean) } / values.size)
     }
 }

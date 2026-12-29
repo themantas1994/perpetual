@@ -1,18 +1,18 @@
 {
   "openings": [
-    "ar", "bel", "cor", "dam", "esh", "fen", "gal", "hiv", "ith", "jor",
-    "kel", "lum", "mor", "nel", "oru", "pim", "quo", "rad", "sil", "tor",
-    "ulm", "vex", "wen", "xo", "yar", "zen", "ab", "ebo", "ilo", "ume",
-    "ysa", "kal", "tam", "ren", "sho", "dro", "fai", "gwe", "hal", "ora"
+    "bar", "bel", "cor", "dam", "fen", "gal", "hiv", "kel", "lum", "mor",
+    "nel", "orn", "pim", "rad", "sil", "tor", "ulm", "vex", "wen", "zan",
+    "ab", "ek", "ilk", "om", "usk", "bim", "dro", "fal", "gom", "hal",
+    "kar", "lev", "mir", "nor", "pel", "ran", "sor", "tev", "vul", "xan"
   ],
   "middles": [
     "ba", "de", "ki", "lo", "mu", "ne", "ri", "sa", "to", "vu",
-    "wa", "xe", "yo", "zi", "ka", "pe", "ru", "si", "ta", "ve",
-    "ho", "ga", "du", "fe", "je", "ly", "mo", "no", "ro", "te"
+    "wa", "xe", "zi", "ka", "pe", "ru", "si", "ta", "ve", "ho",
+    "ga", "du", "fe", "ke", "mo", "no", "ro", "te", "bo", "lu"
   ],
   "endings": [
-    "a", "en", "is", "ol", "um", "ara", "eth", "ix", "or", "ua",
-    "wen", "ysh", "ina", "dor", "ek", "ash", "ima", "ul", "ev", "orn",
-    "isa", "ame", "onn", "yr", "eka", "ith", "ula", "ob", "ume", "ene"
+    "a", "en", "is", "ol", "um", "ar", "eth", "ix", "or", "an",
+    "wen", "ath", "in", "dor", "ek", "ul", "ev", "orn", "ist", "am",
+    "onn", "ir", "eld", "ith", "lak", "ob", "mon", "ent", "zar", "ven"
   ]
 }
