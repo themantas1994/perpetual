@@ -77,9 +77,9 @@ internal fun createHuman(
 }
 
 /**
- * Ends a life (spec 4.12). A child on the way is born or lost first (4.11), a Perpetual's soul is saved while the body is still
- * there, and the mind of an ordinary person is forgotten. During a tick only `LifecycleSystem` may call this, because it moves
- * slots. Nothing happens if [id] is not alive.
+ * Ends a life (spec 4.12). A child on the way is born or lost first (4.11), and a Perpetual's soul is saved while the body is
+ * still there. The mind stays: `MemorySystem` reads the bonds of the dead and removes it. During a tick only `LifecycleSystem`
+ * may call this, because it moves slots. Nothing happens if [id] is not alive.
  */
 fun kill(s: SimState, id: Int, cause: DeathCause, ctx: SimContext): Unit = kill(s, id, cause, ctx, RealCalls)
 
@@ -103,7 +103,6 @@ internal fun kill(s: SimState, id: Int, cause: DeathCause, ctx: SimContext, call
         actorName = name,
         keep = soul >= 0 || id in s.pins,
     )
-    s.minds.remove(id)
     h.remove(h.slotOf(id))
     seenBy(s, tile)
     if (h.count == 0) ctx.events += SimEvent(s.tick, EventKind.WORLD_EMPTY, keep = true)

@@ -15,7 +15,7 @@ class KillTest {
     private fun kill(id: Int, cause: DeathCause = DeathCause.GOD) = kill(s, id, cause, life.ctx, calls)
 
     @Test
-    fun `a death is told, the mind forgotten and the body removed`() {
+    fun `a death is told and the body removed, and the mind stays for the memory system`() {
         val id = s.person()
         val other = s.person()
         kill(id, DeathCause.ACCIDENT)
@@ -27,7 +27,8 @@ class KillTest {
         assertEquals("Person $id", e.actorName)
         assertEquals(false, e.keep)
         assertEquals(-1, s.humans.slotOf(id))
-        assertTrue(id !in s.minds && other in s.minds)
+        // `MemorySystem` still needs the bonds of the dead, and removes the mind after it has read them
+        assertTrue(id in s.minds && other in s.minds)
         assertEquals(1, s.humans.count)
     }
 
