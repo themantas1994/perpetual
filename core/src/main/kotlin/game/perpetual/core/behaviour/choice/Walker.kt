@@ -174,7 +174,7 @@ internal class Walker(private val parts: OtherParts) {
         while (steps < route.size && days < 1f) {
             var best = -1
             var furthest = nearness(here, danger)
-            forNeighbours(here) { next ->
+            forTilesNear(side, here, 1) { next ->
                 val away = nearness(next, danger)
                 if (away > furthest && isWay(s, here, next)) {
                     furthest = away
@@ -337,7 +337,7 @@ internal class Walker(private val parts: OtherParts) {
                 if (++depth == detour) break
             }
             val here = queue[next++]
-            forNeighbours(here) { t ->
+            forTilesNear(side, here, 1) { t ->
                 if (!complete && seen[t] != search && isWay(s, here, t)) {
                     seen[t] = search
                     before[t] = here
@@ -385,14 +385,6 @@ internal class Walker(private val parts: OtherParts) {
         val dx = StrictMath.abs(a % side - b % side)
         val dy = StrictMath.abs(a / side - b / side)
         return maxOf(dx, dy) * 1024 + dx + dy
-    }
-
-    private inline fun forNeighbours(t: TileIndex, action: (TileIndex) -> Unit) {
-        val x = t % side
-        val y = t / side
-        for (ny in maxOf(0, y - 1)..minOf(side - 1, y + 1)) {
-            for (nx in maxOf(0, x - 1)..minOf(side - 1, x + 1)) if (nx != x || ny != y) action(ny * side + nx)
-        }
     }
 
     private companion object {

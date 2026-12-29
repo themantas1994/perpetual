@@ -12,7 +12,13 @@ import game.perpetual.core.world.poisonAt
 internal class SiteSearch(private val walker: Walker) {
     /** By tile: the number of the last search that got there on foot. */
     private var reached = IntArray(0)
+
+    /** By tile that was reached: how many tiles without water lie behind whoever comes there. */
+    private var dryTiles = IntArray(0)
+
+    /** The tiles from which to go on, in a ring, and whether a tile is in it. */
     private var queue = IntArray(0)
+    private var isQueued = BooleanArray(0)
     private var search = 0
     private val ground = HomeGround()
 
@@ -26,10 +32,9 @@ internal class SiteSearch(private val walker: Walker) {
      * more than [least]. The way there has no more than [mostDry] tiles on end without water.
      */
     fun beyond(s: SimState, ctx: SimContext, from: TileIndex, least: Float = 0f, mostDry: Int = SettlementRates.DRY_TILES): TileIndex {
-        walkAround(s, from)
         // Those who leave water behind need more of it on the way. Those who have none cannot be choosers
-        val isWet = ctx.resources.distance(ResourceTag.FRESH_WATER, from) <= BehaviourRates.WATER_RANGE
-        val limit = if (isWet) mostDry else Int.MAX_VALUE
+        val limit = if (isWet(ctx, from)) mostDry else Int.MAX_VALUE
+        walkAround(s, ctx, from, limit)
         val side = s.world.side
         val range = SettlementRates.FURTHEST_SITE
         var found = 0
@@ -39,7 +44,7 @@ internal class SiteSearch(private val walker: Walker) {
                 val t = y * side + x
                 val away = distance(side, from, t)
                 if (away < SettlementRates.NEAREST_SITE || reached[t] != search || !isFree(s, t, from)) continue
-                if (ctx.resources.distance(ResourceTag.FRESH_WATER, t) > BehaviourRates.WATER_RANGE) continue
+                if (!isWet(ctx, t)) continue
                 add(s, found++, t, conditions(s, ctx, t) * (1 - SettlementRates.FAR_LOSS * away / range))
             }
         }
@@ -50,11 +55,14 @@ internal class SiteSearch(private val walker: Walker) {
     /**
      * The best of the first [found] places. The first look counted all food nearby; the few that did best are looked at again for what
      * can be gathered there on foot. -1 if none passes the [test] and is worth more than [least].
+     *
+     * A place that fails the test is not one of those few, or eight good places that nobody can walk to would hide all others.
      */
     private inline fun bestOf(s: SimState, ctx: SimContext, found: Int, least: Float, test: (TileIndex) -> Boolean): TileIndex {
         var best = -1
         var most = least
-        repeat(SettlementRates.SITES_TRIED) {
+        var tried = 0
+        repeat(SettlementRates.WAYS_TRIED) {
             var next = -1
             for (i in 0 until found) if (values[i] > 0f && (next < 0 || values[i] > values[next])) next = i
             if (next < 0) return best
@@ -62,10 +70,12 @@ internal class SiteSearch(private val walker: Walker) {
             // Even where nothing grows people have to be somewhere
             val value = (1 + gathered(s, place)) * factors[next]
             values[next] = 0f
-            if (value > most && test(place)) {
+            if (value > most) {
+                if (!test(place)) return@repeat
                 most = value
                 best = place
             }
+            if (++tried == SettlementRates.SITES_TRIED) return best
         }
         return best
     }
@@ -75,7 +85,7 @@ internal class SiteSearch(private val walker: Walker) {
         var found = 0
         forTilesNear(s.world.side, from, range) { t ->
             if (isGround(s, t) && found < MOST_PLACES) {
-                val wet = ctx.resources.distance(ResourceTag.FRESH_WATER, t) <= BehaviourRates.WATER_RANGE
+                val wet = isWet(ctx, t)
                 add(s, found++, t, conditions(s, ctx, t) * if (wet) WATER_WORTH else 1f)
             }
         }
@@ -169,25 +179,43 @@ internal class SiteSearch(private val walker: Walker) {
             poisonAt(s, t) <= SettlementRates.POISON_LIMIT
     }
 
-    /** Marks all land that is joined to [from] within 40 tiles of it. */
-    private fun walkAround(s: SimState, from: TileIndex) {
+    private fun isWet(ctx: SimContext, t: TileIndex): Boolean =
+        ctx.resources.distance(ResourceTag.FRESH_WATER, t) <= BehaviourRates.WATER_RANGE
+
+    /**
+     * Marks all land within 40 tiles of [from] that is joined to it by a way with no more than [mostDry] tiles on end without water.
+     * Rich land behind a desert would otherwise take all the tries, and people would starve beside a poorer place that they can reach.
+     */
+    private fun walkAround(s: SimState, ctx: SimContext, from: TileIndex, mostDry: Int) {
         val side = s.world.side
         if (reached.size != side * side) {
             reached = IntArray(side * side)
+            dryTiles = IntArray(side * side)
             queue = IntArray(side * side)
+            isQueued = BooleanArray(side * side)
             search = 0
         }
         search++
         reached[from] = search
+        dryTiles[from] = 0
         queue[0] = from
         var next = 0
-        var met = 1
-        while (next < met) {
-            val here = queue[next++]
+        var waiting = 1
+        while (waiting > 0) {
+            val here = queue[next]
+            next = (next + 1) % queue.size
+            waiting--
+            isQueued[here] = false
             forTilesNear(side, here, 1) { t ->
-                if (reached[t] != search && isStepOnFoot(s, here, t) && distance(side, from, t) <= SettlementRates.FURTHEST_SITE) {
-                    reached[t] = search
-                    queue[met++] = t
+                if (distance(side, from, t) > SettlementRates.FURTHEST_SITE || !isStepOnFoot(s, here, t)) return@forTilesNear
+                val dry = if (isWet(ctx, t)) 0 else dryTiles[here] + 1
+                // A tile is looked at again if a way with more water leads there
+                if (dry > mostDry || (reached[t] == search && dryTiles[t] <= dry)) return@forTilesNear
+                reached[t] = search
+                dryTiles[t] = dry
+                if (!isQueued[t]) {
+                    isQueued[t] = true
+                    queue[(next + waiting++) % queue.size] = t
                 }
             }
         }

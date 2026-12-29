@@ -55,6 +55,9 @@ object SettlementRates {
     // What makes a good place
     const val SITE_STEP = 4
     const val SITES_TRIED = 8
+
+    /** So many places at most are looked at, those that nobody can walk to included. */
+    const val WAYS_TRIED = 40
     const val WOOD_GAIN = 0.2f
     const val STONE_GAIN = 0.2f
     const val FAR_LOSS = 0.6f

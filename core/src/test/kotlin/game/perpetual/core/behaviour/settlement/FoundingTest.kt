@@ -328,6 +328,40 @@ class FoundingTest {
     }
 
     @Test
+    fun `rich land behind a desert does not hide the poorer place that people can walk to`() {
+        val s = peopleState(96)
+        val plant = s.addPlant(edible = 8f)
+        // Water reaches 5 tiles: up to 15, from 17 to 27, and after 14 dry tiles from 42 on, where there are many good places
+        s.flow(s.addBody(), s.tile(10, 47), s.tile(22, 47))
+        val river = s.addBody()
+        for (y in 20..76) s.flow(river, s.tile(47, y))
+        for (y in 42..52) for (x in 18..26) if (s.world.water[s.tile(x, y)].toInt() == 0) s.grow(plant, s.tile(x, y), 50)
+        for (y in 15..80) for (x in 42..52) if (s.world.water[s.tile(x, y)].toInt() == 0) s.grow(plant, s.tile(x, y), 90)
+        val town = s.town(s.tile(10, 48))
+        town.hungryDays = 10
+        repeat(5) { s.person(town.home, town) { slot -> need(slot, Need.HUNGER, 80f) } }
+        Towns(s).days(10)
+        assertTrue(town.home % 96 in 17..27, "${town.home % 96}, ${town.home / 96}")
+    }
+
+    @Test
+    fun `rich land round a long bay does not hide the poorer place on this side`() {
+        val s = peopleState(128)
+        val plant = s.addPlant(edible = 8f)
+        // The way round the river is longer than anyone looks, though there is one, with water all along it
+        val river = s.addBody()
+        for (y in 28 until 128) s.flow(river, s.tile(60, y))
+        for (y in 20..108) for (x in 62..72) s.grow(plant, s.tile(x, y), 90)
+        for (y in 58..70) for (x in 40..50) s.grow(plant, s.tile(x, y), 50)
+        s.flow(river, s.tile(45, 64))
+        val town = s.town(s.tile(56, 64))
+        town.hungryDays = 10
+        repeat(5) { s.person(town.home, town) { slot -> need(slot, Need.HUNGER, 80f) } }
+        Towns(s).days(10)
+        assertTrue(town.home % 128 in 35..50, "${town.home % 128}, ${town.home / 128}")
+    }
+
+    @Test
     fun `a move of more than 20 tiles is a journey for all`() {
         val s = peopleState(96)
         s.meadow(5)

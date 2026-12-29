@@ -6,12 +6,12 @@ import game.perpetual.core.contracts.Mode
 import game.perpetual.core.contracts.Need
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
-import game.perpetual.core.contracts.SiteType
-import game.perpetual.core.contracts.Stream
 import game.perpetual.core.contracts.TileIndex
-import game.perpetual.core.contracts.WorldSpec
+import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.engine.SpeedGate
 import game.perpetual.core.engine.createRng
+import game.perpetual.core.contracts.Stream
+import game.perpetual.core.contracts.WorldSpec
 import game.perpetual.core.fixtures.defaultAir
 import game.perpetual.core.world.addAnimal
 import game.perpetual.core.world.addAnimalSpecies
