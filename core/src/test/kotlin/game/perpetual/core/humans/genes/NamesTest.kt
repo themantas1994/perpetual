@@ -16,10 +16,26 @@ class NamesTest {
         return Json.parseToJsonElement(file).jsonObject.getValue(key).jsonArray.map { it.jsonPrimitive.content }
     }
 
-    /** Fragments that must not appear in any name made from the lists, checked against every combination. */
+    /**
+     * Fragments that must not appear in any name made from the lists, checked against every combination. They cover slurs,
+     * crude words, words that spell out a word in the lists' joins, diseases and well-known fictional names.
+     */
     private val unfortunate = listOf(
         "shit", "fuck", "cunt", "cock", "dick", "pussy", "bitch", "whore", "slut", "nigg", "fag", "kike", "spic", "chink",
-        "wop", "jew", "rape", "retard", "twat", "bastard", "dyke", "tit", "cum", "anal", "sho", "nazi", "hitler",
+        "wop", "jew", "rape", "retard", "twat", "bastard", "dyke", "tit", "cum", "anal", "sho", "nazi", "hitler", "abo",
+        "boob", "moron", "drool", "mordor", "pimp", "noob", "homo", "loon", "tool", "hiv", "sex", "porn", "piss", "turd",
+        "crap", "dong", "butt", "fart", "poop", "bum", "anus", "tits", "pox", "plague", "polio", "cholera", "rabies",
+        "leprosy", "lepra", "malaria", "scurvy", "measles", "mumps", "typhus", "tetanus", "herpes", "syphilis", "ebola",
+        "smallpox", "gout", "gandalf", "frodo", "bilbo", "sauron", "gollum", "gondor", "aragorn", "legolas", "elrond",
+        "arwen", "gimli", "voldemort", "hermione", "dumbledore", "snape", "hogwarts", "dracula", "batman", "superman",
+        "spock", "klingon", "vulcan", "tatooine", "pikachu", "mario", "zelda", "shire", "hobbit", "tolkien", "potter",
+        "hagrid", "nazgul", "skywalker", "kenobi", "chewbacca", "tardis", "dalek", "cyberman", "sephiroth", "bowser",
+        "goku", "naruto", "kirby", "sonic", "luigi", "kirk", "picard",
+    )
+
+    /** Short fictional and mythological names, which must not be a whole name (a fragment would catch too many ordinary names). */
+    private val wholeNames = listOf(
+        "ron", "luke", "leia", "yoda", "vader", "harry", "frodo", "link", "hermes", "zeus", "thor", "loki", "odin", "ares", "ra",
     )
 
     @Test
@@ -47,7 +63,7 @@ class NamesTest {
 
     /** Every name the lists can make (2-part and 3-part), checked against the fragments above. */
     @Test
-    fun `no name the lists can make contains an unfortunate fragment`() {
+    fun `no name the lists can make is crude, a fictional name or has doubled vowels`() {
         val openings = part("openings")
         val middles = part("middles")
         val endings = part("endings")
@@ -55,19 +71,23 @@ class NamesTest {
         var checked = 0
         for (o in openings) {
             for (e in endings) {
-                if (hasUnfortunate(o + e)) bad.add(o + e)
+                if (isBad(o + e)) bad.add(o + e)
                 checked++
                 for (m in middles) {
-                    if (hasUnfortunate(o + m + e)) bad.add(o + m + e)
+                    if (isBad(o + m + e)) bad.add(o + m + e)
                     checked++
                 }
             }
         }
         assertEquals(40 * 30 + 40 * 30 * 30, checked)
-        assertEquals(emptyList<String>(), bad, "names with an unfortunate fragment")
+        assertEquals(emptyList<String>(), bad, "names that are crude, fictional, or have doubled vowels")
     }
 
-    private fun hasUnfortunate(name: String): Boolean = unfortunate.any { name.contains(it) }
+    /** A name is bad if it has an unfortunate fragment, is a short fictional name, or has two vowels in a row (such as "Falriir"). */
+    private fun isBad(name: String): Boolean {
+        val lower = name.lowercase()
+        return unfortunate.any { lower.contains(it) } || lower in wholeNames || Regex("[aeiou]{2}").containsMatchIn(lower)
+    }
 
     /** A name is an opening with an ending, or an opening, a middle and an ending. */
     @Test

@@ -1,7 +1,7 @@
 {
   "openings": [
-    "bar", "bel", "cor", "dam", "fen", "gal", "hiv", "kel", "lum", "mor",
-    "nel", "orn", "pim", "rad", "sil", "tor", "ulm", "vex", "wen", "zan",
+    "bar", "bel", "cor", "dam", "fen", "gal", "vid", "kel", "lum", "mor",
+    "nel", "orn", "pil", "rad", "sil", "tor", "ulm", "vex", "wen", "zan",
     "ab", "ek", "ilk", "om", "usk", "bim", "dro", "fal", "gom", "hal",
     "kar", "lev", "mir", "nor", "pel", "ran", "sor", "tev", "vul", "xan"
   ],
@@ -11,8 +11,8 @@
     "ga", "du", "fe", "ke", "mo", "no", "ro", "te", "bo", "lu"
   ],
   "endings": [
-    "a", "en", "is", "ol", "um", "ar", "eth", "ix", "or", "an",
-    "wen", "ath", "in", "dor", "ek", "ul", "ev", "orn", "ist", "am",
-    "onn", "ir", "eld", "ith", "lak", "ob", "mon", "ent", "zar", "ven"
+    "dan", "rel", "sin", "lor", "nim", "ris", "tar", "vok", "gar", "mel",
+    "bis", "kon", "rak", "sel", "tul", "van", "zed", "fir", "hen", "rik",
+    "dun", "pol", "wis", "gan", "tre", "nos", "rav", "lat", "vem", "bro"
   ]
 }
