@@ -223,7 +223,14 @@ One per tile. `siteType`: 0 none, 1 hut, 2 house, 3 stone house, 4 concrete hous
 ## 4.10 Relationships and families
 Each person keeps up to 16 bonds: other id, kind (`PARENT, CHILD, PARTNER, FRIEND, RIVAL`), strength −100 to 100. Family bonds start at 60 and are never dropped for weaker ones. Living in the same settlement moves a bond by `+0.1 × sociability` a day with chance encounters; a dispute −15; teaching +5; healing +10; sharing in famine +8.
 
-**Partners:** two adults (18+), opposite sex, not parent and child, nor siblings, nor half-siblings; bond above 40; neither partnered. Chance 1% per day. Death ends it; a quarrel below −20 ends it. The model covers couples who can have children; other relationships are friend bonds.
+A bond is held by both people with the same strength. When one loses it, both lose it. When all 16 bonds of a parent are family or partner bonds, a newborn gets no bond with that parent.
+
+**Turns.** Drift, chance encounters and partnerships are worked out every 8th tick, with 8 days of effect. A settlement has its turn when `settlement id % 8 == tick % 8`, all its members together; a person without a settlement when `human id % 8 == tick % 8`. On a turn, in this order:
+1. each member has one chance encounter with another member, with chance 0.8 (T); it makes a friend bond of strength 0 if there is none and there is room;
+2. each bond between two members moves by `0.8 × the average sociability of the two`;
+3. each woman who may take a partner rolls once, with chance `1 − 0.99^8 = 0.0772553`, for each man she may partner with, in the order of her bonds, until one succeeds. Only the woman's turn rolls.
+
+**Partners:** two adults (18+), opposite sex, not parent and child, nor siblings, nor half-siblings; bond above 40; neither partnered. Chance 1% per day. Death ends it; a change that takes the bond below −20 ends it at once, and it becomes a friend bond. The model covers couples who can have children; other relationships are friend bonds.
 
 ## 4.11 Birth
 - **Who:** partnered or bonded pairs in the same settlement; both at least 18, the woman at most 45; not pregnant; youngest child over 2, or chance × 0.1.
@@ -296,7 +303,12 @@ A memory: tick, kind, other id, tile, tag, feeling −100 to 100, weight 0–100
 | RECORD_LOST, KNOWLEDGE_LOST | 40 | −30 |
 | PARTNERED | 70 | +60 |
 
-Ordinary people: weight falls by `3 × (1.5 − memory)` per year, except weight 90+. At most 100 are kept; the lightest go first. Perpetuals: no fading, no limit.
+The memory of a witnessed death has the `DeathCause` name as its tag ("I saw Ona die of hunger"). The memory of a bonded person's death has `<BondKind>:<DeathCause>`, for example `CHILD:HUNGER` ("My child Ona died of hunger"); the bond kind says what the dead person was to the one who remembers. The DEATH event itself keeps the plain cause. In `Row.Story` for a memory the tag is passed on unchanged.
+
+RECORD_LOST and KNOWLEDGE_LOST are remembered by the living people in the same block as the event's tile. RECORD_LOST always has the record's tile. KNOWLEDGE_LOST has the tile of the record when the node went with its last record, else −1, and then nobody has a memory of it: the DEATH of the last holder is what people remember.
+
+Ordinary people: weight falls by `3 × (1.5 − memory)` once a year, when `tick − bornTick` is a multiple of 365, except weight 90+. At most 100 are kept; the lightest go first. Perpetuals: no fading, no limit.
+The limit of 100 and the fading apply only to people without a soul. If a person loses their soul (`SetPerpetual` off), the limit applies from their next new memory and fading from the next year.
 `JOURNEY`: on reaching a target over 20 tiles from the settlement's home, or when the settlement moves that far.
 Memories change behaviour: a place with total feeling below −100 is avoided as a target; above +100 preferred.
 Text is built by the app from the kind and its values, in simple sentences: "Year 212, spring. My daughter Ireka was born by the east river."
