@@ -16,9 +16,13 @@ internal fun mindOf(s: SimState, id: Int): Mind = s.minds.getOrPut(id) { Mind(Ar
 fun remember(s: SimState, human: Int, m: Memory) {
     val slot = s.humans.slotOf(human)
     if (slot < 0) return
-    val list = mindOf(s, human).memories
-    list.add(m)
-    if (s.humans.soul[slot] < 0) keepLimit(list, Limits.ORDINARY_MEMORIES)
+    keep(mindOf(s, human), s.humans.soul[slot], m)
+}
+
+/** [remember] with the mind already looked up: [mind] and [soul] are those of a living person. */
+internal fun keep(mind: Mind, soul: Int, m: Memory) {
+    mind.memories.add(m)
+    if (soul < 0) keepLimit(mind.memories, Limits.ORDINARY_MEMORIES)
 }
 
 /** The total feeling of a person's memories of a tile (spec 4.15). Weights do not count. 0 when there are none. */

@@ -5,12 +5,6 @@ import kotlin.math.roundToInt
 
 /** Tunables of memories and bonds (spec 4.10, 4.15). Numbers from the spec are fixed; the others are starting values. */
 object MemoryRates {
-    /**
-     * Memories a soul keeps; the lightest go first. Row B8 of spec 15.3. Spec 4.15 says Perpetuals have no limit; the report
-     * asks the overseer which one holds.
-     */
-    const val SOUL_MEMORIES = 1_000
-
     /** A memory of at least this weight does not fade (4.15). */
     const val FADE_EXEMPT_WEIGHT = 90f
 
@@ -24,17 +18,20 @@ object MemoryRates {
     /** Strength of a new family bond (4.10). */
     const val FAMILY_BOND = 60f
 
-    /** A bond with a settlement mate grows by this times the average sociability of the two, each day (4.10). */
-    const val DRIFT_PER_SOCIABILITY = 0.1f
+    /** Drift, chance encounters and partnerships are worked out for each person once in this many ticks (4.10). */
+    const val TURN_DAYS = 8
 
-    /** Chance a day that a person has a chance encounter with someone in their settlement (T). */
-    const val ENCOUNTER_CHANCE = 0.1f
+    /** A bond with a settlement mate grows by this times the average sociability of the two, each turn (4.10). */
+    const val DRIFT_PER_SOCIABILITY = 0.8f
+
+    /** Chance each turn that a person has a chance encounter with someone in their settlement (T). */
+    const val ENCOUNTER_CHANCE = 0.8f
 
     /** Partners need a bond above this (4.10). */
     const val PARTNER_BOND = 40f
 
-    /** Chance a day that an eligible pair become partners (4.10). */
-    const val PARTNER_CHANCE = 0.01f
+    /** Chance each turn that an eligible pair become partners: `1 - 0.99^8`, written out so that every device has this number. */
+    const val PARTNER_CHANCE = 0.0772553f
 
     /** A partnership ends when its bond falls below this (4.10). */
     const val QUARREL_BOND = -20f

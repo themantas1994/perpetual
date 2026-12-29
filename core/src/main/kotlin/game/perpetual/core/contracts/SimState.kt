@@ -19,7 +19,7 @@ class SimState(val spec: WorldSpec, val tree: TechTree) {
     val animals: Animals = Animals()
     val humans: Humans = Humans(tree.nodes.size, tree.actions.size)
 
-    /** By human id. Sort the ids before going through them. */
+    /** By human id: living people, and those who died since `MemorySystem` last ran. Sort the ids before going through them. */
     val minds: HashMap<Int, Mind> = HashMap()
     val souls: ArrayList<Soul> = ArrayList()
 

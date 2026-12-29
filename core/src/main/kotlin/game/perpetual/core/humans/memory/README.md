@@ -11,7 +11,8 @@ Memories and bonds: what people remember, who they are bonded to, partners, and 
 | Test with | `./gradlew :core:test` |
 
 ## Good to know
-- `MemorySystem` alone turns events into memories. Witnesses are people in the same block; for a disaster, people within its radius.
-- Ordinary people keep 100 memories, and the lightest go first. A living Perpetual keeps all of them. A soul keeps 1,000.
-- Bonds are kept in both directions. Each side changes its own entry by the same amount, so the two stay equal.
-- Each tick looks up every living person's `Mind` once. The lookups go through `SimState.minds`, which boxes an Int each time.
+- `MemorySystem` alone turns events into memories. Witnesses, and those who remember a lost record or lost knowledge, are the people in the same block; for a disaster, the people within its radius.
+- Ordinary people keep 100 memories, and the lightest go first; they fade once a year, on a day counted from their birth. A Perpetual, living or as a soul, keeps every memory with its weight.
+- A bond is held by both people with the same strength. Whatever adds, changes or drops one does it on both sides: use `changeBond`, never one list alone.
+- Drift, chance encounters and partnerships come in turns, every 8th tick with 8 days of effect: a whole settlement together, or one person with no settlement.
+- `kill` leaves the dead person's `Mind` in `SimState.minds`. `MemorySystem` reads their bonds, ends each one on the other side and then removes the mind. To ask whether someone is alive, use `humans.slotOf(id)`, never `minds`.

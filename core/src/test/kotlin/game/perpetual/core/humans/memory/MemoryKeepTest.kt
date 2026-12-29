@@ -61,24 +61,30 @@ class MemoryKeepTest {
     }
 
     @Test
-    fun `a soul keeps 1000 memories and the lightest go first`() {
+    fun `a soul with 1,500 memories keeps all of them, weights unchanged after a year`() {
         val state = makeState()
-        state.addSoul(800, List(1005) { memoryOf(it, weight = it.toFloat()) })
-        state.runMemory(1)
+        state.addSoul(800, List(1500) { memoryOf(it, weight = (it % 100).toFloat()) })
+        for (day in 1..365) state.runMemory(day)
 
         val kept = state.souls.single { it.id == 800 }.memories
-        assertEquals(1000, kept.size)
-        assertEquals(5f, kept.minOf { it.weight })
-        assertFalse(kept.any { it.weight < 5f })
+        assertEquals(1500, kept.size)
+        assertEquals(List(1500) { (it % 100).toFloat() }, kept.map { it.weight })
     }
 
     @Test
-    fun `a soul under 1000 memories keeps all of them`() {
+    fun `someone who has lost their soul is cut to 100 at their next new memory`() {
         val state = makeState()
-        state.addSoul(801, List(999) { memoryOf(it, weight = 1f) })
+        val id = state.person()
+        state.addSoul(801)
+        state.humans.soul[state.slot(id)] = 801
+        repeat(150) { remember(state, id, memoryOf(it, weight = 50f)) }
+        state.humans.soul[state.slot(id)] = -1
         state.runMemory(1)
+        assertEquals(150, state.minds.getValue(id).memories.size)
 
-        assertEquals(999, state.souls.single { it.id == 801 }.memories.size)
+        remember(state, id, memoryOf(150, weight = 60f))
+
+        assertEquals(100, state.minds.getValue(id).memories.size)
     }
 
     @Test
@@ -130,6 +136,33 @@ class MemoryKeepTest {
         remember(state, id, memoryOf(0, weight = 50f))
 
         state.runMemory(100)
+        assertEquals(50f, state.minds.getValue(id).memories.single().weight)
+    }
+
+    @Test
+    fun `memories fade once a year on the person's own day, counted from their birth`() {
+        val state = makeState()
+        val id = state.person()
+        state.humans.bornTick[state.slot(id)] = 100 - 30 * 365
+        remember(state, id, memoryOf(0, weight = 50f))
+
+        state.runMemory(365)
+        assertEquals(50f, state.minds.getValue(id).memories.single().weight)
+        state.runMemory(465)
+        assertEquals(47f, state.minds.getValue(id).memories.single().weight, 1e-4f)
+        state.runMemory(466)
+        assertEquals(47f, state.minds.getValue(id).memories.single().weight, 1e-4f)
+    }
+
+    @Test
+    fun `a newborn's memory does not fade on the day of birth`() {
+        val state = makeState()
+        state.tick = 730
+        val id = state.person(ageYears = 0)
+        remember(state, id, memoryOf(730, weight = 50f))
+
+        state.runMemory(730)
+
         assertEquals(50f, state.minds.getValue(id).memories.single().weight)
     }
 

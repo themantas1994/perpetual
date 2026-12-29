@@ -5,23 +5,39 @@ import game.perpetual.core.contracts.BondKind
 import game.perpetual.core.contracts.Mind
 import game.perpetual.core.contracts.SimState
 
+// Every bond is held by both people with the same strength (4.10). Whatever adds, changes or drops one does so on both sides.
+
 /**
- * Changes the bond between two living people in both directions. Makes a FRIEND bond if there is none, which needs room (4.10).
- * Nothing happens if either is not alive.
+ * Changes the bond between two living people in both directions. Makes a FRIEND bond if there is none, which needs room on both
+ * sides (4.10). Nothing happens if either is not alive.
  */
 fun changeBond(s: SimState, a: Int, b: Int, by: Float) {
     if (a == b || s.humans.slotOf(a) < 0 || s.humans.slotOf(b) < 0) return
-    meet(mindOf(s, a), mindOf(s, b), a, b, by)
+    meet(s, mindOf(s, a), mindOf(s, b), a, b, by)
 }
 
-/** [changeBond] between two minds already looked up: [ma] is the mind of [a], [mb] of [b]. Both people must be alive. */
-internal fun meet(ma: Mind, mb: Mind, a: Int, b: Int, by: Float) {
+/**
+ * [changeBond] between two minds already looked up: [ma] is the mind of [a], [mb] of [b]. Both people must be alive. A change that
+ * takes a partnership below [MemoryRates.QUARREL_BOND] ends it at once, and it becomes a friend bond.
+ */
+internal fun meet(s: SimState, ma: Mind, mb: Mind, a: Int, b: Int, by: Float) {
     val onA = bondIn(ma.bonds, b)
     val onB = bondIn(mb.bonds, a)
     val next = clampBond((onA?.strength ?: onB?.strength ?: 0f) + by)
     if ((onA == null && !canTake(ma.bonds, next, family = false)) || (onB == null && !canTake(mb.bonds, next, family = false))) return
-    if (onA == null) take(ma.bonds, b, BondKind.FRIEND, next) else onA.strength = next
-    if (onB == null) take(mb.bonds, a, BondKind.FRIEND, next) else onB.strength = next
+    val quarrel = next < MemoryRates.QUARREL_BOND && (onA?.kind == BondKind.PARTNER || onB?.kind == BondKind.PARTNER)
+    if (onA == null) {
+        addSide(s, ma, a, b, BondKind.FRIEND, next)
+    } else {
+        onA.strength = next
+        if (quarrel) onA.kind = BondKind.FRIEND
+    }
+    if (onB == null) {
+        addSide(s, mb, b, a, BondKind.FRIEND, next)
+    } else {
+        onB.strength = next
+        if (quarrel) onB.kind = BondKind.FRIEND
+    }
 }
 
 /** The strength of the bond from [a] to [b], 0 if there is none. */
@@ -31,30 +47,36 @@ fun bondBetween(s: SimState, a: Int, b: Int): Float {
 }
 
 /**
- * Makes or keeps a family bond between a parent and a child (4.10): kinds [parentSide] on the parent's side and [childSide] on the
- * child's, strength at least [MemoryRates.FAMILY_BOND]. A family bond takes room, dropping the weakest friend if it must. Nothing
- * happens if either is not alive.
+ * Makes or keeps a family bond between a parent, whose mind is [mp], and a child, whose mind is [mc] (4.10): kind [parentSide] on the
+ * parent's side and [childSide] on the child's, strength at least [MemoryRates.FAMILY_BOND]. A family bond takes room, dropping the
+ * weakest friend if it must. If either side has no room, neither gets the bond.
  */
-internal fun linkFamily(s: SimState, parent: Int, child: Int, parentSide: BondKind, childSide: BondKind) {
-    if (s.humans.slotOf(parent) < 0 || s.humans.slotOf(child) < 0) return
-    val mp = mindOf(s, parent)
-    val mc = mindOf(s, child)
+internal fun linkFamily(s: SimState, mp: Mind, mc: Mind, parent: Int, child: Int, parentSide: BondKind, childSide: BondKind) {
     val onP = bondIn(mp.bonds, child)
     val onC = bondIn(mc.bonds, parent)
     val start = MemoryRates.FAMILY_BOND
     if ((onP == null && !canTake(mp.bonds, start, family = true)) || (onC == null && !canTake(mc.bonds, start, family = true))) return
+    val strength = maxOf(start, onP?.strength ?: start, onC?.strength ?: start)
     if (onP == null) {
-        take(mp.bonds, child, parentSide, start)
+        addSide(s, mp, parent, child, parentSide, strength)
     } else {
         onP.kind = parentSide
-        onP.strength = maxOf(onP.strength, start)
+        onP.strength = strength
     }
     if (onC == null) {
-        take(mc.bonds, parent, childSide, start)
+        addSide(s, mc, child, parent, childSide, strength)
     } else {
         onC.kind = childSide
-        onC.strength = maxOf(onC.strength, start)
+        onC.strength = strength
     }
+}
+
+/** Adds [owner]'s side of a bond. A bond that is dropped to make room is removed from the other person as well. */
+private fun addSide(s: SimState, mind: Mind, owner: Int, other: Int, kind: BondKind, strength: Float) {
+    val dropped = take(mind.bonds, other, kind, strength)
+    if (dropped < 0) return
+    val theirs = s.minds[dropped]?.bonds ?: return
+    theirs.remove(bondIn(theirs, owner) ?: return)
 }
 
 /** The bond to [other] in this list, or null. */
@@ -71,10 +93,14 @@ internal fun canTake(bonds: List<Bond>, incoming: Float, family: Boolean): Boole
     return family || bonds[weakest].strength < incoming
 }
 
-/** Adds a bond, dropping the weakest friend or rival if the list is full. Only call it after [canTake] said yes. */
-internal fun take(bonds: ArrayList<Bond>, other: Int, kind: BondKind, strength: Float) {
-    if (bonds.size >= MemoryRates.BONDS_MAX) bonds.removeAt(weakestDroppable(bonds))
+/**
+ * Adds a bond to one list, dropping the weakest friend or rival if it is full. Only call it after [canTake] said yes. Returns the
+ * person whose bond was dropped, or -1.
+ */
+private fun take(bonds: ArrayList<Bond>, other: Int, kind: BondKind, strength: Float): Int {
+    val dropped = if (bonds.size >= MemoryRates.BONDS_MAX) bonds.removeAt(weakestDroppable(bonds)).other else -1
     bonds.add(Bond(other, kind, strength))
+    return dropped
 }
 
 /** The index of the weakest friend or rival (family and partner bonds are never dropped), the first one on a tie; -1 if none. */

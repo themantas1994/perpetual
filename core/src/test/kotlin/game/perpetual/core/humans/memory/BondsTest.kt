@@ -145,37 +145,93 @@ class BondsTest {
 
     @Test
     fun `partners are never made from same-sex, child, sibling, under-18, unbonded or bond-of-40 pairs`() {
+        for (seed in 1L..20L) {
+            val state = makeState()
+            val women = state.person(Sex.F)
+            val woman = state.person(Sex.F)
+            state.bond(women, woman, BondKind.FRIEND, 90f)
+
+            // 5 years old, so still under 18 at the end of the 3,000 days
+            val child = state.person(Sex.M, ageYears = 5)
+            val adult = state.person(Sex.F)
+            state.bond(adult, child, BondKind.FRIEND, 90f)
+
+            val mother = state.person(Sex.F)
+            val son = state.person(Sex.M)
+            state.humans.mother[state.slot(son)] = mother
+            state.bond(mother, son, BondKind.FRIEND, 90f)
+
+            val sibling1 = state.person(Sex.F)
+            val sibling2 = state.person(Sex.M)
+            state.humans.mother[state.slot(sibling1)] = 7777
+            state.humans.mother[state.slot(sibling2)] = 7777
+            state.bond(sibling1, sibling2, BondKind.FRIEND, 90f)
+
+            val edge = state.person(Sex.F)
+            val other = state.person(Sex.M)
+            state.bond(edge, other, BondKind.FRIEND, 40f)
+
+            // A pair that may partner, to show that the run does make partnerships
+            val bride = state.person(Sex.F)
+            val groom = state.person(Sex.M)
+            state.bond(bride, groom, BondKind.FRIEND, 90f)
+
+            for (day in 1..3000) state.runMemory(day, seed)
+
+            assertEquals(BondKind.PARTNER, state.kindOf(bride, groom), "seed $seed")
+            for (id in listOf(women, adult, mother, sibling1, edge)) assertFalse(state.partnered(id), "seed $seed, person $id")
+        }
+    }
+
+    @Test
+    fun `only the woman's turn rolls for a partnership`() {
         val state = makeState()
-        val women = state.person(Sex.F)
         val woman = state.person(Sex.F)
-        state.bond(women, woman, BondKind.FRIEND, 90f)
+        val man = state.person(Sex.M)
+        state.bond(woman, man, BondKind.FRIEND, 90f)
+        assertTrue(woman % 8 != man % 8)
 
-        val child = state.person(Sex.M, ageYears = 10)
-        val adult = state.person(Sex.F)
-        state.bond(adult, child, BondKind.FRIEND, 90f)
+        for (turn in 0 until 400) state.runMemory(8 * turn + man % 8)
+        assertFalse(state.partnered(woman), "the man's turn made a partnership")
 
-        val mother = state.person(Sex.F)
-        val son = state.person(Sex.M)
-        state.humans.mother[state.slot(son)] = mother
-        state.bond(mother, son, BondKind.FRIEND, 90f)
+        for (turn in 400 until 800) state.runMemory(8 * turn + woman % 8)
+        assertEquals(BondKind.PARTNER, state.kindOf(woman, man))
+        assertEquals(BondKind.PARTNER, state.kindOf(man, woman))
+    }
 
-        val sibling1 = state.person(Sex.F)
-        val sibling2 = state.person(Sex.M)
-        state.humans.mother[state.slot(sibling1)] = 7777
-        state.humans.mother[state.slot(sibling2)] = 7777
-        state.bond(sibling1, sibling2, BondKind.FRIEND, 90f)
+    @Test
+    fun `two women with the same turn do not both take one man`() {
+        for (seed in 1L..20L) {
+            val state = makeState()
+            val first = state.person(Sex.F)
+            val man = state.person(Sex.M)
+            repeat(6) { state.person(Sex.M) }
+            val second = state.person(Sex.F)
+            assertEquals(first % 8, second % 8)
+            state.bond(first, man, BondKind.FRIEND, 90f)
+            state.bond(second, man, BondKind.FRIEND, 90f)
 
-        val edge = state.person(Sex.F)
-        val other = state.person(Sex.M)
-        state.bond(edge, other, BondKind.FRIEND, 40f)
+            for (day in 1..2000) state.runMemory(day, seed)
 
-        state.days(3000)
+            assertEquals(1, state.mindOf(man).bonds.count { it.kind == BondKind.PARTNER }, "seed $seed")
+            assertEquals(1, listOf(first, second).count { state.partnered(it) }, "seed $seed")
+        }
+    }
 
-        assertFalse(state.partnered(women))
-        assertFalse(state.partnered(adult))
-        assertFalse(state.partnered(mother))
-        assertFalse(state.partnered(sibling1))
-        assertFalse(state.partnered(edge))
+    @Test
+    fun `4,000 pairs over 8 ticks give about 309 partnerships`() {
+        val state = makeState(side = 64)
+        val women = IntArray(4000)
+        for (i in women.indices) {
+            women[i] = state.person(Sex.F)
+            val man = state.person(Sex.M)
+            state.bond(women[i], man, BondKind.FRIEND, 50f)
+        }
+
+        for (day in 1..8) state.runMemory(day)
+
+        val partnerships = women.count { state.partnered(it) }
+        assertTrue(partnerships in 239..379, "$partnerships partnerships, expected 309 +- 70")
     }
 
     @Test
@@ -194,16 +250,17 @@ class BondsTest {
     }
 
     @Test
-    fun `a partner quarrel below -20 ends the partnership and keeps the bond as friendship`() {
+    fun `a partner quarrel below -20 ends the partnership at once and keeps the bond as friendship`() {
         val state = makeState()
         val a = state.person(Sex.F)
         val b = state.person(Sex.M)
-        state.bond(a, b, BondKind.PARTNER, -21f)
-        state.runMemory(1)
+        state.bond(a, b, BondKind.PARTNER, 0f)
+        changeBond(state, a, b, -21f)
 
         assertEquals(BondKind.FRIEND, state.kindOf(a, b))
         assertEquals(BondKind.FRIEND, state.kindOf(b, a))
         assertEquals(-21f, bondBetween(state, a, b))
+        assertEquals(-21f, bondBetween(state, b, a))
     }
 
     @Test
@@ -211,14 +268,15 @@ class BondsTest {
         val state = makeState()
         val a = state.person(Sex.F)
         val b = state.person(Sex.M)
-        state.bond(a, b, BondKind.PARTNER, -20f)
-        state.runMemory(1)
+        state.bond(a, b, BondKind.PARTNER, 0f)
+        changeBond(state, a, b, -20f)
 
         assertEquals(BondKind.PARTNER, state.kindOf(a, b))
+        assertEquals(BondKind.PARTNER, state.kindOf(b, a))
     }
 
     @Test
-    fun `living in the same settlement moves a bond up by 0 point 1 times sociability a day`() {
+    fun `a settlement's turn moves its bonds by 0 point 8 times the average sociability, the other 7 ticks do not`() {
         val state = makeState()
         val a = state.person(settlement = 1)
         val b = state.person(settlement = 1)
@@ -226,10 +284,16 @@ class BondsTest {
         state.setSociability(a, 0.2f)
         state.setSociability(b, 0.8f)
         state.bond(a, b, BondKind.FRIEND, 10f)
-        state.runMemory(1)
 
-        assertEquals(10.05f, bondBetween(state, a, b), 1e-4f)
-        assertEquals(10.05f, bondBetween(state, b, a), 1e-4f)
+        // Settlement 1 has its turn on the ticks that leave 1 when divided by 8
+        for (tick in 2..8) {
+            state.runMemory(tick)
+            assertEquals(10f, bondBetween(state, a, b), "tick $tick is not its turn")
+        }
+        state.runMemory(9)
+
+        assertEquals(10.4f, bondBetween(state, a, b), 1e-4f)
+        assertEquals(10.4f, bondBetween(state, b, a), 1e-4f)
     }
 
     @Test
@@ -240,20 +304,88 @@ class BondsTest {
         state.addSettlement(1)
         state.addSettlement(2)
         state.bond(a, b, BondKind.FRIEND, 10f)
-        state.runMemory(1)
+        state.days(8)
 
         assertEquals(10f, bondBetween(state, a, b))
     }
 
     @Test
     fun `chance encounters in a settlement make a friend bond`() {
-        val state = makeState()
-        val a = state.person(settlement = 1)
-        val b = state.person(settlement = 1)
-        state.addSettlement(1)
-        state.days(20)
+        // Ten turns, so that one of 20 seeds fails with a chance of about 2 in a million million
+        for (seed in 1L..20L) {
+            val state = makeState()
+            val a = state.person(settlement = 1)
+            val b = state.person(settlement = 1)
+            state.addSettlement(1)
+            for (day in 1..80) state.runMemory(day, seed)
 
-        assertTrue(state.kindOf(a, b) == BondKind.FRIEND, "no encounter in 20 days")
+            assertEquals(BondKind.FRIEND, state.kindOf(a, b), "seed $seed: no encounter in 80 days")
+            assertEquals(BondKind.FRIEND, state.kindOf(b, a), "seed $seed")
+        }
+    }
+
+    @Test
+    fun `dropping a bond removes it from both people`() {
+        val state = makeState()
+        val a = state.person()
+        val others = List(16) { state.person() }
+        for ((i, o) in others.withIndex()) changeBond(state, a, o, 10f + i)
+        val newcomer = state.person()
+        changeBond(state, a, newcomer, 50f)
+
+        assertTrue(state.mindOf(others[0]).bonds.none { it.other == a }, "the dropped friend still holds the bond")
+        assertEquals(50f, bondBetween(state, newcomer, a))
+    }
+
+    @Test
+    fun `a bond that one side has no room for changes neither`() {
+        val state = makeState()
+        val full = state.person()
+        val friends = List(16) { state.person() }
+        for (o in friends) changeBond(state, full, o, 30f)
+        val other = state.person()
+        val otherFriends = List(16) { state.person() }
+        for (o in otherFriends) changeBond(state, other, o, 5f)
+
+        // `other` would drop a friend for it, `full` would not
+        changeBond(state, other, full, 20f)
+
+        assertEquals(0f, bondBetween(state, other, full))
+        assertEquals(0f, bondBetween(state, full, other))
+        for (o in otherFriends) assertEquals(5f, bondBetween(state, o, other))
+        assertEquals(16, state.mindOf(other).bonds.size)
+    }
+
+    @Test
+    fun `a family bond that a full parent has no room for is on neither side, and the birth is still remembered`() {
+        val state = makeState()
+        val mother = state.person(Sex.F)
+        val family = List(16) { state.person() }
+        for (o in family) state.bond(mother, o, BondKind.CHILD, 60f)
+        val newborn = state.person(ageYears = 0)
+        state.humans.mother[state.slot(newborn)] = mother
+        state.events += SimEvent(1, EventKind.BIRTH, actor = newborn, other = mother)
+        state.runMemory(1)
+
+        assertEquals(0f, bondBetween(state, mother, newborn))
+        assertEquals(0f, bondBetween(state, newborn, mother))
+        assertEquals(16, state.mindOf(mother).bonds.size)
+        assertEquals(1, state.mindOf(mother).memories.count { it.kind == EventKind.BIRTH })
+    }
+
+    @Test
+    fun `a family bond that drops a friend removes it from the friend too`() {
+        val state = makeState()
+        val a = state.person()
+        val friends = List(16) { state.person() }
+        for ((i, o) in friends.withIndex()) changeBond(state, a, o, 10f + i)
+        val child = state.person(ageYears = 0)
+        state.humans.mother[state.slot(child)] = a
+        state.events += SimEvent(1, EventKind.BIRTH, actor = child, other = a)
+        state.runMemory(1)
+
+        assertTrue(state.mindOf(friends[0]).bonds.none { it.other == a })
+        assertEquals(60f, bondBetween(state, child, a))
     }
 
     @Test

@@ -9,6 +9,7 @@ import game.perpetual.core.contracts.SimState
 import game.perpetual.core.fixtures.makeState
 import game.perpetual.core.humans.bondBetween
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -204,10 +205,12 @@ class MemoryEventsTest {
         val c = state.kept(child, EventKind.DEATH).single()
         assertEquals(80f, c.weight)
         assertEquals((-60).toByte(), c.feeling)
+        assertEquals("PARENT:ACCIDENT", c.tag)
 
         val r = state.kept(rival, EventKind.DEATH).single()
         assertEquals(40f, r.weight)
         assertEquals(20.toByte(), r.feeling)
+        assertEquals("RIVAL:ACCIDENT", r.tag)
 
         // A bonded person who is also in the block gets the bonded memory only
         val f = state.kept(friend, EventKind.DEATH)
@@ -226,7 +229,109 @@ class MemoryEventsTest {
         state.emit(SimEvent(5, EventKind.DEATH, actor = dead, tile = 77, tag = "AGE"))
 
         val m = state.kept(child, EventKind.DEATH).single()
-        assertEquals("AGE", m.tag)
+        assertEquals("PARENT:AGE", m.tag)
         assertEquals(77, m.tile)
+    }
+
+    @Test
+    fun `a witnessed death has the plain cause as tag`() {
+        val state = makeState(side = 16)
+        val witness = state.person(tile = 1)
+        state.emit(SimEvent(5, EventKind.DEATH, actor = 500, tile = 2, tag = "HUNGER"))
+
+        assertEquals("HUNGER", state.kept(witness, EventKind.DEATH).single().tag)
+    }
+
+    @Test
+    fun `the minds of the dead are removed once their bonds have ended`() {
+        val state = makeState(side = 16)
+        val dead = state.person(tile = 0)
+        val alsoDead = state.person(tile = 0)
+        val child = state.person(tile = 200)
+        state.bond(child, dead, BondKind.PARENT, 60f)
+        state.bond(dead, alsoDead, BondKind.FRIEND, 30f)
+        state.humans.remove(state.slot(dead))
+        state.humans.remove(state.slot(alsoDead))
+        state.events += SimEvent(5, EventKind.DEATH, actor = dead, tile = 0, tag = "AGE")
+        state.events += SimEvent(5, EventKind.DEATH, actor = alsoDead, tile = 0, tag = "AGE")
+        state.runMemory(5)
+
+        assertEquals(setOf(child), state.minds.keys)
+        assertTrue(state.minds.getValue(child).bonds.isEmpty())
+        assertEquals(1, state.kept(child, EventKind.DEATH).size)
+    }
+
+    @Test
+    fun `a newborn who dies on the day of birth is remembered by the mother as her child`() {
+        val state = makeState(side = 16)
+        val mother = state.person(Sex.F, tile = 0)
+        val father = state.person(Sex.M, tile = 200)
+        val child = state.person(Sex.F, tile = 0, ageYears = 0)
+        state.humans.mother[state.slot(child)] = mother
+        state.humans.father[state.slot(child)] = father
+        state.mindOf(child)
+        state.humans.remove(state.slot(child))
+        state.events += SimEvent(5, EventKind.BIRTH, actor = child, other = mother, tile = 0, actorName = "Ireka")
+        state.events += SimEvent(5, EventKind.DEATH, actor = child, tile = 0, tag = "CHILDBIRTH", actorName = "Ireka")
+        state.runMemory(5)
+
+        assertEquals(1, state.kept(mother, EventKind.BIRTH).size)
+        val m = state.kept(mother, EventKind.DEATH).single()
+        assertEquals(80f, m.weight)
+        assertEquals((-60).toByte(), m.feeling)
+        assertEquals("CHILD:CHILDBIRTH", m.tag)
+        assertEquals(child, m.other)
+        assertEquals("Ireka", m.otherName)
+        assertTrue(state.minds.getValue(mother).bonds.isEmpty())
+        assertFalse(state.minds.containsKey(child))
+        // The father is known only while the child is alive
+        assertTrue(state.minds[father]?.memories.isNullOrEmpty())
+    }
+
+    @Test
+    fun `a child whose mother dies giving birth remembers her as a parent`() {
+        val state = makeState(side = 16)
+        val mother = state.person(Sex.F, tile = 0)
+        val child = state.person(Sex.F, tile = 0, ageYears = 0)
+        state.humans.mother[state.slot(child)] = mother
+        state.mindOf(mother)
+        state.humans.remove(state.slot(mother))
+        // The order of the two events does not matter
+        state.events += SimEvent(5, EventKind.DEATH, actor = mother, tile = 0, tag = "CHILDBIRTH")
+        state.events += SimEvent(5, EventKind.BIRTH, actor = child, other = mother, tile = 0)
+        state.runMemory(5)
+
+        val m = state.kept(child, EventKind.DEATH).single()
+        assertEquals(80f, m.weight)
+        assertEquals("PARENT:CHILDBIRTH", m.tag)
+        assertTrue(state.minds.getValue(child).bonds.isEmpty())
+        assertFalse(state.minds.containsKey(mother))
+    }
+
+    @Test
+    fun `a lost record and lost knowledge are remembered by the people in the same block`() {
+        for (kind in listOf(EventKind.RECORD_LOST, EventKind.KNOWLEDGE_LOST)) {
+            val state = makeState(side = 16)
+            val near = state.person(tile = 1) // block (0, 0)
+            val far = state.person(tile = 15) // block (1, 0)
+            state.emit(SimEvent(5, kind, other = 42, tile = 2, tag = "make-fire"))
+
+            val m = state.kept(near, kind).single()
+            assertEquals(40f, m.weight)
+            assertEquals((-30).toByte(), m.feeling)
+            assertEquals("make-fire", m.tag)
+            assertEquals(2, m.tile)
+            assertEquals(-1, m.other)
+            assertTrue(state.minds[far]?.memories.isNullOrEmpty(), "$kind")
+        }
+    }
+
+    @Test
+    fun `lost knowledge with no tile is remembered by nobody`() {
+        val state = makeState(side = 16)
+        val person = state.person(tile = 0)
+        state.emit(SimEvent(5, EventKind.KNOWLEDGE_LOST, tile = -1, tag = "make-fire"))
+
+        assertTrue(state.minds[person]?.memories.isNullOrEmpty())
     }
 }
