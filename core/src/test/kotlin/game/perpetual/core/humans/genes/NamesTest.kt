@@ -31,6 +31,7 @@ class NamesTest {
         "spock", "klingon", "vulcan", "tatooine", "pikachu", "mario", "zelda", "shire", "hobbit", "tolkien", "potter",
         "hagrid", "nazgul", "skywalker", "kenobi", "chewbacca", "tardis", "dalek", "cyberman", "sephiroth", "bowser",
         "goku", "naruto", "kirby", "sonic", "luigi", "kirk", "picard",
+        "vulv", "vulgar", "bimbo", "kafir", "abbo",
     )
 
     /** Short fictional and mythological names, which must not be a whole name (a fragment would catch too many ordinary names). */
