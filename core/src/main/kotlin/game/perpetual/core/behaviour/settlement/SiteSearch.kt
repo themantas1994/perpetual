@@ -134,8 +134,9 @@ internal class SiteSearch(private val walker: Walker) {
         var next = 0
         var met = 1
         while (next < met) {
-            forTilesNear(side, queue[next++], 1) { t ->
-                if (reached[t] != search && !isInWater(s, t) && distance(side, from, t) <= SettlementRates.FURTHEST_SITE) {
+            val here = queue[next++]
+            forTilesNear(side, here, 1) { t ->
+                if (reached[t] != search && isStepOnFoot(s, here, t) && distance(side, from, t) <= SettlementRates.FURTHEST_SITE) {
                     reached[t] = search
                     queue[met++] = t
                 }

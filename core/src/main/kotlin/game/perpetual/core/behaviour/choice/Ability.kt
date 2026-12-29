@@ -151,8 +151,6 @@ internal fun isMachineWork(mode: Mode): Boolean = MACHINE_WORK and (1L shl mode.
 /** Whether the strength of the body limits a day of this mode (spec 4.7). */
 internal fun isPhysical(mode: Mode): Boolean = PHYSICAL and (1L shl mode.ordinal) != 0L
 
-internal fun distance(side: Int, a: Int, b: Int): Int = maxOf(StrictMath.abs(a % side - b % side), StrictMath.abs(a / side - b / side))
-
 internal const val TRAITS = 8
 
 private val TIER = floatArrayOf(1f, 1.5f, 2f, 2.5f, 3f, 3.5f, 4.5f, 6f, 8f, 10f)

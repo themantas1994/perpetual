@@ -142,7 +142,7 @@ object BehaviourRates {
     const val LEAST_FORAGED = 0.1f
 
     /** With this much near them people do not look further, and no more than so many are sent to one tile. */
-    const val GOOD_FORAGE = 1f
+    const val GOOD_FORAGE = 1.5f
     const val FORAGERS_A_TILE = 6
     const val NURSING_FOOD = 0.3f
 

@@ -186,6 +186,26 @@ class EatingTest {
     }
 
     @Test
+    fun `food behind a river that runs at a slant does not keep people from what they can reach`() {
+        val s = peopleState()
+        val river = s.addBody()
+        for (i in 0 until 32) s.flow(river, s.tile(i, 31 - i))
+        val town = s.contentTown(s.tile(18, 18), food = 0f)
+        val plant = s.addPlant(edible = 8f)
+        // Little on this side, much on the other: from 4 tiles beyond the river on, which nobody can gather from here
+        for (t in 0 until s.world.tiles) {
+            val beyond = 31 - t % 32 - t / 32
+            if (beyond in -12..-1) s.grow(plant, t, 15)
+            if (beyond in 6..12) s.grow(plant, t, 90)
+        }
+        repeat(6) { s.person(town.home, town) { slot -> need(slot, Need.HUNGER, 60f) } }
+        Village(s).days(1)
+        assertTrue((0 until 6).all { s.humans.doing[it].toInt() == day(Instinct.EAT) })
+        // 15 of 50 biomass gives 0,72 food to each of them, which is 60 hunger for all together
+        assertEquals(6 * 60f - 6 * 0.72f * 14, (0 until 6).sumOf { s.hunger(it).toDouble() }.toFloat(), 1f)
+    }
+
+    @Test
     fun `finders eat what the dead have left`() {
         val (s, town) = fed(food = 0f) { hungry(it, 50f) }
         s.world.carrion[s.tile(17, 15)] = 40

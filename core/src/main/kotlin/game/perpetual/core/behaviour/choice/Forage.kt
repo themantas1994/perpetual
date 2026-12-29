@@ -110,7 +110,7 @@ internal class Forage {
             val here = queue[next++]
             forTilesNear(side, here, BehaviourRates.FORAGE_RANGE) { gathered[it] = walk }
             forTilesNear(side, here, 1) { t ->
-                if (walked[t] != walk && distance(side, t, home) <= BehaviourRates.HOME_RANGE && !isInWater(s, t)) {
+                if (walked[t] != walk && distance(side, t, home) <= BehaviourRates.HOME_RANGE && isStepOnFoot(s, here, t)) {
                     walked[t] = walk
                     queue[met++] = t
                 }

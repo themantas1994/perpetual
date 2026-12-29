@@ -2,7 +2,6 @@ package game.perpetual.core.behaviour
 
 import game.perpetual.core.contracts.Rng
 import game.perpetual.core.contracts.SimState
-import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.TileIndex
 
 /** Mending homes and walls: any day of `make` or `shelter` work gives back some of their condition (spec 4.8). */
@@ -43,21 +42,5 @@ internal class Upkeep {
 
     private companion object {
         const val WHOLE = 100
-    }
-}
-
-internal fun isHomeOrWall(s: SimState, tile: TileIndex): Boolean =
-    isHome(s, tile) || s.world.siteType[tile].toInt() == SiteType.WALL.ordinal
-
-/** Whether this is a water tile that has no bridge. */
-internal fun isInWater(s: SimState, tile: TileIndex): Boolean =
-    s.world.water[tile].toInt() != 0 && s.world.siteType[tile].toInt() != SiteType.BRIDGE.ordinal
-
-/** The tiles within [range] of [centre], itself included, in the order of their index. */
-internal inline fun forTilesNear(side: Int, centre: TileIndex, range: Int, action: (TileIndex) -> Unit) {
-    val x = centre % side
-    val y = centre / side
-    for (ny in maxOf(0, y - range)..minOf(side - 1, y + range)) {
-        for (nx in maxOf(0, x - range)..minOf(side - 1, x + range)) action(ny * side + nx)
     }
 }
