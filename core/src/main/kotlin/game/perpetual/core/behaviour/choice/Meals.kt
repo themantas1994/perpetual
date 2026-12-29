@@ -30,6 +30,9 @@ internal class Meals(private val parts: OtherParts) {
     private var finder = IntArray(0)
     private var found = FloatArray(0)
 
+    /** By group: the place among its members of the woman who last fed somebody else's child. */
+    private var nurseTurn = IntArray(0)
+
     fun beginDay(s: SimState, day: Day) {
         val people = s.humans.count
         if (fed.size < people) {
@@ -44,9 +47,11 @@ internal class Meals(private val parts: OtherParts) {
         if (finder.size < day.groups) {
             finder = IntArray(day.groups * 2)
             found = FloatArray(day.groups * 2)
+            nurseTurn = IntArray(day.groups * 2)
         }
         finder.fill(-1, 0, day.groups)
         found.fill(0f, 0, day.groups)
+        nurseTurn.fill(0, 0, day.groups)
     }
 
     /** A person's work has put [food] into the store. It pays off what they have eaten of others' (spec 5.4). */
@@ -186,33 +191,35 @@ internal class Meals(private val parts: OtherParts) {
             nurseOf[slot] = nurse
             if (nurse < 0) continue
             h.needs[slot * NEEDS + Need.THIRST.ordinal] = 0f
-            val cost = BehaviourRates.NURSING_FOOD * BehaviourRates.HUNGER_PER_FOOD
             val at = nurse * NEEDS + Need.HUNGER.ordinal
-            if (h.needs[at] + cost > FULL) continue
-            h.needs[at] += cost
+            if (h.needs[at] + NURSING_HUNGER > FULL) continue
+            h.needs[at] += NURSING_HUNGER
             h.needs[slot * NEEDS + Need.HUNGER.ordinal] = 0f
             count(s, nurse, Instinct.CARE_FOR_YOUNG.ordinal)
             if (!own && rng.chance(BehaviourRates.ORPHAN_DEATH)) h.hurt(slot, DeathCause.HUNGER, BehaviourRates.SUDDEN_DEATH)
         }
     }
 
-    /** The least hungry grown woman of the settlement. */
+    /** The next grown woman of the settlement who has enough to give. They take turns, so nobody has to look at them all. */
     private fun otherWoman(s: SimState, day: Day, infant: Int): Int {
         val g = day.groupOf[infant]
         if (g < 0) return -1
-        var best = -1
-        for (i in day.memberStart[g] until day.memberStart[g + 1]) {
-            val slot = day.members[i]
-            val grown = ageDays(s, slot) >= BehaviourRates.ADULT_AGE * Limits.DAYS_PER_YEAR
-            if (!grown || s.humans.sex[slot].toInt() != Sex.F.ordinal || !isHere(s, slot)) continue
-            if (best < 0 || needOf(s, slot, Need.HUNGER) < needOf(s, best, Need.HUNGER)) best = slot
+        val size = day.size(g)
+        for (i in 1..size) {
+            val turn = (nurseTurn[g] + i) % size
+            val slot = day.members[day.memberStart[g] + turn]
+            if (s.humans.sex[slot].toInt() != Sex.F.ordinal || !isAdult(s, slot) || !isHere(s, slot)) continue
+            if (needOf(s, slot, Need.HUNGER) + NURSING_HUNGER > FULL) continue
+            nurseTurn[g] = turn
+            return slot
         }
-        return best
+        return -1
     }
 
     private companion object {
         val FOOD = Good.FOOD.ordinal
         const val FULL = 100f
+        const val NURSING_HUNGER = BehaviourRates.NURSING_FOOD * BehaviourRates.HUNGER_PER_FOOD
 
         /** Turns of a shared meal: bonds are from -100 to 100, and these come before them. */
         const val LEAST_BOND = 100f

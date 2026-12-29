@@ -91,7 +91,7 @@ internal fun hasWaterAt(day: Day, tile: TileIndex, ctx: SimContext): Boolean =
         day.hasChannelNear(tile, BehaviourRates.WATER_RANGE)
 
 /** Whether a hungry dangerous animal or a fighter is close by. At home nobody is attacked (spec 3.4). */
-internal fun isInDanger(day: Day, s: SimState, slot: Int): Boolean = day.dangerNear(s, slot, BehaviourRates.DANGER_RANGE) >= 0 &&
+internal fun isInDanger(day: Day, s: SimState, slot: Int): Boolean = day.dangerNear(s, slot) >= 0 &&
     !(isHome(s, s.humans.home[slot]) && s.humans.home[slot] == s.humans.tile[slot])
 
 /** Whether [tile] has a home site, of whatever kind. */

@@ -137,6 +137,11 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
         return if (group < 0) target else forage.standFor(s, target, h.tile[slot], day.town(group).home)
     }
 
+    private fun isHomeward(s: SimState, slot: Int, target: TileIndex, day: Day): Boolean {
+        val group = day.groupOf[slot]
+        return group >= 0 && target == day.town(group).home && s.humans.purpose[slot].toInt() == Purpose.TRAVEL.ordinal
+    }
+
     /** How near they have to come to where they work. The tile that [workplace] finds for a forager is the right one already. */
     private fun workRange(s: SimState, slot: Int, workplace: TileIndex): Int {
         val h = s.humans
@@ -153,7 +158,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
         val target = workplace(s, slot, day)
         val within = workRange(s, slot, target)
         if (target >= 0 && !walker.isThere(s, slot, target, within)) {
-            when (walker.go(s, slot, target, ctx, within)) {
+            when (walker.go(s, slot, target, ctx, within, isHomeward(s, slot, target, day))) {
                 Walker.Outcome.LOST -> {
                     h.purpose[slot] = -1
                     if (!planned) {
@@ -304,7 +309,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
     /** Home if that is within a day, else away from the danger, else they face it. Tomorrow they look again. */
     private fun flee(s: SimState, slot: Int, day: Day, ctx: SimContext, rng: Rng) {
         val h = s.humans
-        val danger = day.dangerNear(s, slot, BehaviourRates.DANGER_RANGE)
+        val danger = day.dangerNear(s, slot)
         h.purpose[slot] = -1
         if (danger < 0) {
             if (planned) return
@@ -397,7 +402,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
             else -> return
         }
         if (distance(s.world.side, h.tile[slot], place) <= BehaviourRates.CHILD_FOLLOWS) return
-        if (walker.go(s, slot, place, ctx) != Walker.Outcome.LOST) finish(s, slot, Instinct.MOVE)
+        if (walker.go(s, slot, place, ctx, isHome = true) != Walker.Outcome.LOST) finish(s, slot, Instinct.MOVE)
     }
 
     /** At the end of the day an infant is where the woman is who feeds it. */

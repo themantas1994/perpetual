@@ -30,6 +30,7 @@ internal class Day {
     var groups = 0
         private set
     private var towns = arrayOfNulls<Settlement>(0)
+    private var lastGroup = -1
 
     /** By slot: the group, -1 for none. */
     var groupOf = IntArray(0)
@@ -86,11 +87,24 @@ internal class Day {
 
     /** The danger of the day: hungry animals, and people who fought ([dangerSlot], -1 for an animal). The lists go by block. */
     private var firstDanger = IntArray(0)
+    private var isNearDanger = BooleanArray(0)
     private var nextDanger = IntArray(0)
     private var dangerTile = IntArray(0)
     private var dangerSlot = IntArray(0)
     private var dangers = 0
     private val dangerous = BooleanArray(IDS)
+
+    /** The answer to the last question about danger: whom it was about, where they stood, and the tile. */
+    private var askedSlot = -1
+    private var askedTile = -1
+    private var askedDanger = -1
+
+    /** What is within reach of the person asked about last, from their home and from where they stand (when that was looked at). */
+    private var tagsSlot = -1
+    private var tagsTile = -1
+    private var tagsHome = 0
+    private var tagsHere = 0
+    private var tagsHereKnown = false
 
     /** By row of the map. */
     private var warmth = FloatArray(0)
@@ -116,6 +130,9 @@ internal class Day {
     fun read(s: SimState) {
         state = WeakReference(s)
         tick = s.tick
+        tagsSlot = -1
+        askedSlot = -1
+        lastGroup = -1
         makeRoom(s)
         readTowns(s)
         readPeople(s)
@@ -149,6 +166,7 @@ internal class Day {
             blocks = (side + Limits.BLOCK - 1) / Limits.BLOCK
             firstHere = IntArray(blocks * blocks)
             firstDanger = IntArray(blocks * blocks)
+            isNearDanger = BooleanArray(blocks * blocks)
             warmth = FloatArray(side)
         }
         if (towns.size < s.settlements.size) {
@@ -246,6 +264,7 @@ internal class Day {
 
     private fun readDanger(s: SimState) {
         firstDanger.fill(-1)
+        isNearDanger.fill(false)
         dangers = 0
         for (i in s.animalSpecies.indices) {
             val species = s.animalSpecies[i]
@@ -277,6 +296,7 @@ internal class Day {
         val block = blockOf(tile)
         nextDanger[dangers] = firstDanger[block]
         firstDanger[block] = dangers++
+        forBlocksNear(tile, BehaviourRates.DANGER_RANGE) { isNearDanger[it] = true }
     }
 
     /** Those who are badly off tell the people they have a bond with. There are few, so few bonds are looked up. */
@@ -311,13 +331,22 @@ internal class Day {
         return false
     }
 
-    /** The tile of the nearest danger to this person within [range], -1 for none. */
-    fun dangerNear(s: SimState, slot: Int, range: Int): TileIndex {
-        if (dangers == 0) return -1
+    /** The tile of the nearest danger to this person within 3 tiles, -1 for none. */
+    fun dangerNear(s: SimState, slot: Int): TileIndex {
         val here = s.humans.tile[slot]
+        if (!isNearDanger[blockOf(here)]) return -1
+        if (slot != askedSlot || here != askedTile) {
+            askedSlot = slot
+            askedTile = here
+            askedDanger = lookForDanger(s, slot, here)
+        }
+        return askedDanger
+    }
+
+    private fun lookForDanger(s: SimState, slot: Int, here: TileIndex): TileIndex {
         var nearest = -1
-        var least = range + 1
-        forBlocksNear(here, range) { block ->
+        var least = BehaviourRates.DANGER_RANGE + 1
+        forBlocksNear(here, BehaviourRates.DANGER_RANGE) { block ->
             var i = firstDanger[block]
             while (i >= 0) {
                 val away = distance(side, here, dangerTile[i])
@@ -363,9 +392,19 @@ internal class Day {
     /** As `meetsNeeds` of spec 5.5. The look from the person's own tile is costly and seldom needed, so it comes last. */
     fun hasInReach(needs: IntArray, s: SimState, slot: Int, ctx: SimContext): Boolean {
         if (needs.isEmpty()) return true
-        val atHome = tagsAtHome(s, slot, ctx)
-        if (atHome != 0 && meets(needs, atHome)) return true
-        return meets(needs, atHome or ctx.resources.mask(s.humans.tile[slot], reachOf(s, slot)))
+        val here = s.humans.tile[slot]
+        if (slot != tagsSlot || here != tagsTile) {
+            tagsSlot = slot
+            tagsTile = here
+            tagsHome = tagsAtHome(s, slot, ctx)
+            tagsHereKnown = false
+        }
+        if (meets(needs, tagsHome)) return true
+        if (!tagsHereKnown) {
+            tagsHere = tagsHome or ctx.resources.mask(here, reachOf(s, slot))
+            tagsHereKnown = true
+        }
+        return meets(needs, tagsHere)
     }
 
     /** Whether someone else is in the same block. */
@@ -442,6 +481,12 @@ internal class Day {
 
     private fun groupOfTown(id: Int): Int {
         if (id < 0) return -1
+        // Neighbours in the arrays often live together
+        if (lastGroup >= 0 && town(lastGroup).id == id) return lastGroup
+        return searchTown(id).also { lastGroup = it }
+    }
+
+    private fun searchTown(id: Int): Int {
         var low = 0
         var high = groups - 1
         while (low <= high) {

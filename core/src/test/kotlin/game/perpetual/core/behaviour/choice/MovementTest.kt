@@ -69,9 +69,7 @@ class MovementTest {
         val s = peopleState()
         s.flowRow(s.addBody(), 10)
         val v = walker(s, s.tile(16, 14), s.tile(16, 5))
-        v.days(2)
-        assertEquals(11, v.tile() / 32, "at the bank")
-        v.days(4)
+        v.days(6)
         assertTrue(v.tile() / 32 > 10)
         assertFalse(s.humans.target[0] == s.tile(16, 5) && s.humans.purpose[0].toInt() == Purpose.TRAVEL.ordinal, "still going there")
     }

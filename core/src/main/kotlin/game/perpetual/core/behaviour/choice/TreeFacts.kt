@@ -14,9 +14,8 @@ internal class TreeFacts(val tree: TechTree) {
     private val nodes = tree.nodes
     private val actions = tree.actions
 
-    /** The actions that serve each purpose, and those of each mode, in the order of the tree. */
-    val byPurpose: Array<IntArray> = Array(Purpose.entries.size) { p -> actionsWhere { it.serves.ordinal == p } }
-    val byMode: Array<IntArray> = Array(Mode.entries.size) { m -> actionsWhere { it.mode.ordinal == m } }
+    /** The actions of each mode, in the order of the tree. */
+    val byMode: Array<IntArray> = Array(Mode.entries.size) { m -> actions.filter { it.mode.ordinal == m }.map { it.index }.toIntArray() }
 
     /** By mode and by purpose: the nodes that give such an action. */
     val modeNodes: LongArray = LongArray(Mode.entries.size * KNOWN_WORDS)
@@ -90,9 +89,6 @@ internal class TreeFacts(val tree: TechTree) {
         val word = row * KNOWN_WORDS + (node ushr 6)
         sets[word] = sets[word] or (1L shl (node and 63))
     }
-
-    private fun actionsWhere(test: (game.perpetual.core.contracts.ActionDef) -> Boolean): IntArray =
-        actions.filter(test).map { it.index }.toIntArray()
 
     private fun List<TechNode>.indexes(): IntArray = map { it.index }.toIntArray()
 

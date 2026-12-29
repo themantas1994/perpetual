@@ -31,6 +31,10 @@ internal class Chooser(
     private var candidates = IntArray(0)
     private var effects = FloatArray(0)
 
+    /** The noise and the gain of a trade in the utility of teaching, for when it is worked out in full. */
+    private var teachingNoise = 0f
+    private var teachingGain = 1f
+
     fun plan(s: SimState, slot: Int, day: Day, ctx: SimContext, rng: Rng) {
         val h = s.humans
         val kept = h.target[slot]
@@ -40,14 +44,21 @@ internal class Chooser(
         if (!pressed && (goHome(s, slot, day, ctx, rng) || sleepOut(s, slot, day))) return
 
         weigh(s, slot, day, ctx, rng)
+        var guessed = true
         while (true) {
             var best = -1
             for (p in utility.indices) if (utility[p] > 0f && (best < 0 || utility[p] > utility[best])) best = p
             if (best < 0) break
+            if (best == TEACH && guessed) {
+                // Now that it matters, look who is there to be taught
+                guessed = false
+                utility[TEACH] = teaching(s, slot, day, ctx)
+                continue
+            }
             utility[best] = 0f
             val purpose = Purpose.entries[best]
             if (chooseAction(s, slot, purpose, danger, kept, day, ctx, rng) ||
-                chooseInstinct(s, slot, purpose, danger, day, ctx, rng)
+                chooseInstinct(s, slot, purpose, danger, kept, day, ctx, rng)
             ) {
                 return
             }
@@ -76,22 +87,47 @@ internal class Chooser(
         return true
     }
 
-    /** `need x worth + noise`, more for the trade they are best at. A purpose without a need stays at 0. */
+    /**
+     * `need x worth + noise`, more for the trade they are best at. A purpose without a need stays at 0. To look for pupils takes the
+     * most time of all, so for teaching this is what it would be with as many as count.
+     */
     private fun weigh(s: SimState, slot: Int, day: Day, ctx: SimContext, rng: Rng) {
         // Whoever is parched or freezing sees to that first: an empty store worries them only once they are well
         val urgent = needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST || needOf(s, slot, Need.COLD) >= BehaviourRates.PRESSING
-        for (p in Purpose.entries) {
-            val need = if (urgent && p == Purpose.FOOD) needOf(s, slot, Need.HUNGER) else needOf(day, s, slot, p, ctx)
+        for (i in utility.indices) {
+            val need = when {
+                i == TEACH -> mostTeachingNeed(s, slot)
+                urgent && i == Purpose.FOOD.ordinal -> needOf(s, slot, Need.HUNGER)
+                else -> needOf(day, s, slot, Purpose.entries[i], ctx)
+            }
             // Everyone draws the same number of times, whatever they need
             val noise = rng.float() * BehaviourRates.NOISE
-            utility[p.ordinal] = if (need <= 0f) 0f else need * WORTH[p.ordinal] + noise
+            if (i == TEACH) teachingNoise = noise
+            utility[i] = if (need <= 0f) 0f else need * WORTH[i] + noise
         }
+        teachingGain = 1f
         val best = bestSkill(s, slot)
         if (best >= 0) {
             val skill = s.humans.skill[slot * s.tree.nodes.size + best]
-            utility[factsOf(s.tree).nodePurpose[best].toInt()] *= 1 + skill / BehaviourRates.TRADE_GAIN
+            val trade = factsOf(s.tree).nodePurpose[best].toInt()
+            val gain = 1 + skill / BehaviourRates.TRADE_GAIN
+            utility[trade] *= gain
+            if (trade == TEACH) teachingGain = gain
         }
         if (oldHome(s, slot) >= 0) utility[Purpose.TRAVEL.ordinal] += BehaviourRates.DREAM_GAIN
+    }
+
+    /** The need to teach with as many pupils as count, 0 for those who have no way of teaching. */
+    private fun mostTeachingNeed(s: SimState, slot: Int): Float {
+        val facts = factsOf(s.tree)
+        if (!anyKnown(s.humans.known, slot * KNOWN_WORDS, facts.purposeNodes, TEACH * KNOWN_WORDS)) return 0f
+        return minOf(FULL, BehaviourRates.TEACH_NEED * traitOf(s, slot, Trait.SOCIABILITY) * BehaviourRates.MOST_PUPILS)
+    }
+
+    /** What teaching comes to with the pupils that are there. */
+    private fun teaching(s: SimState, slot: Int, day: Day, ctx: SimContext): Float {
+        val need = needOf(day, s, slot, Purpose.TEACH, ctx)
+        return if (need <= 0f) 0f else (need * WORTH[TEACH] + teachingNoise) * teachingGain
     }
 
     /** The node that they are most skilled in and that gives an action, -1 for none with any skill. */
@@ -130,29 +166,25 @@ internal class Chooser(
     ): Boolean {
         val facts = factsOf(s.tree)
         if (!anyKnown(s.humans.known, slot * KNOWN_WORDS, facts.purposeNodes, purpose.ordinal * KNOWN_WORDS)) return false
-        val all = facts.byPurpose[purpose.ordinal]
-        if (candidates.size < all.size) {
-            candidates = IntArray(all.size)
-            effects = FloatArray(all.size)
-        }
-        var count = 0
-        for (i in all) {
-            val a = s.tree.actions[i]
-            // With danger beside them people turn to arms or run. Law and forecasts can wait
-            if (danger && purpose == Purpose.SAFETY && a.mode != Mode.ARM) continue
-            if (rules[a.mode.ordinal] == null || !isAble(s, slot, a)) continue
-            candidates[count] = i
-            effects[count++] = effectOf(s, slot, a, day)
-        }
+        val count = collect(s, slot, purpose, danger, day, facts)
         if (count == 0) return false
 
         // Equal effects are common among beginners. Each begins to look somewhere else, so they do not all take the same one
         val start = rng.int(count)
         while (true) {
             var best = -1
-            for (i in 0 until count) {
-                val c = (start + i) % count
-                if (effects[c] > 0f && (best < 0 || effects[c] > effects[best])) best = c
+            var most = 0f
+            for (c in start until count) {
+                if (effects[c] > most) {
+                    most = effects[c]
+                    best = c
+                }
+            }
+            for (c in 0 until start) {
+                if (effects[c] > most) {
+                    most = effects[c]
+                    best = c
+                }
             }
             if (best < 0) return false
             effects[best] = 0f
@@ -163,6 +195,35 @@ internal class Chooser(
         }
     }
 
+    /** Fills [candidates] with the actions for this purpose that they know and are old enough for, and returns how many there are. */
+    private fun collect(s: SimState, slot: Int, purpose: Purpose, danger: Boolean, day: Day, facts: TreeFacts): Int {
+        if (candidates.size < s.tree.actions.size) {
+            candidates = IntArray(s.tree.actions.size)
+            effects = FloatArray(s.tree.actions.size)
+        }
+        val days = ageDays(s, slot)
+        val tools = day.toolFactor(slot)
+        val machines = day.machineFactor(slot)
+        var count = 0
+        for (w in 0 until KNOWN_WORDS) {
+            var left = s.humans.known[slot * KNOWN_WORDS + w] and facts.purposeNodes[purpose.ordinal * KNOWN_WORDS + w]
+            while (left != 0L) {
+                val node = s.tree.nodes[w * 64 + left.countTrailingZeroBits()]
+                left = left and (left - 1)
+                if (days < node.minAge * Limits.DAYS_PER_YEAR) continue
+                for (i in node.gives) {
+                    val a = s.tree.actions[i]
+                    if (a.serves != purpose || rules[a.mode.ordinal] == null) continue
+                    // With danger beside them people turn to arms or run. Law and forecasts can wait
+                    if (danger && purpose == Purpose.SAFETY && a.mode != Mode.ARM) continue
+                    candidates[count] = i
+                    effects[count++] = effectWith(s, facts, slot, a, tools, if (isMachineWork(a.mode)) machines else 1f)
+                }
+            }
+        }
+        return count
+    }
+
     /** Whether an action can be done now, today's work in the settlement included. */
     fun canStart(s: SimState, slot: Int, a: ActionDef, day: Day, ctx: SimContext): Boolean {
         val rule = rules[a.mode.ordinal] ?: return false
@@ -170,7 +231,7 @@ internal class Chooser(
     }
 
     fun effectOf(s: SimState, slot: Int, a: ActionDef, day: Day): Float =
-        effectWith(s, slot, a, day.toolFactor(slot), if (isMachineWork(a.mode)) day.machineFactor(slot) else 1f)
+        effectWith(s, factsOf(s.tree), slot, a, day.toolFactor(slot), if (isMachineWork(a.mode)) day.machineFactor(slot) else 1f)
 
     /** Where the rule sends them. Boats and carts take people wherever they wish to go. */
     private fun targetOf(s: SimState, slot: Int, a: ActionDef, day: Day, ctx: SimContext, rng: Rng): TileIndex {
@@ -200,10 +261,19 @@ internal class Chooser(
 
     // ---- An instinct
 
-    private fun chooseInstinct(s: SimState, slot: Int, purpose: Purpose, danger: Boolean, day: Day, ctx: SimContext, rng: Rng): Boolean {
+    private fun chooseInstinct(
+        s: SimState,
+        slot: Int,
+        purpose: Purpose,
+        danger: Boolean,
+        kept: TileIndex,
+        day: Day,
+        ctx: SimContext,
+        rng: Rng,
+    ): Boolean {
         val here = s.humans.tile[slot]
         val target = when (purpose) {
-            Purpose.FOOD -> forage.find(s, day, slot).let { if (it >= 0) it else distantFood(s, slot, day, ctx) }
+            Purpose.FOOD -> forage.find(s, day, slot, kept).let { if (it >= 0) it else distantFood(s, slot, day, ctx) }
 
             // Whoever has had water today, or stands beside all there is, has no reason to go for it
             Purpose.WATER -> {
@@ -281,7 +351,7 @@ internal class Chooser(
         val away = distance(s.world.side, s.humans.tile[slot], home)
         val tired = needOf(s, slot, Need.FATIGUE) >= BehaviourRates.PRESSING
         if (away <= if (tired) BehaviourRates.HOME_RANGE else reachOf(s, slot)) return false
-        if (walker.getsTo(s, slot, home, ctx)) return set(s, slot, Purpose.TRAVEL, -1, home)
+        if (walker.getsHome(s, slot, home, ctx)) return set(s, slot, Purpose.TRAVEL, -1, home)
         val lonely = needOf(s, slot, Need.SOCIAL) >= BehaviourRates.LONELY
         if (rng.chance(if (lonely) BehaviourRates.CUT_OFF_LEAVES * BehaviourRates.LONELY_LEAVES else BehaviourRates.CUT_OFF_LEAVES)) {
             s.humans.settlement[slot] = -1
@@ -348,6 +418,7 @@ internal class Chooser(
     private companion object {
         const val FULL = 100f
         const val POISON = 3 // Tol.POISON_MAX
+        val TEACH = Purpose.TEACH.ordinal
 
         /** What a point of each need is worth, in the order of [Purpose] (spec 4.5). */
         val WORTH = floatArrayOf(1.2f, 1.3f, 1.2f, 0.6f, 0.9f, 1f, 0.5f, 0.5f, 0.4f, 0.6f, 0.5f, 0.5f)

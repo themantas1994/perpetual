@@ -103,6 +103,7 @@ class FakeRule(
     var can: (SimState, Int) -> Boolean = { _, _ -> true },
     var where: (SimState, Int) -> TileIndex = { s, slot -> s.humans.tile[slot] },
     var does: (SimState, Int, ActionDef, Float) -> Unit = { _, _, _, _ -> },
+    private val remembers: Boolean = true,
 ) : ModeRule {
     class Worked(val tick: Int, val slot: Int, val action: String, val e: Float, val tile: TileIndex)
 
@@ -113,7 +114,7 @@ class FakeRule(
     override fun target(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): TileIndex = where(s, slot)
 
     override fun work(s: SimState, slot: Int, a: ActionDef, e: Float, ctx: SimContext) {
-        worked += Worked(s.tick, slot, a.id, e, s.humans.tile[slot])
+        if (remembers) worked += Worked(s.tick, slot, a.id, e, s.humans.tile[slot])
         does(s, slot, a, e)
     }
 }
@@ -157,6 +158,15 @@ internal class FakeParts : OtherParts {
         do name = "Place ${++names}" while (taken(name))
         return name
     }
+}
+
+/** Parts that do nothing and remember nothing, for measuring. */
+internal class SilentParts : OtherParts by FakeParts() {
+    override fun practise(s: SimState, slot: Int, node: Int, days: Float) = Unit
+
+    override fun lookAround(s: SimState, slot: Int) = Unit
+
+    override fun changeBond(s: SimState, a: Int, b: Int, by: Float) = Unit
 }
 
 /** People alone, with fakes for everything others build. Give [rules] by the mode they are for. */

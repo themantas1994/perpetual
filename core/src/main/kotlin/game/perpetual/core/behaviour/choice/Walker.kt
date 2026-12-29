@@ -17,12 +17,18 @@ import game.perpetual.core.contracts.TileIndex
 internal class Walker(private val parts: OtherParts) {
     enum class Outcome { ARRIVED, ON_THE_WAY, LOST }
 
+    private val joined = JoinedLand()
+    private val ways = WaysTo()
+
     // The person who moves
     private var walker = -1
     private var landSpeed = 1f
     private var waterSpeed = 0f
     private var waterRange = 0
     private var detour = BehaviourRates.DETOUR
+
+    /** The longest way round that they find: everyone knows the way home as if they had a map of it. */
+    private var longest = BehaviourRates.DETOUR
 
     /** Whether the last move went over water, and whether it was faster than on foot. */
     var crossedWater = false
@@ -49,14 +55,21 @@ internal class Walker(private val parts: OtherParts) {
     private var landDistance = ByteArray(0)
     private var landKnown = false
 
+    /** By tile: dry land or a bridge without fire or flood. The same for all who move today, and the search asks for it all the time. */
+    private var open = BooleanArray(0)
+
     fun beginDay(s: SimState) {
         if (side != s.world.side) {
             side = s.world.side
             seen = IntArray(side * side)
             before = IntArray(side * side)
             queue = IntArray(side * side)
+            open = BooleanArray(side * side)
             search = 0
         }
+        for (t in open.indices) open[t] = canStandOn(s, t)
+        joined.beginDay(s)
+        ways.beginDay(side, open)
         walker = -1
         landKnown = false
     }
@@ -66,7 +79,7 @@ internal class Walker(private val parts: OtherParts) {
 
     private fun isAt(s: SimState, from: TileIndex, target: TileIndex, within: Int): Boolean {
         val away = distance(side, from, target)
-        return away <= within || (away == 1 && !canStandOn(s, target))
+        return away <= within || (away == 1 && !open[target])
     }
 
     /** Tiles of plain ground that they walk or ride in a day. */
@@ -80,16 +93,19 @@ internal class Walker(private val parts: OtherParts) {
     /** Whether there is a way to [target]. Of one further off than a search goes, only that there is a way nearer to it. */
     fun canReach(s: SimState, slot: Int, target: TileIndex, ctx: SimContext, within: Int = 0): Boolean {
         prepare(s, slot, ctx)
+        longest = detour
         if (isThere(s, slot, target, within)) return true
-        findRoute(s, s.humans.tile[slot], target, within)
+        // Coming nearer is no use to them, unless it is too far to see the whole way
+        findRoute(s, s.humans.tile[slot], target, within, orNearer = false)
         return complete || (steps > 0 && distance(side, s.humans.tile[slot], target) > detour)
     }
 
     /** Whether they can be on [target] before the day ends. */
     fun canReachToday(s: SimState, slot: Int, target: TileIndex, ctx: SimContext): Boolean {
         prepare(s, slot, ctx)
+        longest = detour
         if (s.humans.tile[slot] == target) return true
-        findRoute(s, s.humans.tile[slot], target, 0)
+        findRoute(s, s.humans.tile[slot], target, 0, orNearer = false)
         if (!complete || route[steps - 1] != target) return false
         var days = 0f
         for (i in 0 until steps) days += cost(s, route[i])
@@ -97,12 +113,13 @@ internal class Walker(private val parts: OtherParts) {
     }
 
     /**
-     * Whether they get to [target] in the end, going as far as each search brings them. It takes more time than [canReach] and also finds
-     * ways of more than 24 steps round what is between.
+     * Whether they get to their [home] in the end, going as far as each search brings them. It takes more time than [canReach] and also
+     * finds ways of more than 24 steps round what is between.
      */
-    fun getsTo(s: SimState, slot: Int, target: TileIndex, ctx: SimContext): Boolean {
+    fun getsHome(s: SimState, slot: Int, home: TileIndex, ctx: SimContext): Boolean {
         prepare(s, slot, ctx)
-        return leadsTo(s, s.humans.tile[slot], target, ctx, Int.MAX_VALUE)
+        longest = BehaviourRates.DETOUR_WITH_MAP
+        return leadsTo(s, s.humans.tile[slot], home, ctx, Int.MAX_VALUE)
     }
 
     /** The same for a whole band on foot that leaves from [from], over no more than [mostDry] tiles on end without water near them. */
@@ -111,6 +128,7 @@ internal class Walker(private val parts: OtherParts) {
         landSpeed = 1f
         waterSpeed = 0f
         detour = BehaviourRates.DETOUR
+        longest = detour
         return leadsTo(s, from, target, ctx, mostDry)
     }
 
@@ -119,7 +137,7 @@ internal class Walker(private val parts: OtherParts) {
         var dry = 0
         repeat(BehaviourRates.DETOURS) {
             if (isAt(s, here, target, 0)) return true
-            findRoute(s, here, target, 0)
+            findRoute(s, here, target, 0, orNearer = true)
             if (mostDry < Int.MAX_VALUE) {
                 for (i in 0 until steps) {
                     val far = ctx.resources.distance(ResourceTag.FRESH_WATER, route[i]) > BehaviourRates.WATER_RANGE
@@ -134,12 +152,13 @@ internal class Walker(private val parts: OtherParts) {
         return false
     }
 
-    /** One day towards [target]. */
-    fun go(s: SimState, slot: Int, target: TileIndex, ctx: SimContext, within: Int = 0): Outcome {
+    /** One day towards [target], or towards their home. */
+    fun go(s: SimState, slot: Int, target: TileIndex, ctx: SimContext, within: Int = 0, isHome: Boolean = false): Outcome {
         prepare(s, slot, ctx)
+        longest = if (isHome) BehaviourRates.DETOUR_WITH_MAP else detour
         crossedWater = false
         if (isThere(s, slot, target, within)) return Outcome.ARRIVED
-        findRoute(s, s.humans.tile[slot], target, within)
+        findRoute(s, s.humans.tile[slot], target, within, orNearer = true)
         if (steps == 0) return Outcome.LOST
         follow(s, slot)
         return if (isThere(s, slot, target, within)) Outcome.ARRIVED else Outcome.ON_THE_WAY
@@ -237,6 +256,8 @@ internal class Walker(private val parts: OtherParts) {
         (s.world.water[t] == NOTHING || isBridge(s, t)) && s.world.fireDays[t] == NOTHING && s.world.floodDays[t] == NOTHING
 
     private fun isOpen(s: SimState, t: TileIndex): Boolean {
+        if (open[t]) return true
+        if (!escaping && waterSpeed <= 0f) return false
         val world = s.world
         if (!escaping && (world.fireDays[t] != NOTHING || world.floodDays[t] != NOTHING)) return false
         if (world.water[t] == NOTHING || isBridge(s, t)) return true
@@ -286,8 +307,8 @@ internal class Walker(private val parts: OtherParts) {
 
     // ---- The way
 
-    /** Fills [route] with the way to [target], or with the way to the nearest tile to it that a search finds. */
-    private fun findRoute(s: SimState, from: TileIndex, target: TileIndex, within: Int) {
+    /** Fills [route] with the way to [target], or if they want one that only leads [orNearer] with the way to the nearest tile to it. */
+    private fun findRoute(s: SimState, from: TileIndex, target: TileIndex, within: Int, orNearer: Boolean) {
         steps = 0
         var here = from
         while (steps < detour) {
@@ -303,6 +324,17 @@ internal class Walker(private val parts: OtherParts) {
             // Clear for as far as anyone looks
             complete = false
             return
+        }
+        // Whoever has only to come near something may do so from their own side of the water
+        if (within == 0 && waterSpeed <= 0f && !joined.mayJoin(from, target)) {
+            steps = 0
+            complete = false
+            return
+        }
+        if (waterSpeed <= 0f && distance(side, from, target) <= longest + within) {
+            steps = ways.find(from, target, within, longest, route)
+            complete = steps > 0
+            if (complete || !orNearer) return
         }
         seek(s, from, target, within)
     }
@@ -342,7 +374,7 @@ internal class Walker(private val parts: OtherParts) {
                     seen[t] = search
                     before[t] = here
                     queue[met++] = t
-                    val found = if (target < 0) canStandOn(s, t) else isAt(s, t, target, within)
+                    val found = if (target < 0) open[t] else isAt(s, t, target, within)
                     val near = if (target < 0) 0 else nearness(t, target)
                     if (found || near < nearest) {
                         nearest = near

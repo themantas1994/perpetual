@@ -19,6 +19,7 @@ internal class SiteSearch(private val walker: Walker) {
     /** The places of a search that will do, and how good they are. */
     private val places = IntArray(MOST_PLACES)
     private val values = FloatArray(MOST_PLACES)
+    private val factors = FloatArray(MOST_PLACES)
 
     /**
      * The best place 8 to 40 tiles from [from] that can be reached over land and has fresh water, -1 if there is none that is worth
@@ -39,9 +40,7 @@ internal class SiteSearch(private val walker: Walker) {
                 val away = distance(side, from, t)
                 if (away < SettlementRates.NEAREST_SITE || reached[t] != search || !isFree(s, t, from)) continue
                 if (ctx.resources.distance(ResourceTag.FRESH_WATER, t) > BehaviourRates.WATER_RANGE) continue
-                val value = worth(s, ctx, t) * (1 - SettlementRates.FAR_LOSS * away / range)
-                places[found] = t
-                values[found++] = value
+                add(s, found++, t, conditions(s, ctx, t) * (1 - SettlementRates.FAR_LOSS * away / range))
             }
         }
         // Land that is joined may still be behind a bay that nobody finds the way round
@@ -60,7 +59,8 @@ internal class SiteSearch(private val walker: Walker) {
             for (i in 0 until found) if (values[i] > 0f && (next < 0 || values[i] > values[next])) next = i
             if (next < 0) return best
             val place = places[next]
-            val value = values[next] * shareGathered(s, place)
+            // Even where nothing grows people have to be somewhere
+            val value = (1 + gathered(s, place)) * factors[next]
             values[next] = 0f
             if (value > most && test(place)) {
                 most = value
@@ -76,8 +76,7 @@ internal class SiteSearch(private val walker: Walker) {
         forTilesNear(s.world.side, from, range) { t ->
             if (isGround(s, t) && found < MOST_PLACES) {
                 val wet = ctx.resources.distance(ResourceTag.FRESH_WATER, t) <= BehaviourRates.WATER_RANGE
-                places[found] = t
-                values[found++] = (1 + worth(s, ctx, t)) * if (wet) WATER_WORTH else 1f
+                add(s, found++, t, conditions(s, ctx, t) * if (wet) WATER_WORTH else 1f)
             }
         }
         val best = bestOf(s, ctx, found, 0f) { walker.leadsOnFoot(s, from, it, ctx, Int.MAX_VALUE) }
@@ -105,21 +104,33 @@ internal class SiteSearch(private val walker: Walker) {
     }
 
     /** How much there is to live on around the home [t], of what people there can gather. */
-    fun livelihood(s: SimState, ctx: SimContext, t: TileIndex): Float = worth(s, ctx, t) * shareGathered(s, t)
+    fun livelihood(s: SimState, ctx: SimContext, t: TileIndex): Float = gathered(s, t) * conditions(s, ctx, t)
 
-    /** What can be gathered from the home [t] on foot, as a share of the food within 5 tiles. It may pass 1: it takes in tiles 8 away. */
-    private fun shareGathered(s: SimState, t: TileIndex): Float {
-        val near = forageNear(s, t)
-        if (near <= 0f) return 0f
+    /** Notes a place and what the first look at the food around it says. */
+    private fun add(s: SimState, i: Int, t: TileIndex, factor: Float) {
+        places[i] = t
+        factors[i] = factor
+        values[i] = (1 + forageNear(s, t)) * factor
+    }
+
+    /** The food that can be gathered on foot from the home [t]. */
+    private fun gathered(s: SimState, t: TileIndex): Float {
         ground.walkAround(s, t)
         var sum = 0f
         forTilesNear(s.world.side, t, HomeGround.RANGE) { if (ground.canGather(it)) sum += forageAt(s, it) }
-        return sum / near
+        return sum
     }
 
+    /** The food within 5 tiles, from a look at every other tile of every other row: enough to tell the few places that are worth more. */
     private fun forageNear(s: SimState, centre: TileIndex): Float {
+        val side = s.world.side
+        val range = BehaviourRates.HOME_RANGE
         var sum = 0f
-        forTilesNear(s.world.side, centre, BehaviourRates.HOME_RANGE) { sum += forageAt(s, it) }
+        for (y in centre / side - range..centre / side + range step 2) {
+            for (x in centre % side - range..centre % side + range step 2) {
+                if (x in 0 until side && y in 0 until side) sum += forageAt(s, y * side + x)
+            }
+        }
         return sum
     }
 
@@ -136,8 +147,9 @@ internal class SiteSearch(private val walker: Walker) {
         return sum
     }
 
-    private fun worth(s: SimState, ctx: SimContext, t: TileIndex): Float {
-        var value = forageNear(s, t) * (1 - poisonAt(s, t) / 10)
+    /** What the ground, the stuff and the climate of a place make of the food there. */
+    private fun conditions(s: SimState, ctx: SimContext, t: TileIndex): Float {
+        var value = 1 - poisonAt(s, t) / 10
         if (ctx.resources.distance(ResourceTag.WOOD, t) <= BehaviourRates.HOME_RANGE) value *= 1 + SettlementRates.WOOD_GAIN
         if (ctx.resources.distance(ResourceTag.STONE, t) <= BehaviourRates.HOME_RANGE) value *= 1 + SettlementRates.STONE_GAIN
         val warmth = effectiveWarmth(s, t)

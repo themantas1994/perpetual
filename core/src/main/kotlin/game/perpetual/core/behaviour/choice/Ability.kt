@@ -19,7 +19,7 @@ fun effect(s: SimState, slot: Int, a: ActionDef): Float {
     val town = s.settlement(s.humans.settlement[slot])
     val tools = if (town == null) 1f else toolFactor(town.toolLevel)
     val machines = if (town == null || !isMachineWork(a.mode)) 1f else machineFactor(town.aid[Aid.MACHINES.ordinal])
-    return effectWith(s, slot, a, tools, machines)
+    return effectWith(s, factsOf(s.tree), slot, a, tools, machines)
 }
 
 /** How far they can fetch from, in tiles (spec 4.5). */
@@ -51,7 +51,7 @@ internal fun bestAction(s: SimState, slot: Int, mode: Mode, ctx: SimContext): In
         val a = s.tree.actions[i]
         if (!isAble(s, slot, a)) continue
         // Tools and machines are the same for all actions of a mode
-        val e = effectWith(s, slot, a, 1f, 1f)
+        val e = effectWith(s, facts, slot, a, 1f, 1f)
         if (e > most && hasInReach(s.tree.nodes[a.givenBy].needs, s, slot, ctx)) {
             most = e
             best = i
@@ -132,9 +132,8 @@ internal fun outputOf(s: SimState, slot: Int, day: Day, physical: Boolean): Floa
 private fun between(x: Float, from: Int, low: Float, to: Int, high: Float): Float = low + (high - low) * (x - from) / (to - from)
 
 /** [effect] with the factors of the settlement given, which are costly to work out for each action. */
-internal fun effectWith(s: SimState, slot: Int, a: ActionDef, tools: Float, machines: Float): Float {
+internal fun effectWith(s: SimState, facts: TreeFacts, slot: Int, a: ActionDef, tools: Float, machines: Float): Float {
     val h = s.humans
-    val facts = factsOf(s.tree)
     var better = 0
     if (facts.improverList[a.index].isNotEmpty()) {
         for (w in 0 until KNOWN_WORDS) {
