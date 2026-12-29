@@ -61,6 +61,8 @@ val x = s.minds.asIterable()
 val x = s.minds.toList()
 for ((id, trust) in settlement.trust) weigh(id)
 for ((id, mind) in state.minds) remember(id) // order free
+for ((id, mind) in state.minds) remember(id) // not sorted, on purpose
+for ((id, mind) in state.minds) remember(id) // order-free:
 val x = state.minds.values.shuffled() // order-free: not for this rule
 val x = home.trust.values.sum()
 import android.util.Log
