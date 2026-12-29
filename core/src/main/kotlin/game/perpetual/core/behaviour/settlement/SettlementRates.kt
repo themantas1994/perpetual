@@ -1,6 +1,8 @@
 package game.perpetual.core.behaviour
 
-/** The tunable numbers of settlements (spec 4.4, 4.8, 5.3). Times are in days, distances in tiles. */
+import game.perpetual.core.contracts.Limits
+
+/** The tunable numbers of settlements (spec 4.4, 4.8, 4.16, 5.3). Times are in days, distances in tiles. */
 object SettlementRates {
     // Founding, joining, splitting and moving (4.4)
     const val FOUND_RANGE = 5
@@ -45,6 +47,10 @@ object SettlementRates {
 
     /** After so many days of hunger people leave for any place where they can live, however little better it is. */
     const val DESPERATE_DAYS = 10
+
+    // Language (4.16)
+    const val LANGUAGE_DAYS = 5 * Limits.DAYS_PER_YEAR
+    const val LANGUAGE_EVERY = 30
 
     // What makes a good place
     const val SITE_STEP = 4
