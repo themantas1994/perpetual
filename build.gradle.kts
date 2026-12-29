@@ -16,30 +16,38 @@ dependencies {
     }
 }
 
-val kotlinFiles = listOf("*.gradle.kts", "*/*.gradle.kts", "*/src/**/*.kt")
+/**
+ * ktlint on the Kotlin files of the build. It gets every file by name: given patterns it would walk through the build folders too,
+ * and fail when the compiler deletes something there at the same time.
+ */
+fun JavaExec.ktlintOn(vararg options: String) {
+    val root = layout.projectDirectory
+    val files = fileTree(root) { include("*.gradle.kts", "*/*.gradle.kts", "*/src/**/*.kt") }
+    inputs.files(files, ".editorconfig").withPathSensitivity(PathSensitivity.RELATIVE)
+    classpath = ktlint
+    mainClass = "com.pinterest.ktlint.Main"
+    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+    args("--relative", "--patterns-from-stdin=\n", *options)
+    doFirst {
+        // Through the standard input, because Windows takes no command as long as this
+        val names = files.files.joinToString("\n") { it.relativeTo(root.asFile).invariantSeparatorsPath }
+        standardInput = names.byteInputStream()
+    }
+}
 
 val ktlintCheck = tasks.register<JavaExec>("ktlintCheck") {
     group = "verification"
     description = "Checks the Kotlin style (.editorconfig)."
+    ktlintOn()
     val stamp = layout.buildDirectory.file("ktlint/passed")
-    inputs.files(fileTree(layout.projectDirectory) { include(kotlinFiles) }, ".editorconfig").withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.file(stamp)
-    classpath = ktlint
-    mainClass = "com.pinterest.ktlint.Main"
-    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-    args("--relative")
-    args(kotlinFiles)
     doLast { stamp.get().asFile.writeText("") }
 }
 
 tasks.register<JavaExec>("ktlintFormat") {
     group = "formatting"
     description = "Corrects the Kotlin style where it can."
-    classpath = ktlint
-    mainClass = "com.pinterest.ktlint.Main"
-    jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
-    args("--format", "--relative")
-    args(kotlinFiles)
+    ktlintOn("--format")
 }
 
 val bannedCalls = tasks.register<Exec>("bannedCalls") {

@@ -58,6 +58,8 @@
     <string name="newworld_create">Create</string>
     <string name="newworld_creating">Making the world…</string>
     <string name="newworld_failed">The world could not be made.</string>
+    <!-- The world that was open before could not be saved: why -->
+    <string name="newworld_refused">The world that is open could not be saved, so the new one was not started. %1$s</string>
     <!-- Deposits under the ground -->
     <string name="newworld_deposit_copper">copper</string>
     <string name="newworld_deposit_tin">tin</string>
@@ -73,6 +75,9 @@
     <string name="newworld_deposit_uranium">uranium</string>
 
     <!-- ==== World ==== -->
+    <!-- What a screen reader says for the map, and the name of its action that opens the inspector for the middle of the window -->
+    <string name="world_map">Map</string>
+    <string name="world_what_is_here">What is here</string>
     <!-- Signs on the menu and zoom buttons, which a screen reader does not read -->
     <string name="world_menu_sign">☰</string>
     <string name="world_zoom_in_sign">+</string>
@@ -305,6 +310,27 @@
     <string name="settings_confirm_end_life">Ask before ending a life</string>
     <string name="settings_tutorial_again">Show the first steps again</string>
     <string name="settings_tile_editing">Editing of single tiles</string>
+
+    <!-- ==== Speed test and debug file: not in the release ==== -->
+    <!-- Button on the start screen, title and explanation of the speed test -->
+    <string name="debug_speed_test">Speed test</string>
+    <string name="debug_speed_about">Runs 10,000 stand-in people on the largest map for %1$d seconds, with nothing drawn. Unplug the phone, let it cool and leave this screen open. %2$d days a second or more is a pass.</string>
+    <string name="debug_speed_start">Start</string>
+    <string name="debug_speed_stop">Stop</string>
+    <!-- The result: days a second, with one decimal -->
+    <string name="debug_speed_result">%1$s days a second</string>
+    <string name="debug_speed_passed">Passed</string>
+    <string name="debug_speed_failed">Not passed</string>
+    <!-- Button and menu entry, and what is shown afterwards -->
+    <string name="debug_file">Debug file</string>
+    <!-- The last part is one of the three texts below -->
+    <string name="debug_file_saved">The debug file is saved, and not sent anywhere. It holds the settings, the log and what this device is. %1$s</string>
+    <string name="debug_file_open_world">The open world is in it too.</string>
+    <string name="debug_file_autosave">The newest autosave is in it too, but no open world.</string>
+    <string name="debug_file_no_world">There is no world in it. The file says why.</string>
+    <string name="debug_file_failed">The debug file could not be written.</string>
+    <!-- The app cannot start: its own files are damaged -->
+    <string name="debug_no_data">The game\'s data cannot be read. Install the game again. Your saved worlds stay if you install over this one.</string>
 
     <!-- ==== Inspector ==== -->
     <!-- Button that closes the inspector -->

@@ -10,9 +10,9 @@ The running world: the thread `sim`, speed, snapshots, saving, autosave, heat an
 | Built by | A6 |
 | Test with | `./gradlew :app:testDebugUnitTest` |
 
-**To wire it up:** make one `ThreadedSimSession` with `::newSimulation`, `filesDir/worlds`, the tech tree, the settings store and
-an `AndroidHeatSensor`, and keep it in a `ViewModel`. Add a `SessionLifecycle` to the activity, pass `onTrimMemory` to
-`trimMemory`, and `close` it in `onCleared`.
+**How it is wired** (`AppContainer`, `GameModel`, `MainActivity`): one `ThreadedSimSession` with `::newSimulation`, `filesDir/worlds`, the tech tree, the settings store and
+an `AndroidHeatSensor`, kept in a `ViewModel`. The activity has a `SessionLifecycle` and passes `onTrimMemory` to `trimMemory`;
+`onCleared` closes the session.
 
 **What the screens need to know**
 - Only the thread `sim` touches the world. A screen reads `latest`, `inspect` and `status`, or asks with `query`.

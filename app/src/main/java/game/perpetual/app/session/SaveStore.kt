@@ -50,6 +50,9 @@ class SaveStore(private val folder: File, private val rename: (File, File) -> Un
         return (if (backup) backupFile(slot) else file(slot)).inputStream().buffered()
     }
 
+    /** The bytes of the save in [slot]. It moves no file, so it may run beside the session. Throws [IOException] if there is none. */
+    fun peek(slot: String): ByteArray = file(slot).readBytes()
+
     fun hasBackup(slot: String): Boolean = backupFile(slot).isFile
 
     /** Every slot, the newest first. One whose header cannot be read has none and is placed by the time of its file. */

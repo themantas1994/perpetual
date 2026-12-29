@@ -1,16 +1,22 @@
 package game.perpetual.app.screens.newworld
 
 import game.perpetual.app.fake.FakeSession
+import game.perpetual.app.session.Heat
+import game.perpetual.app.session.SaveOutcome
 import game.perpetual.app.session.SaveSlot
+import game.perpetual.app.session.SessionStatus
+import game.perpetual.app.session.Speed
 import game.perpetual.app.ui.slotFor
 import game.perpetual.core.contracts.Air
 import game.perpetual.core.contracts.Deposit
 import game.perpetual.core.contracts.Material
+import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.WaterBody
 import game.perpetual.core.contracts.WaterKind
 import game.perpetual.core.contracts.WorldSpec
 import game.perpetual.core.fixtures.makeState
+import game.perpetual.core.save.SaveError
 import game.perpetual.core.save.SaveHeader
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -133,6 +139,38 @@ class NewWorldStateTest {
         assertTrue(state.failed)
         assertFalse(state.creating)
         assertEquals(emptyList<String>(), session.calls)
+    }
+
+    @Test
+    fun `when the open world has to stay, the new one is not shown and nothing is saved in its name`() = runTest {
+        val why = SaveOutcome.Failed(SaveError.IO, bytesNeeded = 3_000_000)
+        val full = object : FakeSession() {
+            override fun start(state: SimState) {
+                calls += "start"
+                status.value = SessionStatus(Speed.PAUSED, Heat.NONE, 60, saveFailed = why)
+            }
+        }
+        val state = NewWorldState(full, maker, backgroundScope, NewWorldForm(name = "Home", seed = "1"))
+        state.create()
+        runCurrent()
+        assertEquals(why, state.refused)
+        assertEquals(null, state.createdSlot)
+        assertEquals(listOf("start"), full.calls)
+        assertFalse(state.creating)
+        state.change { it.copy(name = "Away") }
+        assertEquals(null, state.refused)
+    }
+
+    @Test
+    fun `a world that cannot be started counts as one that could not be made`() = runTest {
+        val broken = object : FakeSession() {
+            override suspend fun <T> query(read: (SimState, SimContext) -> T): T = error("there is no world")
+        }
+        val state = NewWorldState(broken, maker, backgroundScope, NewWorldForm(name = "Home", seed = "1"))
+        state.create()
+        runCurrent()
+        assertTrue(state.failed)
+        assertEquals(null, state.createdSlot)
     }
 
     @Test

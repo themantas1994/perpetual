@@ -1,7 +1,9 @@
-# Long runs of 20 worlds (spec 12.4). Started by hand until J1 has built the soak command and adds the schedule
+# Long runs of 20 worlds (spec 12.4), every night and by hand
 name: nightly
 
 on:
+  schedule:
+    - cron: "23 2 * * *"
   workflow_dispatch:
 
 permissions:

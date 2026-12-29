@@ -6,7 +6,6 @@ import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.SimEvent
 import game.perpetual.core.contracts.Snapshot
 import game.perpetual.core.contracts.WorldStats
-import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -70,14 +69,6 @@ class WorldStateTest {
         val first = SimEvent(1, EventKind.EXTINCTION)
         assertNull(tracker.see(null))
         assertEquals(first, tracker.see(first))
-    }
-
-    @Test
-    fun `the brush is a circle cut at the edges`() {
-        assertArrayEquals(intArrayOf(5), brushTiles(5, 0, 4))
-        assertArrayEquals(intArrayOf(1, 4, 5, 6, 9), brushTiles(5, 1, 4))
-        assertArrayEquals(intArrayOf(0, 1, 4), brushTiles(0, 1, 4))
-        assertEquals(197, brushTiles(64 * 128 + 64, 8, 128).size)
     }
 
     @Test

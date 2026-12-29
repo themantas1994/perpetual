@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import game.perpetual.app.session.SaveOutcome
 import game.perpetual.app.session.SimSession
 import game.perpetual.app.ui.slotFor
 import game.perpetual.app.ui.uniqueName
@@ -15,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** What the player has chosen, with the defaults of spec 2.11. */
@@ -94,6 +96,10 @@ class NewWorldState(
         private set
     var failed by mutableStateOf(false)
         private set
+
+    /** Why the world that is open could not be saved, so that it stays and the new one was not started. */
+    var refused by mutableStateOf<SaveOutcome.Failed?>(null)
+        private set
     var createdSlot by mutableStateOf<String?>(null)
         private set
     private var drawing: Job? = null
@@ -108,6 +114,7 @@ class NewWorldState(
         val before = form.land()
         form = edit(form)
         failed = false
+        refused = null
         if (form.land() != before) draw()
     }
 
@@ -116,6 +123,7 @@ class NewWorldState(
         if (creating || !form.valid || spec == null) return
         creating = true
         failed = false
+        refused = null
         progress = null
         drawing?.cancel()
         drawing = null
@@ -126,9 +134,13 @@ class NewWorldState(
                 state.name = uniqueName(name, state.spec.seed, session.slots())
                 val slot = slotFor(state.name, state.spec.seed)
                 session.start(state)
-                // A failed save shows in the session's status, and the world is open all the same
-                session.save(slot)
-                createdSlot = slot
+                if (session.query { s, _ -> s !== state }) {
+                    refused = session.status.first { it.saveFailed != null }.saveFailed
+                } else {
+                    // If this fails the world is open all the same. The next autosave tries again and says so if it fails too
+                    session.save(slot)
+                    createdSlot = slot
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

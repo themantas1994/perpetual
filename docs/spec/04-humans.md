@@ -159,7 +159,7 @@ Body strength factor: 0 at birth, rising in a line to 1 at 18; 1 to 40; falling 
 **Tending and harvest (`FARM`).** The harvest window is days 240–269 of the year in the north half and 58–87 in the south half (halves as in 2.4).
 - Outside the window each person-day of `FARM` adds 1 to `tended` on up to `2 × E` fields and sets their `siteLevel` to the worker's rounded `E`, at most 10.
 - Inside the window `FARM` adds nothing to `tended`. It harvests up to `2 × E` fields with `tended` ≥ 30 a day, each giving `365 × 3 × growthFactor × (0.6 + 0.1 × siteLevel) × min(1, tended/180)` food (T), adding 25 fatigue and setting `tended` to 0. So a field yields at most once a year.
-- On the last day of the window, after the day's work, `SettlementSystem` sets `tended` to 0 on every field: a crop not harvested by then is lost.
+- On the last day of the window, after the day's work, `SettlementSystem` sets `tended` to 0 on every field in that half: a crop not harvested by then is lost.
 - On the day before the window (day 239, or 57 in the south half), a field with `tended` 0 has had no work since the last window: it counts as rested and loses 20 fatigue. No other day gives rest.
 - For a warned settlement in a drought, moisture counts as halfway between its value and 50.
 

@@ -46,7 +46,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -73,7 +75,7 @@ import game.perpetual.app.ui.RadioRow
 import game.perpetual.app.ui.Season
 import game.perpetual.app.ui.TouchSize
 import game.perpetual.app.ui.autosaveOf
-import game.perpetual.app.ui.saveErrorText
+import game.perpetual.app.ui.saveFailureText
 import game.perpetual.app.ui.seasonOf
 import game.perpetual.app.ui.text.eventText
 import game.perpetual.app.ui.yearOf
@@ -91,11 +93,12 @@ import kotlinx.coroutines.withContext
 
 private const val HUD_EVERY_MS = 250L
 private const val NEWS_FOR_MS = 4_000L
-private const val BYTES_PER_MB = 1_000_000L
 
 /**
- * The map and everything around it (spec 10.4, 10.5). [slot] is where Save and leaving write the world to. [menu], [extraTools]
- * and [paintTabs] are what there is something behind. [onMenu] gets the entries that open another screen.
+ * The map and everything around it (spec 10.4, 10.5). [slot] is where Save and leaving write the world to. [menu], [extraTools],
+ * [paintTabs] and [modes] are what there is something behind. [onMenu] gets the entries that open another screen, and the debug
+ * file, which is offered after a fault of the simulation too. [camera] should outlast a rotation. Without [news] there is no line
+ * for it, whatever the settings say.
  */
 @Composable
 fun WorldScreen(
@@ -108,13 +111,15 @@ fun WorldScreen(
     menu: Set<WorldMenuItem> = WorldMenuItem.entries.toSet(),
     extraTools: List<ExtraTool> = emptyList(),
     paintTabs: Set<PaintTab> = PaintTab.entries.toSet(),
+    camera: MapCamera = remember { MapCamera() },
+    modes: Set<MapMode> = MapMode.entries.toSet(),
+    news: Boolean = true,
 ) {
     val scope = rememberCoroutineScope()
     val options by settings.current.collectAsStateWithLifecycle()
     val status by session.status.collectAsStateWithLifecycle()
     val inspected by session.inspect.collectAsStateWithLifecycle()
     val sender = remember(session) { CommandSender(session) }
-    val camera = remember { MapCamera() }
     val paint = rememberSaveable(saver = PaintState.Saver) { PaintState() }
     var toolIndex by rememberSaveable { mutableIntStateOf(ToolChoice.LOOK.index) }
     val tool = ToolChoice(toolIndex)
@@ -208,11 +213,19 @@ fun WorldScreen(
     fun tap(tile: TileIndex) {
         when (tool.mapTool(extraTools)) {
             MapTool.LOOK -> session.select(Ref.Tile(tile))
-            MapTool.PAINT -> session.latest.get()?.side?.let { stroke(brushTiles(tile, paint.brush, it)) }
+
+            MapTool.PAINT -> Unit
+
+            // MapView sends a stroke for a tap
             MapTool.PLACE -> tool.extra(extraTools)?.onTap?.invoke(tile, sender)
         }
     }
 
+    val mapLabel = stringResource(R.string.world_map)
+    val whatIsHere = CustomAccessibilityAction(stringResource(R.string.world_what_is_here)) {
+        session.select(Ref.Tile(camera.centre))
+        true
+    }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val layout = layoutFor(maxWidth.value.toInt(), maxHeight.value.toInt())
         val halfHeight = maxHeight / 2
@@ -292,7 +305,10 @@ fun WorldScreen(
                         onTap = ::tap,
                         onLongPress = { session.select(Ref.Tile(it)) },
                         onStroke = { if (tool == ToolChoice.PAINT) stroke(it) },
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().semantics {
+                            contentDescription = mapLabel
+                            customActions = listOf(whatIsHere)
+                        },
                     )
                     Column(Modifier.align(Alignment.TopCenter)) {
                         ToolBanner(tool.mapTool(extraTools))
@@ -303,15 +319,17 @@ fun WorldScreen(
                         ZoomButton(R.string.world_zoom_in, stringResource(R.string.world_zoom_in_sign)) { camera.zoomBy(2f) }
                         ZoomButton(R.string.world_zoom_out, stringResource(R.string.world_zoom_out_sign)) { camera.zoomBy(0.5f) }
                     }
-                    if (options.newsLine) NewsLine(hud, camera, Modifier.align(Alignment.BottomCenter))
+                    if (news && options.newsLine) NewsLine(hud, camera, Modifier.align(Alignment.BottomCenter))
                 }
                 if (layout == WorldLayout.PHONE || layout == WorldLayout.MEDIUM) {
                     // On a phone both would leave no map, so the inspector takes the sheet's place
                     val under = if (layout == WorldLayout.PHONE) inspector ?: sheet else sheet
                     under?.invoke(Modifier.fillMaxWidth().heightIn(max = halfHeight))
                 }
+                // 8 dp between the two rows of buttons (spec 10.11)
+                val bar = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
                 FlowRow(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    bar,
                     horizontalArrangement = if (layout == WorldLayout.SIDEWAYS) Arrangement.Start else Arrangement.SpaceEvenly,
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -323,7 +341,7 @@ fun WorldScreen(
                     if (hud != null && showRate(status.speed, rate)) Text(stringResource(R.string.world_rate, rate))
                 }
                 if (layout != WorldLayout.WIDE) {
-                    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    FlowRow(bar, horizontalArrangement = Arrangement.SpaceEvenly) {
                         toolButtons { choice, label -> ModeButton(stringResource(label), choice == tool) { setTool(choice) } }
                     }
                 }
@@ -346,7 +364,7 @@ fun WorldScreen(
     }
 
     if (mapModes) {
-        MapModeDialog(mode, deposit, onPick = { m, d ->
+        MapModeDialog(modes, mode, deposit, onPick = { m, d ->
             mode = m
             deposit = d
             session.setMapMode(m, d.takeIf { m == MapMode.DEPOSIT })
@@ -355,7 +373,7 @@ fun WorldScreen(
     if (saved) Notice(stringResource(R.string.world_saved), stringResource(R.string.home_ok), { saved = false })
     CrashAndSaveNotices(session, slot, crashed, status.saveFailed, saveFailed, onSaveNoticeClosed = {
         saveFailed = null
-    }, onLeave = ::leave)
+    }, onLeave = ::leave, onDebugFile = if (WorldMenuItem.DEBUG_FILE in menu) ({ onMenu(WorldMenuItem.DEBUG_FILE) }) else null)
 }
 
 private fun seasonName(season: Season): Int = when (season) {
@@ -374,19 +392,14 @@ private fun CrashAndSaveNotices(
     saveFailed: SaveOutcome.Failed?,
     onSaveNoticeClosed: () -> Unit,
     onLeave: () -> Unit,
+    onDebugFile: (() -> Unit)?,
 ) {
     val scope = rememberCoroutineScope()
     var seen by remember { mutableStateOf<SaveOutcome.Failed?>(null) }
     var reopenFailed by remember { mutableStateOf(false) }
     val failed = saveFailed ?: autosaveFailed?.takeIf { it !== seen }
     if (failed != null) {
-        val reason = stringResource(saveErrorText(failed.reason))
-        val space = if (failed.bytesNeeded > 0) {
-            "\n" + stringResource(R.string.world_space_needed, (failed.bytesNeeded + BYTES_PER_MB - 1) / BYTES_PER_MB)
-        } else {
-            ""
-        }
-        Notice(stringResource(R.string.world_save_failed, reason) + space, stringResource(R.string.home_ok), {
+        Notice(stringResource(R.string.world_save_failed, saveFailureText(failed)), stringResource(R.string.home_ok), {
             seen = autosaveFailed
             onSaveNoticeClosed()
         })
@@ -413,6 +426,7 @@ private fun CrashAndSaveNotices(
             },
             dismiss = stringResource(R.string.world_menu_home),
             onDismiss = onLeave,
+            extra = onDebugFile?.let { stringResource(R.string.debug_file) to it },
         )
     }
 }
@@ -486,13 +500,19 @@ private fun NewsLine(hud: Hud?, camera: MapCamera, modifier: Modifier) {
 }
 
 @Composable
-private fun MapModeDialog(mode: MapMode, deposit: Deposit, onPick: (MapMode, Deposit) -> Unit, onClose: () -> Unit) {
+private fun MapModeDialog(
+    offered: Set<MapMode>,
+    mode: MapMode,
+    deposit: Deposit,
+    onPick: (MapMode, Deposit) -> Unit,
+    onClose: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.world_menu_map_modes)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                for (m in MapMode.entries) RadioRow(stringResource(modeName(m)), m == mode, { onPick(m, deposit) })
+                for (m in MapMode.entries.filter { it in offered }) RadioRow(stringResource(modeName(m)), m == mode, { onPick(m, deposit) })
                 if (mode == MapMode.DEPOSIT) {
                     Spacer(Modifier.padding(4.dp))
                     for (d in Deposit.entries) {
@@ -515,6 +535,7 @@ private fun menuName(item: WorldMenuItem): Int = when (item) {
     WorldMenuItem.EXPORT -> R.string.world_menu_export
     WorldMenuItem.SETTINGS -> R.string.settings_title
     WorldMenuItem.HELP -> R.string.world_menu_help
+    WorldMenuItem.DEBUG_FILE -> R.string.debug_file
     WorldMenuItem.HOME -> R.string.world_menu_home
 }
 

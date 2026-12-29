@@ -2,9 +2,9 @@
 
 A god-simulation for Android. Make a small two-dimensional world, fill it with life and people, then watch or change anything. Humans start as capable as animals; everything more comes from a tech tree. Perpetuals are reborn with all their memories.
 
-**Status:** the specification is written. Built so far: the project and its checks; the shared types; the random numbers; the simulation's tick loop, snapshots and speed check (`core/engine`; the speed check runs stand-in people on this computer, not a real world); the world rules for air, fire, water, poison, warmth and plant growth, and the index of resources within reach (`core/world`); and the map view with its camera and gestures (`app/map`, which no session feeds yet). Not built yet: world generation and painting, the save format, the session that runs the simulation, the settings store, the screens, the tile inspector, and the life, people and knowledge of stages 2 to 4. The app still shows only its name, so the game cannot be played. Nothing has been measured on a phone.
+**Status:** stage 1, the world, is built. You can make a world, paint land and water, change the air, water and materials, let time run with its weather, fires, floods and droughts, look at any tile, and save, export and continue. There are no plants, animals or people yet: they come with stages 2 to 4. The tech tree loads and is checked, but nobody uses it yet. The map uses placeholder pictures. Nothing has been measured on a phone.
 
-**Screenshot:** none yet. The first one comes with the stage 1 world screen.
+**Screenshot:** none yet.
 
 **Licence:** No licence yet: all rights reserved. The owner has not chosen one, so no licence file is included.
 
@@ -15,6 +15,7 @@ You need JDK 17 and the Android SDK with platform 37.1. Set `ANDROID_HOME`, or `
 ./gradlew check                            # style, banned-call search, unit tests and lint
 ./gradlew :core:test                       # the simulation's tests, on the computer
 ./gradlew :app:assembleDebug               # debug APK: app/build/outputs/apk/debug/
+./gradlew :app:assembleSpeed                # fast APK with a speed test: app/build/outputs/apk/speed/
 ./gradlew :app:installDebug                # install on a connected phone or emulator
 ./gradlew :app:connectedDebugAndroidTest   # tests on a connected phone or emulator
 ```
@@ -32,7 +33,7 @@ The debug key is made on each computer. A debug APK built on another computer do
 | [docs/research/](docs/research/research-review.md) | Research and its review |
 | [docs/archive/](docs/archive/) | Earlier plans, replaced by the specification |
 | `core/` | The simulation: plain Kotlin, no Android code |
-| `app/` | The Android app: the map so far; the session, settings and screens are not built yet |
+| `app/` | The Android app: session, map, screens and settings |
 | `tools/` | Command-line runs: soak, balance, tree check, desktop speed |
 | `benchmark/` | Speed tests on a real phone |
 | `assets/` | Game data (JSON) and art |

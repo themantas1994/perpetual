@@ -8,14 +8,11 @@ import game.perpetual.core.contracts.Need
 import game.perpetual.core.contracts.PlantSpecies
 import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.Rng
-import game.perpetual.core.contracts.Signs
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SimSystem
 import game.perpetual.core.contracts.Stream
 import game.perpetual.core.contracts.TechTree
-import game.perpetual.core.contracts.Tick
-import game.perpetual.core.contracts.TileIndex
 import game.perpetual.core.contracts.WaterBody
 import game.perpetual.core.contracts.WaterKind
 import game.perpetual.core.contracts.WorldSpec
@@ -116,15 +113,6 @@ object SpeedGate {
     }
 
     private const val RIVER = 1
-
-    /** Signs come with B10. The stand-ins raise none. */
-    private object NoSigns : Signs {
-        override fun raise(tile: TileIndex, phenomenon: Int) = Unit
-
-        override fun near(tile: TileIndex): Long = 0
-
-        override fun roll(tick: Tick) = Unit
-    }
 }
 
 /**

@@ -365,6 +365,22 @@ class PaintHandlerTest {
         assertEquals(at(10, 8), s.animalTile(beast))
     }
 
+    @Test
+    fun `undo that puts the water back under a bridge leaves those on the bridge`() {
+        val s = state {
+            animals()
+            world.water[at(8, 8)] = 1
+            site(at(8, 8), SiteType.BRIDGE)
+        }
+        s.ok(Command.Paint(intArrayOf(at(8, 8)), 0))
+        val person = s.makeHuman { tile[it] = at(8, 8) }
+        val beast = s.animal(0, at(8, 8))
+        s.ok(Command.UndoPaint)
+        assertEquals(SiteType.BRIDGE.ordinal, s.world.siteType[at(8, 8)].toInt())
+        assertEquals(at(8, 8), s.personTile(person))
+        assertEquals(at(8, 8), s.animalTile(beast))
+    }
+
     // ---- Air
 
     @Test
