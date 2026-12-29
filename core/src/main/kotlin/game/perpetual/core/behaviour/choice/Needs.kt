@@ -24,7 +24,7 @@ internal fun needOf(day: Day, s: SimState, slot: Int, p: Purpose, ctx: SimContex
 
         Purpose.WATER -> {
             val thirst = needOf(s, slot, Need.THIRST)
-            if (hasWater(day, h.tile[slot], ctx)) thirst else maxOf(thirst, BehaviourRates.NO_WATER_NEED)
+            if (hasWater(day, s, slot, ctx)) thirst else maxOf(thirst, BehaviourRates.NO_WATER_NEED)
         }
 
         Purpose.WARMTH -> {
@@ -81,8 +81,12 @@ internal fun traitOf(s: SimState, slot: Int, trait: Trait): Float = s.humans.tra
 private fun foodDays(day: Day, group: Int): Float =
     if (group < 0 || day.appetite[group] <= 0f) 0f else day.town(group).stock[Good.FOOD.ordinal] / day.appetite[group]
 
-/** Whether fresh water is near enough to fetch in passing, a well and a channel included. */
-internal fun hasWater(day: Day, tile: TileIndex, ctx: SimContext): Boolean =
+/** Whether fresh water is near enough to fetch in passing: near this person, or near their home while they are near that (5.5). */
+internal fun hasWater(day: Day, s: SimState, slot: Int, ctx: SimContext): Boolean =
+    hasWaterAt(day, s.humans.tile[slot], ctx) || day.homeNear(s, slot).let { it >= 0 && hasWaterAt(day, it, ctx) }
+
+/** Whether fresh water is within 5 tiles, a well and a channel included. */
+internal fun hasWaterAt(day: Day, tile: TileIndex, ctx: SimContext): Boolean =
     ctx.resources.distance(ResourceTag.FRESH_WATER, tile) <= BehaviourRates.WATER_RANGE ||
         day.hasChannelNear(tile, BehaviourRates.WATER_RANGE)
 

@@ -28,14 +28,16 @@ internal class Drinking {
         val needs = s.humans.needs
         if (needs[at] <= 0f) return
         val here = s.humans.tile[slot]
-        if (ctx.resources.distance(ResourceTag.FRESH_WATER, here) <= BehaviourRates.WATER_RANGE) {
-            needs[at] = 0f
-            swallow(s, slot, day, if (anyHarm) sourceOf(s, ctx, ResourceTag.FRESH_WATER, here, BehaviourRates.WATER_RANGE) else null)
-            return
+        val home = day.homeNear(s, slot)
+        val place = when {
+            hasWaterAt(day, here, ctx) -> here
+            home >= 0 && hasWaterAt(day, home, ctx) -> home
+            else -> -1
         }
-        if (day.hasChannelNear(here, BehaviourRates.WATER_RANGE)) {
+        if (place >= 0) {
             needs[at] = 0f
-            swallow(s, slot, day, null)
+            // From a channel or a well it is ground water, which does no harm
+            swallow(s, slot, day, if (anyHarm) sourceOf(s, ctx, place, BehaviourRates.WATER_RANGE) else null)
             return
         }
         drinkAtHome(s, slot, day, ctx)
@@ -53,7 +55,7 @@ internal class Drinking {
         val share = covered(town.aid[Aid.WATER_CARRIED.ordinal], day.size(g))
         if (share > 0f && ctx.resources.distance(ResourceTag.FRESH_WATER, town.home) <= range) {
             needs[at] *= 1 - share
-            swallow(s, slot, day, if (anyHarm) sourceOf(s, ctx, ResourceTag.FRESH_WATER, town.home, range) else null)
+            swallow(s, slot, day, if (anyHarm) sourceOf(s, ctx, town.home, range) else null)
         }
         if (needs[at] > 0f && town.stock[WATER] >= 1f) {
             town.stock[WATER] -= 1f
@@ -102,8 +104,8 @@ internal class Drinking {
         return 1 - (1 - 1 / (1 + e)) * covered(aid[Aid.CLEANED.ordinal], day.size(g))
     }
 
-    private fun sourceOf(s: SimState, ctx: SimContext, tag: ResourceTag, from: TileIndex, range: Int): WaterBody? =
-        nearestSupply(s, ctx, tag, from, range).let { if (it < 0) null else bodyAt(s, it) }
+    private fun sourceOf(s: SimState, ctx: SimContext, from: TileIndex, range: Int): WaterBody? =
+        nearestSupply(s, ctx, ResourceTag.FRESH_WATER, from, range).let { if (it < 0) null else bodyAt(s, it) }
 
     private fun bodyAt(s: SimState, tile: TileIndex): WaterBody? = s.world.water[tile].toInt().and(0xFF).let {
         if (it ==

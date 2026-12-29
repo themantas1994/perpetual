@@ -22,6 +22,14 @@ object SettlementRates {
     const val FURTHEST_SITE = 40
     const val NOMADS_LEAVE = 0.3f
 
+    /**
+     * With food for fewer days than this, people without a site leave sooner: when the plants are below this share of their average,
+     * or hunger is above this. At 30 in 100 a day of foraging feeds nobody any more, and a band that waited for that would starve.
+     */
+    const val NOMADS_FOOD_DAYS = 3
+    const val NOMADS_LEAVE_EMPTY = 0.6f
+    const val NOMADS_HUNGER = 28f
+
     /** Each settlement measures the plants around it, and thinks of moving, once in so many days. */
     const val LOOK_EVERY = 10
 
@@ -33,9 +41,10 @@ object SettlementRates {
 
     // What makes a good place
     const val SITE_STEP = 4
+    const val SITES_TRIED = 5
     const val WOOD_GAIN = 0.2f
     const val STONE_GAIN = 0.2f
-    const val FAR_LOSS = 0.3f
+    const val FAR_LOSS = 0.6f
     const val COLD_LOSS = 0.1f
     const val POISON_LIMIT = 2f
     const val WARM_FROM = 3.5f

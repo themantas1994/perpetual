@@ -338,12 +338,19 @@ internal class Day {
         return other != slot && (town < 0 || s.humans.settlement[other] != town)
     }
 
+    /** The home tile of this person's settlement if they are within 5 tiles of it, which counts as being there (spec 5.5), else -1. */
+    fun homeNear(s: SimState, slot: Int): TileIndex {
+        val g = groupOf[slot]
+        if (g < 0) return -1
+        val home = town(g).home
+        return if (distance(side, s.humans.tile[slot], home) <= BehaviourRates.HOME_RANGE) home else -1
+    }
+
     /** What is within reach of the home of a person who is near it, 0 for anyone else. */
     fun tagsAtHome(s: SimState, slot: Int, ctx: SimContext): Int {
         val g = groupOf[slot]
-        if (g < 0) return 0
-        val home = town(g).home
-        if (distance(side, s.humans.tile[slot], home) > BehaviourRates.HOME_RANGE) return 0
+        val home = homeNear(s, slot)
+        if (home < 0) return 0
         val reach = reachOf(s, slot)
         val at = g * REACHES + reachKind(reach)
         if (!homeTagsKnown[at]) {

@@ -17,7 +17,8 @@ import game.perpetual.core.contracts.TileIndex
 
 /** Where settlements begin, grow apart, move and end (spec 4.4). */
 internal class Founding(private val parts: OtherParts) {
-    private val search = SiteSearch()
+    private val walker = Walker(parts)
+    private val search = SiteSearch(walker)
     private val families = Families()
 
     /** Those who belong nowhere, in slot order. */
@@ -26,6 +27,7 @@ internal class Founding(private val parts: OtherParts) {
 
     /** Returns whether anyone changed settlement, or a settlement began or ended. */
     fun update(s: SimState, day: Day, ctx: SimContext, rng: Rng): Boolean {
+        walker.beginDay(s)
         var changed = gatherLoners(s, ctx)
         var searches = SettlementRates.SEARCHES_A_DAY
         for (g in 0 until day.groups) {
@@ -214,19 +216,38 @@ internal class Founding(private val parts: OtherParts) {
     // ---- Moving
 
     /**
-     * Measures the plants nearby. Nomads whose food fails, and anyone without water, look for a better place. True if one was looked
-     * for, which costs time.
+     * Measures the plants nearby. Nomads whose plants fail or who go hungry, and anyone without water, look for a better place. True
+     * if one was looked for, which costs time.
      */
     private fun lookAround(s: SimState, day: Day, g: Int, ctx: SimContext, maySearch: Boolean): Boolean {
         val town = day.town(g)
         val now = search.edibleNear(s, town.home)
         val before = town.edibleAverage
         town.edibleAverage = if (before < 0) now else before + (now - before) * SettlementRates.LOOK_EVERY / Limits.DAYS_PER_YEAR
-        val failing = now < SettlementRates.NOMADS_LEAVE * town.edibleAverage && !hasSites(s, town.home)
-        if (!maySearch || !(failing || isDry(s, day, g, ctx))) return false
-        val home = search.beyond(s, ctx, town.home)
+        if (!maySearch || !hasArrived(s, day, g)) return false
+        val dry = isDry(s, day, g, ctx)
+        if (!dry && (!isFoodFailing(day, g, now) || hasSites(s, town.home))) return false
+        val home = search.beyond(s, ctx, town.home, least = if (dry) 0f else search.worth(s, ctx, town.home))
         if (home >= 0) move(s, day, g, home, ctx)
         return true
+    }
+
+    /** The plants nearby are at 30 in 100 of their average, or the store runs out while they dwindle or people go hungry. */
+    private fun isFoodFailing(day: Day, g: Int, plants: Float): Boolean {
+        val town = day.town(g)
+        if (plants < SettlementRates.NOMADS_LEAVE * town.edibleAverage) return true
+        if (town.stock[Good.FOOD.ordinal] >= SettlementRates.NOMADS_FOOD_DAYS * day.appetite[g]) return false
+        return plants < SettlementRates.NOMADS_LEAVE_EMPTY * town.edibleAverage || day.hungerOf(g) > SettlementRates.NOMADS_HUNGER
+    }
+
+    /** Whether most of them live there by now. People on their way to a new home do not turn to another. */
+    private fun hasArrived(s: SimState, day: Day, g: Int): Boolean {
+        val home = day.town(g).home
+        var there = 0
+        for (i in day.memberStart[g] until day.memberStart[g + 1]) {
+            if (distance(s.world.side, s.humans.tile[day.members[i]], home) <= BehaviourRates.TOWN_RANGE) there++
+        }
+        return 2 * there >= day.size(g)
     }
 
     private fun hasSites(s: SimState, home: TileIndex): Boolean {
@@ -244,7 +265,7 @@ internal class Founding(private val parts: OtherParts) {
     private fun isDry(s: SimState, day: Day, g: Int, ctx: SimContext): Boolean {
         val town = day.town(g)
         val carried = town.aid[Aid.WATER_RANGE.ordinal].toInt()
-        return !hasWater(day, town.home, ctx) &&
+        return !hasWaterAt(day, town.home, ctx) &&
             ctx.resources.distance(ResourceTag.FRESH_WATER, town.home) > carried &&
             town.stock[Good.WATER.ordinal] < day.size(g)
     }

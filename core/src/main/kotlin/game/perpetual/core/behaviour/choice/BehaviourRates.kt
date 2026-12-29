@@ -5,6 +5,9 @@ object BehaviourRates {
     // Choosing (4.5)
     const val PLAN_EVERY = 3
     const val PRESSING = 70f
+
+    /** Thirst rises by 34 a day and harms at 100, so people must see to it a day before that. */
+    const val PRESSING_THIRST = 66f
     const val NOISE = 5f
     const val TRADE_GAIN = 200f
     const val NIGHT_COOLING = 1f
@@ -81,12 +84,21 @@ object BehaviourRates {
     /** Condition that a day of `make` or `shelter` work gives back to the home or wall that needs it most (4.8). */
     const val REPAIR = 5f
 
+    /** On the way home hunger below this is no reason to stop: a day later it would begin to harm. */
+    const val STOP_TO_EAT = 86f
+
     // Moving (4.5)
     const val TILES_A_DAY = 4f
     const val HARD_GROUND = 7f
     const val HARD_GROUND_COST = 2f
     const val ROAD_COST = 0.5f
     const val DETOUR = 24
+
+    /** Searches of that length one after the other before a way home, or to a new home, counts as too winding. */
+    const val DETOURS = 8
+
+    /** Tiles without water near them that people cross on foot before thirst harms them. */
+    const val DRY_TILES = 6
 
     /** The detour that someone with a map finds. */
     const val DETOUR_WITH_MAP = 48
@@ -99,12 +111,13 @@ object BehaviourRates {
     const val MAP_RANGE_GAIN = 1.5f
 
     /** Chance of leaving for good, at each plan that finds no way home, and how much likelier it is for the lonely. */
-    const val CUT_OFF_LEAVES = 0.1f
+    const val CUT_OFF_LEAVES = 0.3f
     const val LONELY_LEAVES = 3f
     const val LONELY = 100f
 
-    /** How far people look for water and for shelter. */
+    /** How far people look for water, for food when they are hungry, and for shelter. */
     const val WATER_SEARCH = 60
+    const val FOOD_SEARCH = 40
     const val SHELTER_SEARCH = 5
     const val CHILD_YEARS = 5
     const val CARRIED_YEARS = 2

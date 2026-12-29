@@ -12,9 +12,15 @@ internal class Forage {
     private var worth = FloatArray(0)
     private var kinds = 0
 
-    /** By group: the best tile near home, how often it was given today, and what it gave. */
+    /** By group: the best tile near home, and how often it was given today. */
     private var townTile = IntArray(0)
     private var townUses = IntArray(0)
+
+    /** By tile: the number of the last walk around a home from which it can be gathered. A new number makes all of it old. */
+    private var gathered = IntArray(0)
+    private var walked = IntArray(0)
+    private var walk = 0
+    private val queue = IntArray((2 * BehaviourRates.HOME_RANGE + 1) * (2 * BehaviourRates.HOME_RANGE + 1))
 
     fun beginDay(s: SimState, groups: Int) {
         if (plants.size < s.plantSpecies.size) {
@@ -33,28 +39,40 @@ internal class Forage {
             townUses = IntArray(groups * 2)
         }
         townUses.fill(0, 0, groups)
+        if (gathered.size != s.world.tiles) {
+            gathered = IntArray(s.world.tiles)
+            walked = IntArray(s.world.tiles)
+            walk = 0
+        }
     }
 
     /**
-     * The tile within 3 of this person that gives most, the nearest among equals. For a member of a settlement it is also near home,
-     * and if little is left around them it is the best of the whole neighbourhood. -1 if there is nothing worth the day.
+     * The tile within 3 of this person that gives most, the nearest among equals. If little is left around a member of a settlement
+     * who is near home, it is the best that can be gathered from the ground within 5 tiles of home. -1 if nothing is worth the day.
      */
     fun find(s: SimState, day: Day, slot: Int): TileIndex {
         val here = s.humans.tile[slot]
         val group = day.groupOf[slot]
         val home = if (group < 0) -1 else day.town(group).home
         val close = home >= 0 && distance(s.world.side, here, home) <= BehaviourRates.HOME_RANGE
-        val near = best(s, here, BehaviourRates.FORAGE_RANGE, if (close) home else -1)
+        val near = best(s, here, BehaviourRates.FORAGE_RANGE, 0)
         if (!close ||
             foodAt(s, near) >= BehaviourRates.GOOD_FORAGE
         ) {
             return if (foodAt(s, near) >= BehaviourRates.LEAST_FORAGED) near else -1
         }
-        if (townUses[group]++ % BehaviourRates.FORAGERS_A_TILE == 0) townTile[group] = best(s, home, BehaviourRates.HOME_RANGE, -1)
+        if (townUses[group]++ % BehaviourRates.FORAGERS_A_TILE == 0) {
+            walkAround(s, home)
+            townTile[group] = best(s, home, BehaviourRates.HOME_RANGE + BehaviourRates.FORAGE_RANGE, walk)
+        }
         val wide = townTile[group]
         val chosen = if (foodAt(s, wide) > foodAt(s, near)) wide else near
         return if (foodAt(s, chosen) >= BehaviourRates.LEAST_FORAGED) chosen else -1
     }
+
+    /** Whether a day of gathering here gives more than a day costs. */
+    fun isGoodAround(s: SimState, slot: Int): Boolean =
+        foodAt(s, best(s, s.humans.tile[slot], BehaviourRates.FORAGE_RANGE, 0)) >= BehaviourRates.GOOD_FORAGE
 
     /** Takes up to [most] food from [tile] in a day of this [output], and returns what it was. */
     fun gather(s: SimState, tile: TileIndex, output: Float, most: Float, rng: Rng): Float {
@@ -80,14 +98,35 @@ internal class Forage {
         return maxOf(carrionFood(s, tile), if (plant < 0) 0f else plantFood(s, tile, plant))
     }
 
-    private fun best(s: SimState, centre: TileIndex, range: Int, nearHome: TileIndex): TileIndex {
+    /** Marks what can be gathered by someone who walks over dry land and bridges within 5 tiles of [home]. */
+    private fun walkAround(s: SimState, home: TileIndex) {
+        val side = s.world.side
+        walk++
+        walked[home] = walk
+        queue[0] = home
+        var next = 0
+        var met = 1
+        while (next < met) {
+            val here = queue[next++]
+            forTilesNear(side, here, BehaviourRates.FORAGE_RANGE) { gathered[it] = walk }
+            forTilesNear(side, here, 1) { t ->
+                if (walked[t] != walk && distance(side, t, home) <= BehaviourRates.HOME_RANGE && !isInWater(s, t)) {
+                    walked[t] = walk
+                    queue[met++] = t
+                }
+            }
+        }
+    }
+
+    /** The best tile within [range] of [centre], of those that the walk with the number [only] can gather, or of all if that is 0. */
+    private fun best(s: SimState, centre: TileIndex, range: Int, only: Int): TileIndex {
         val side = s.world.side
         var best = -1
         var most = 0f
         for (y in maxOf(0, centre / side - range)..minOf(side - 1, centre / side + range)) {
             for (x in maxOf(0, centre % side - range)..minOf(side - 1, centre % side + range)) {
                 val t = y * side + x
-                if (nearHome >= 0 && distance(side, t, nearHome) > BehaviourRates.HOME_RANGE) continue
+                if (only > 0 && gathered[t] != only) continue
                 val food = foodAt(s, t)
                 if (food == 0f) continue
                 // A little less for each step, so that people do not cross each other's way for nothing

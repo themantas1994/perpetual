@@ -261,11 +261,12 @@ class FoundingTest {
         val s = bigTown(10)
         val towns = Towns(s)
         if (site) s.build(SiteType.STORE, s.tile(50, 47))
-        towns.days(365)
+        // The store is full, so only the plants count
+        towns.days(365) { it.settlements[0].stock[Good.FOOD.ordinal] = 1_000f }
         val home = s.settlements[0].home
         for (y in 40..54) for (x in 41..55) s.plants[s.tile(x, y) * 24] = left.toByte()
         towns.ctx.resources.rebuild(s)
-        towns.days(15)
+        towns.days(15) { it.settlements[0].stock[Good.FOOD.ordinal] = 1_000f }
         if (s.settlements[0].home != home) assertTrue(apart(s, home, s.settlements[0].home) in 8..40)
         return s
     }
@@ -285,7 +286,8 @@ class FoundingTest {
         val s = peopleState(96)
         s.meadow(5)
         val town = s.town(s.tile(10, 48))
-        s.flow(s.addBody(), s.tile(11, 48), s.tile(43, 48))
+        // A brook all the way
+        s.flow(s.addBody(), *IntArray(40) { s.tile(8 + it, 42) })
         for (y in 44..52) for (x in 38..48) s.plants[s.tile(x, y) * 24] = 90
         repeat(5) { s.person(town.home, town) }
         town.edibleAverage = 1_000_000f

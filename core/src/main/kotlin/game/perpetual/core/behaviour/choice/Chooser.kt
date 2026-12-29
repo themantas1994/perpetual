@@ -1,6 +1,7 @@
 package game.perpetual.core.behaviour
 
 import game.perpetual.core.contracts.ActionDef
+import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.Mode
 import game.perpetual.core.contracts.Need
@@ -35,8 +36,7 @@ internal class Chooser(
         val kept = h.target[slot]
         clear(s, slot)
         val danger = isInDanger(day, s, slot)
-        val pressed = danger || needOf(s, slot, Need.HUNGER) >= BehaviourRates.PRESSING ||
-            needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING
+        val pressed = danger || needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST || stopsToEat(s, slot, day)
         if (!pressed && (goHome(s, slot, day, ctx, rng) || sleepOut(s, slot, day))) return
 
         weigh(s, slot, day, ctx, rng)
@@ -78,8 +78,10 @@ internal class Chooser(
 
     /** `need x worth + noise`, more for the trade they are best at. A purpose without a need stays at 0. */
     private fun weigh(s: SimState, slot: Int, day: Day, ctx: SimContext, rng: Rng) {
+        // Whoever is parched or freezing sees to that first: an empty store worries them only once they are well
+        val urgent = needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST || needOf(s, slot, Need.COLD) >= BehaviourRates.PRESSING
         for (p in Purpose.entries) {
-            val need = needOf(day, s, slot, p, ctx)
+            val need = if (urgent && p == Purpose.FOOD) needOf(s, slot, Need.HUNGER) else needOf(day, s, slot, p, ctx)
             // Everyone draws the same number of times, whatever they need
             val noise = rng.float() * BehaviourRates.NOISE
             utility[p.ordinal] = if (need <= 0f) 0f else need * WORTH[p.ordinal] + noise
@@ -177,12 +179,20 @@ internal class Chooser(
         return if (target < 0 && travels) destination(s, slot, day, ctx, rng) else target
     }
 
-    private fun isGoodTarget(s: SimState, slot: Int, target: TileIndex, kept: TileIndex, day: Day, ctx: SimContext): Boolean {
+    private fun isGoodTarget(
+        s: SimState,
+        slot: Int,
+        target: TileIndex,
+        kept: TileIndex,
+        day: Day,
+        ctx: SimContext,
+        within: Int = 0,
+    ): Boolean {
         val g = day.groupOf[slot]
-        if (day.tied[slot] && g >= 0 && distance(s.world.side, target, day.town(g).home) > BehaviourRates.HOME_RANGE) return false
+        if (day.tied[slot] && g >= 0 && distance(s.world.side, target, day.town(g).home) > BehaviourRates.HOME_RANGE + within) return false
         // Memories are costly to look through. Whoever goes on where they were has no new reason to
         if (target != kept && target != s.humans.tile[slot] && isBadPlace(s, slot, target)) return false
-        return walker.canReach(s, slot, target, ctx)
+        return walker.canReach(s, slot, target, ctx, within)
     }
 
     private fun isBadPlace(s: SimState, slot: Int, tile: TileIndex): Boolean =
@@ -193,11 +203,11 @@ internal class Chooser(
     private fun chooseInstinct(s: SimState, slot: Int, purpose: Purpose, danger: Boolean, day: Day, ctx: SimContext, rng: Rng): Boolean {
         val here = s.humans.tile[slot]
         val target = when (purpose) {
-            Purpose.FOOD -> forage.find(s, day, slot)
+            Purpose.FOOD -> forage.find(s, day, slot).let { if (it >= 0) it else distantFood(s, slot, day, ctx) }
 
             // Whoever has had water today, or stands beside all there is, has no reason to go for it
             Purpose.WATER -> {
-                val water = if (hasWater(day, here, ctx) || needOf(s, slot, Need.THIRST) <= 0f) -1 else waterside(s, here, ctx)
+                val water = if (hasWater(day, s, slot, ctx) || needOf(s, slot, Need.THIRST) <= 0f) -1 else waterside(s, here, ctx)
                 if (water >= 0 && walker.isThere(s, slot, water)) -1 else water
             }
 
@@ -222,8 +232,15 @@ internal class Chooser(
             Purpose.RECORD, Purpose.POWER -> -1
         }
         if (target < 0) return false
-        if (purpose != Purpose.SAFETY && !isGoodTarget(s, slot, target, target, day, ctx)) return false
+        val within = if (purpose == Purpose.FOOD) BehaviourRates.FORAGE_RANGE else 0
+        if (purpose != Purpose.SAFETY && !isGoodTarget(s, slot, target, target, day, ctx, within)) return false
         return set(s, slot, purpose, -1, target)
+    }
+
+    /** Food further off, for those who are truly hungry or belong nowhere. -1 if the last look at the map found none. */
+    private fun distantFood(s: SimState, slot: Int, day: Day, ctx: SimContext): TileIndex {
+        if (day.groupOf[slot] >= 0 && needOf(s, slot, Need.HUNGER) < BehaviourRates.PRESSING) return -1
+        return nearestSupply(s, ctx, ResourceTag.EDIBLE, s.humans.tile[slot], BehaviourRates.FOOD_SEARCH)
     }
 
     /** The nearest fresh water, or if there is none the nearest water of any kind. */
@@ -264,12 +281,20 @@ internal class Chooser(
         val away = distance(s.world.side, s.humans.tile[slot], home)
         val tired = needOf(s, slot, Need.FATIGUE) >= BehaviourRates.PRESSING
         if (away <= if (tired) BehaviourRates.HOME_RANGE else reachOf(s, slot)) return false
-        if (walker.canReach(s, slot, home, ctx)) return set(s, slot, Purpose.TRAVEL, -1, home)
+        if (walker.getsTo(s, slot, home, ctx)) return set(s, slot, Purpose.TRAVEL, -1, home)
         val lonely = needOf(s, slot, Need.SOCIAL) >= BehaviourRates.LONELY
         if (rng.chance(if (lonely) BehaviourRates.CUT_OFF_LEAVES * BehaviourRates.LONELY_LEAVES else BehaviourRates.CUT_OFF_LEAVES)) {
             s.humans.settlement[slot] = -1
         }
-        return false
+        return tired && rest(s, slot)
+    }
+
+    /** Hunger keeps people from going home only if it is great, there is much to eat where they are, and nothing at home. */
+    private fun stopsToEat(s: SimState, slot: Int, day: Day): Boolean {
+        val g = day.groupOf[slot]
+        return needOf(s, slot, Need.HUNGER) >= BehaviourRates.STOP_TO_EAT &&
+            (g < 0 || day.town(g).stock[Good.FOOD.ordinal] < day.appetite[g]) &&
+            forage.isGoodAround(s, slot)
     }
 
     /** Someone worn out who belongs nowhere sleeps where they are. */

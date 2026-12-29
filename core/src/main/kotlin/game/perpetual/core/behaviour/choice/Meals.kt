@@ -184,12 +184,12 @@ internal class Meals(private val parts: OtherParts) {
             val nurse = if (own) mother else otherWoman(s, day, slot)
             nurseOf[slot] = nurse
             if (nurse < 0) continue
+            h.needs[slot * NEEDS + Need.THIRST.ordinal] = 0f
             val cost = BehaviourRates.NURSING_FOOD * BehaviourRates.HUNGER_PER_FOOD
             val at = nurse * NEEDS + Need.HUNGER.ordinal
             if (h.needs[at] + cost > FULL) continue
             h.needs[at] += cost
             h.needs[slot * NEEDS + Need.HUNGER.ordinal] = 0f
-            h.needs[slot * NEEDS + Need.THIRST.ordinal] = 0f
             count(s, nurse, Instinct.CARE_FOR_YOUNG.ordinal)
             if (!own && rng.chance(BehaviourRates.ORPHAN_DEATH)) h.hurt(slot, DeathCause.HUNGER, BehaviourRates.SUDDEN_DEATH)
         }

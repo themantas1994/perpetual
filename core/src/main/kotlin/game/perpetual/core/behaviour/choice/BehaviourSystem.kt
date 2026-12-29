@@ -113,20 +113,26 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
         planned = true
     }
 
-    /** Every third day, or at once if they have no plan, are in danger, or have a need of 70 that the plan does not serve. */
+    /** Every third day, or at once if they have no plan, are in danger, or have a pressing need that the plan does not serve. */
     private fun mustPlan(s: SimState, slot: Int, day: Day): Boolean {
         val h = s.humans
         val purpose = h.purpose[slot].toInt()
         if (purpose < 0) return true
         if (purpose != Purpose.SAFETY.ordinal && isInDanger(day, s, slot)) return true
         if (purpose != Purpose.FOOD.ordinal && needOf(s, slot, Need.HUNGER) >= BehaviourRates.PRESSING) return true
-        if (purpose != Purpose.WATER.ordinal && needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING) return true
+        if (purpose != Purpose.WATER.ordinal && needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST) return true
         val warms = purpose == Purpose.WARMTH.ordinal || purpose == Purpose.SHELTER.ordinal
         if (!warms && needOf(s, slot, Need.COLD) >= BehaviourRates.PRESSING) return true
         if (slot % BehaviourRates.PLAN_EVERY != s.tick % BehaviourRates.PLAN_EVERY) return false
         // Nobody would ever get far if they thought better of each journey on its third day
         val travelling = purpose == Purpose.TRAVEL.ordinal && h.target[slot] >= 0 && !walker.isThere(s, slot, h.target[slot])
         return !travelling
+    }
+
+    /** How near they have to come: foraging takes in the tiles within 3 (spec 4.3), all else is done on the spot. */
+    private fun workRange(s: SimState, slot: Int): Int {
+        val forages = s.humans.purpose[slot].toInt() == Purpose.FOOD.ordinal && s.humans.action[slot] < 0
+        return if (forages) BehaviourRates.FORAGE_RANGE else 0
     }
 
     private fun act(s: SimState, slot: Int, day: Day, ctx: SimContext, rng: Rng) {
@@ -136,8 +142,9 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
             return
         }
         val target = h.target[slot]
-        if (target >= 0 && !walker.isThere(s, slot, target)) {
-            when (walker.go(s, slot, target, ctx)) {
+        val within = workRange(s, slot)
+        if (target >= 0 && !walker.isThere(s, slot, target, within)) {
+            when (walker.go(s, slot, target, ctx, within)) {
                 Walker.Outcome.LOST -> {
                     h.purpose[slot] = -1
                     if (!planned) {
