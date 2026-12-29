@@ -135,11 +135,7 @@ private fun between(x: Float, from: Int, low: Float, to: Int, high: Float): Floa
 internal fun effectWith(s: SimState, facts: TreeFacts, slot: Int, a: ActionDef, tools: Float, machines: Float): Float {
     val h = s.humans
     var better = 0
-    if (facts.improverList[a.index].isNotEmpty()) {
-        for (w in 0 until KNOWN_WORDS) {
-            better += (h.known[slot * KNOWN_WORDS + w] and facts.improvers[a.index * KNOWN_WORDS + w]).countOneBits()
-        }
-    }
+    for (node in facts.improvers[a.index]) if (knows(h, slot, node)) better++
     val skill = h.skill[slot * s.tree.nodes.size + a.givenBy]
     return TIER[a.tier] * (0.5f + skill / 100f) *
         (1 + BehaviourRates.BETTER_GAIN * minOf(BehaviourRates.MOST_BETTER, better)) *

@@ -25,9 +25,17 @@ internal class Founding(private val parts: OtherParts) {
     private var loners = IntArray(0)
     private var group = IntArray(0)
 
+    /** The loners by block: the first of each as a place in [loners], and the next of each in the same block. -1 ends both. */
+    private var blocks = Blocks(0)
+    private var firstLoner = IntArray(0)
+    private var nextLoner = IntArray(0)
+
+    /** Whether the [walker] knows the ground of today. Most days nobody asks it. */
+    private var isReady = false
+
     /** Returns whether anyone changed settlement, or a settlement began or ended. */
     fun update(s: SimState, day: Day, ctx: SimContext, rng: Rng): Boolean {
-        walker.beginDay(s)
+        isReady = false
         var changed = gatherLoners(s, ctx)
         var searches = SettlementRates.SEARCHES_A_DAY
         for (g in 0 until day.groups) {
@@ -48,6 +56,11 @@ internal class Founding(private val parts: OtherParts) {
         return changed
     }
 
+    private fun prepareWalker(s: SimState) {
+        if (!isReady) walker.beginDay(s)
+        isReady = true
+    }
+
     // ---- People alone
 
     /** Loners near each other found a settlement if 3 of them are adults. The others join the nearest one within 15 tiles. */
@@ -56,64 +69,91 @@ internal class Founding(private val parts: OtherParts) {
         if (loners.size < h.count) {
             loners = IntArray(h.count * 2)
             group = IntArray(h.count * 2)
+            nextLoner = IntArray(h.count * 2)
         }
         var alone = 0
-        for (slot in 0 until h.count) {
-            if (isHere(s, slot) && (h.settlement[slot] < 0 || s.settlement(h.settlement[slot]) == null)) loners[alone++] = slot
-        }
+        for (slot in 0 until h.count) if (isHere(s, slot) && isLoner(s, slot)) loners[alone++] = slot
         if (alone == 0) return false
+        listByBlock(s, alone)
         var changed = false
+        for (i in 0 until alone) if (isLoner(s, loners[i]) && isAdult(s, loners[i]) && found(s, loners[i], ctx)) changed = true
         for (i in 0 until alone) {
             val slot = loners[i]
-            if (h.settlement[slot] >= 0 && s.settlement(h.settlement[slot]) != null) continue
-            if (isAdult(s, slot) && found(s, slot, alone, ctx)) {
-                changed = true
-                continue
-            }
-        }
-        for (i in 0 until alone) {
-            val slot = loners[i]
-            if (h.settlement[slot] >= 0 && s.settlement(h.settlement[slot]) != null) continue
+            if (!isLoner(s, slot)) continue
             h.settlement[slot] = -1
-            val town = nearestTown(s, h.tile[slot], SettlementRates.JOIN_RANGE) ?: continue
+            val town = nearestTown(s, ctx, h.tile[slot]) ?: continue
             settle(s, slot, town.id)
             changed = true
         }
         return changed
     }
 
-    /** Founds a settlement of the loners within 5 tiles of [first], if there are 3 adults among them with that one. */
-    private fun found(s: SimState, first: Int, alone: Int, ctx: SimContext): Boolean {
+    private fun isLoner(s: SimState, slot: Int): Boolean = s.humans.settlement[slot] < 0 || s.settlement(s.humans.settlement[slot]) == null
+
+    private fun listByBlock(s: SimState, alone: Int) {
+        if (blocks.side != s.world.side) {
+            blocks = Blocks(s.world.side)
+            firstLoner = IntArray(blocks.count)
+        }
+        firstLoner.fill(-1)
+        for (i in 0 until alone) {
+            val block = blocks.of(s.humans.tile[loners[i]])
+            nextLoner[i] = firstLoner[block]
+            firstLoner[block] = i
+        }
+    }
+
+    /** Founds a settlement of the loners within 5 tiles of [first] who can walk to it, if there are 3 adults among them. */
+    private fun found(s: SimState, first: Int, ctx: SimContext): Boolean {
         if (s.settlements.size >= Limits.MAX_SETTLEMENTS) return false
         val h = s.humans
-        var size = 0
-        var adults = 0
-        for (i in 0 until alone) {
-            val slot = loners[i]
-            if (h.settlement[slot] >= 0 && s.settlement(h.settlement[slot]) != null) continue
-            if (distance(s.world.side, h.tile[slot], h.tile[first]) > SettlementRates.FOUND_RANGE) continue
-            group[size++] = slot
-            if (isAdult(s, slot)) adults++
+        var near = 0
+        blocks.forNear(h.tile[first], SettlementRates.FOUND_RANGE) { block ->
+            var i = firstLoner[block]
+            while (i >= 0) {
+                val slot = loners[i]
+                val isNear = distance(s.world.side, h.tile[slot], h.tile[first]) <= SettlementRates.FOUND_RANGE
+                if (isNear && isLoner(s, slot)) group[near++] = slot
+                i = nextLoner[i]
+            }
         }
-        if (adults < SettlementRates.FOUNDERS) return false
+        if (adultsOf(s, near) < SettlementRates.FOUNDERS) return false
+        prepareWalker(s)
         val home = search.near(s, ctx, h.tile[first], SettlementRates.FOUND_RANGE)
+        group.sort(0, near)
+        var size = 0
+        for (i in 0 until near) if (walker.leadsOnFoot(s, h.tile[group[i]], home, ctx, Int.MAX_VALUE)) group[size++] = group[i]
+        if (adultsOf(s, size) < SettlementRates.FOUNDERS) return false
         // People who spoke a language before keep it as the root of the new one
         val spoken = s.minds[h.id[first]]?.languages?.firstOrNull() ?: -1
         begin(s, home, spoken, FloatArray(Good.entries.size), order = 0f, size, ctx)
         return true
     }
 
-    private fun nearestTown(s: SimState, tile: TileIndex, range: Int): Settlement? {
-        var best: Settlement? = null
-        var least = range + 1
-        for (i in s.settlements.indices) {
-            val away = distance(s.world.side, tile, s.settlements[i].home)
-            if (away < least) {
-                least = away
-                best = s.settlements[i]
+    /** How many of the first [size] people in [group] are grown. */
+    private fun adultsOf(s: SimState, size: Int): Int {
+        var adults = 0
+        for (i in 0 until size) if (isAdult(s, group[i])) adults++
+        return adults
+    }
+
+    /** The nearest settlement within 15 tiles that they can walk to, the oldest among equals. */
+    private fun nearestTown(s: SimState, ctx: SimContext, tile: TileIndex): Settlement? {
+        prepareWalker(s)
+        var tried = -1
+        while (true) {
+            // Towns in the order of their distance, then of their age, after the ones that were tried
+            var next = Int.MAX_VALUE
+            for (i in s.settlements.indices) {
+                val away = distance(s.world.side, tile, s.settlements[i].home)
+                val order = away * Limits.MAX_SETTLEMENTS + i
+                if (away <= SettlementRates.JOIN_RANGE && order > tried && order < next) next = order
             }
+            if (next == Int.MAX_VALUE) return null
+            val town = s.settlements[next % Limits.MAX_SETTLEMENTS]
+            if (walker.leadsOnFoot(s, tile, town.home, ctx, Int.MAX_VALUE)) return town
+            tried = next
         }
-        return best
     }
 
     /** Makes the settlement of the first [size] people in [group], with a language that parts from [parentLanguage] today. */
@@ -197,6 +237,7 @@ internal class Founding(private val parts: OtherParts) {
         val town = day.town(g)
         val leaving = families.choose(s, day, g, rng) ?: return false
         if (leaving.count { isAdult(s, it) } < SettlementRates.FOUNDERS) return false
+        prepareWalker(s)
         val home = search.beyond(s, ctx, town.home)
         if (home < 0) return false
         val share = leaving.size.toFloat() / day.size(g)
@@ -227,6 +268,7 @@ internal class Founding(private val parts: OtherParts) {
         if (!maySearch || !hasArrived(s, day, g)) return false
         val dry = isDry(s, day, g, ctx)
         if (!dry && (!isFoodFailing(day, g, now) || hasSites(s, town.home))) return false
+        prepareWalker(s)
         val desperate = dry || town.hungryDays >= SettlementRates.DESPERATE_DAYS
         val home = search.beyond(
             s,
@@ -296,7 +338,8 @@ internal class Founding(private val parts: OtherParts) {
     /** A home that is under water goes to the nearest land, or else to a new place. Returns the searches it took. */
     private fun retreat(s: SimState, day: Day, g: Int, ctx: SimContext): Int {
         val town = day.town(g)
-        val land = search.nearestLand(s, town.home, SettlementRates.RETREAT)
+        prepareWalker(s)
+        val land = nearestLand(s, town.home, SettlementRates.RETREAT)
         val home = if (land >= 0) land else search.beyond(s, ctx, town.home)
         if (home >= 0) move(s, day, g, home, ctx)
         return if (land >= 0) 0 else 1

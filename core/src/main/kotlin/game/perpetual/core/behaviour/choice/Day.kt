@@ -1,12 +1,9 @@
 package game.perpetual.core.behaviour
 
 import game.perpetual.core.contracts.Aid
-import game.perpetual.core.contracts.Habitat
-import game.perpetual.core.contracts.Instinct
 import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.Mode
 import game.perpetual.core.contracts.Need
-import game.perpetual.core.contracts.Purpose
 import game.perpetual.core.contracts.Settlement
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
@@ -79,25 +76,9 @@ internal class Day {
     private var care = FloatArray(0)
 
     private var side = 0
-    private var blocks = 0
-
-    /** By block: the slot of the first person there. By slot: the next in the same block. */
-    private var firstHere = IntArray(0)
-    private var nextHere = IntArray(0)
-
-    /** The danger of the day: hungry animals, and people who fought ([dangerSlot], -1 for an animal). The lists go by block. */
-    private var firstDanger = IntArray(0)
-    private var isNearDanger = BooleanArray(0)
-    private var nextDanger = IntArray(0)
-    private var dangerTile = IntArray(0)
-    private var dangerSlot = IntArray(0)
-    private var dangers = 0
-    private val dangerous = BooleanArray(IDS)
-
-    /** The answer to the last question about danger: whom it was about, where they stood, and the tile. */
-    private var askedSlot = -1
-    private var askedTile = -1
-    private var askedDanger = -1
+    private var blocks = Blocks(0)
+    val dangers = Dangers()
+    val neighbours = Neighbours()
 
     /** What is within reach of the person asked about last, from their home and from where they stand (when that was looked at). */
     private var tagsSlot = -1
@@ -131,13 +112,13 @@ internal class Day {
         state = WeakReference(s)
         tick = s.tick
         tagsSlot = -1
-        askedSlot = -1
         lastGroup = -1
         makeRoom(s)
         readTowns(s)
         readPeople(s)
         sortMembers(s)
-        readDanger(s)
+        neighbours.read(s, blocks)
+        dangers.read(s, blocks)
         readPatients(s)
         for (y in 0 until side) warmth[y] = effectiveWarmth(s, y * side)
         channelCount = 0
@@ -157,16 +138,12 @@ internal class Day {
             members = IntArray(room)
             firstChild = IntArray(room)
             nextChild = IntArray(room)
-            nextHere = IntArray(room)
             tied = BooleanArray(room)
             care = FloatArray(room)
         }
         if (side != s.world.side) {
             side = s.world.side
-            blocks = (side + Limits.BLOCK - 1) / Limits.BLOCK
-            firstHere = IntArray(blocks * blocks)
-            firstDanger = IntArray(blocks * blocks)
-            isNearDanger = BooleanArray(blocks * blocks)
+            blocks = Blocks(side)
             warmth = FloatArray(side)
         }
         if (towns.size < s.settlements.size) {
@@ -207,11 +184,10 @@ internal class Day {
         homeTagsKnown.fill(false, 0, groups * REACHES)
     }
 
-    /** Everyone alive goes into the lists of their block, their mother and their settlement. */
+    /** Everyone alive goes into the lists of their mother and their settlement. */
     private fun readPeople(s: SimState) {
         val h = s.humans
         val facts = factsOf(s.tree)
-        firstHere.fill(-1)
         firstChild.fill(-1, 0, h.count)
         tied.fill(false, 0, h.count)
         for (slot in h.count - 1 downTo 0) {
@@ -227,11 +203,6 @@ internal class Day {
                     firstChild[mother] = slot
                     if (days < BehaviourRates.CHILD_YEARS * Limits.DAYS_PER_YEAR) tied[mother] = true
                 }
-            }
-            if (h.awayUntil[slot] <= s.tick) {
-                val block = blockOf(h.tile[slot])
-                nextHere[slot] = firstHere[block]
-                firstHere[block] = slot
             }
             val group = groupOfTown(h.settlement[slot])
             if (group < 0) continue
@@ -260,43 +231,6 @@ internal class Day {
         }
         for (g in 0 until groups) memberStart[g] = memberStart[g + 1]
         memberStart[groups] = all
-    }
-
-    private fun readDanger(s: SimState) {
-        firstDanger.fill(-1)
-        isNearDanger.fill(false)
-        dangers = 0
-        for (i in s.animalSpecies.indices) {
-            val species = s.animalSpecies[i]
-            dangerous[species.id] = species.eatsAnimals.isNotEmpty() &&
-                species.size >= BehaviourRates.DANGEROUS_SIZE &&
-                species.habitat != Habitat.WATER
-        }
-        val a = s.animals
-        for (slot in 0 until a.count) {
-            if (a.energy[slot] >= BehaviourRates.HUNGRY_ANIMAL || !dangerous[a.species[slot].toInt() and 0xFF]) continue
-            if (a.owner[slot] < 0 && a.health[slot] > 0) addDanger(a.tile[slot], -1)
-        }
-        val fighting = Instinct.FIGHT_BODY.ordinal.toShort()
-        val h = s.humans
-        for (slot in 0 until h.count) {
-            if (h.doing[slot] == fighting && h.health[slot] > 0 && h.awayUntil[slot] <= s.tick) addDanger(h.tile[slot], slot)
-        }
-    }
-
-    private fun addDanger(tile: TileIndex, slot: Int) {
-        if (dangers == dangerTile.size) {
-            val room = maxOf(64, 2 * dangers)
-            dangerTile = dangerTile.copyOf(room)
-            dangerSlot = dangerSlot.copyOf(room)
-            nextDanger = nextDanger.copyOf(room)
-        }
-        dangerTile[dangers] = tile
-        dangerSlot[dangers] = slot
-        val block = blockOf(tile)
-        nextDanger[dangers] = firstDanger[block]
-        firstDanger[block] = dangers++
-        forBlocksNear(tile, BehaviourRates.DANGER_RANGE) { isNearDanger[it] = true }
     }
 
     /** Those who are badly off tell the people they have a bond with. There are few, so few bonds are looked up. */
@@ -329,42 +263,6 @@ internal class Day {
     fun hasChannelNear(tile: TileIndex, range: Int): Boolean {
         for (i in 0 until channelCount) if (distance(side, tile, channels[i]) <= range) return true
         return false
-    }
-
-    /** The tile of the nearest danger to this person within 3 tiles, -1 for none. */
-    fun dangerNear(s: SimState, slot: Int): TileIndex {
-        val here = s.humans.tile[slot]
-        if (!isNearDanger[blockOf(here)]) return -1
-        if (slot != askedSlot || here != askedTile) {
-            askedSlot = slot
-            askedTile = here
-            askedDanger = lookForDanger(s, slot, here)
-        }
-        return askedDanger
-    }
-
-    private fun lookForDanger(s: SimState, slot: Int, here: TileIndex): TileIndex {
-        var nearest = -1
-        var least = BehaviourRates.DANGER_RANGE + 1
-        forBlocksNear(here, BehaviourRates.DANGER_RANGE) { block ->
-            var i = firstDanger[block]
-            while (i >= 0) {
-                val away = distance(side, here, dangerTile[i])
-                if (away < least && isFeared(s, slot, dangerSlot[i])) {
-                    least = away
-                    nearest = dangerTile[i]
-                }
-                i = nextDanger[i]
-            }
-        }
-        return nearest
-    }
-
-    /** An animal, or a fighter who does not live with them. */
-    private fun isFeared(s: SimState, slot: Int, other: Int): Boolean {
-        if (other < 0) return true
-        val town = s.humans.settlement[slot]
-        return other != slot && (town < 0 || s.humans.settlement[other] != town)
     }
 
     /** The home tile of this person's settlement if they are within 5 tiles of it, which counts as being there (spec 5.5), else -1. */
@@ -407,78 +305,6 @@ internal class Day {
         return meets(needs, tagsHere)
     }
 
-    /** Whether someone else is in the same block. */
-    fun hasCompany(tile: TileIndex, slot: Int): Boolean {
-        val first = firstHere[blockOf(tile)]
-        return first >= 0 && (first != slot || nextHere[slot] >= 0)
-    }
-
-    /** How many people near this one could learn something from them now, up to [BehaviourRates.MOST_PUPILS] (spec 4.5, 5.7). */
-    fun pupilsOf(s: SimState, slot: Int, ctx: SimContext): Int {
-        val h = s.humans
-        val facts = factsOf(s.tree)
-        // Without signs or speech nobody can be taught
-        if (!anyKnown(h.known, slot * KNOWN_WORDS, facts.purposeNodes, Purpose.TEACH.ordinal * KNOWN_WORDS)) return 0
-        val here = h.tile[slot]
-        val own = blockOf(here)
-        var tags = 0
-        var tagsKnown = false
-        var pupils = 0
-        var looks = BehaviourRates.PUPILS_LOOKED_AT
-        forBlocksNear(here, BehaviourRates.PUPIL_RANGE) { block ->
-            // In their own block people begin with whoever comes after them, so that a crowd does not all look at the same few
-            var other = if (block == own) nextHere[slot] else firstHere[block]
-            var wrapped = block != own
-            while (looks > 0 && pupils < BehaviourRates.MOST_PUPILS) {
-                if (other < 0) {
-                    if (wrapped) break
-                    wrapped = true
-                    other = firstHere[block]
-                }
-                if (other == slot || other < 0) break
-                if (distance(side, here, h.tile[other]) <= BehaviourRates.PUPIL_RANGE && h.health[other] > 0) {
-                    looks--
-                    if (!tagsKnown) tags = tagsAtHome(s, slot, ctx) or ctx.resources.mask(here, reachOf(s, slot))
-                    tagsKnown = true
-                    if (couldLearn(s, facts, slot, other, tags)) pupils++
-                }
-                other = nextHere[other]
-            }
-        }
-        return pupils
-    }
-
-    private fun couldLearn(s: SimState, facts: TreeFacts, teacher: Int, pupil: Int, tags: Int): Boolean {
-        val known = s.humans.known
-        val at = pupil * KNOWN_WORDS
-        val speech = knows(s.humans, teacher, facts.talk) && knows(s.humans, pupil, facts.talk)
-        val years = ageDays(s, pupil) / Limits.DAYS_PER_YEAR
-        for (w in 0 until KNOWN_WORDS) {
-            var news = known[teacher * KNOWN_WORDS + w] and known[at + w].inv()
-            while (news != 0L) {
-                val node = s.tree.nodes[w * 64 + news.countTrailingZeroBits()]
-                news = news and (news - 1)
-                if ((node.visible || speech) && years >= node.minAge && facts.isReadyFor(known, at, node.index) &&
-                    meets(node.needs, tags)
-                ) {
-                    return true
-                }
-            }
-        }
-        return false
-    }
-
-    fun blockOf(tile: TileIndex): Int = tile / side / Limits.BLOCK * blocks + tile % side / Limits.BLOCK
-
-    /** The blocks that have a tile within [range] of [tile]. */
-    private inline fun forBlocksNear(tile: TileIndex, range: Int, action: (Int) -> Unit) {
-        val x = tile % side
-        val y = tile / side
-        for (by in maxOf(0, y - range) / Limits.BLOCK..minOf(side - 1, y + range) / Limits.BLOCK) {
-            for (bx in maxOf(0, x - range) / Limits.BLOCK..minOf(side - 1, x + range) / Limits.BLOCK) action(by * blocks + bx)
-        }
-    }
-
     private fun groupOfTown(id: Int): Int {
         if (id < 0) return -1
         // Neighbours in the arrays often live together
@@ -500,7 +326,6 @@ internal class Day {
 
     private companion object {
         const val FULL = 100f
-        const val IDS = 256
         const val REACHES = 5
 
         fun reachKind(reach: Int): Int = when (reach) {

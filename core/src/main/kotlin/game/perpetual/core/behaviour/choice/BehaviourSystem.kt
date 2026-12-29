@@ -41,6 +41,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
     private val walker = Walker(parts)
     private val forage = Forage()
     private val meals = Meals(parts)
+    private val gathering = Gathering(forage, meals)
     private val drinking = Drinking()
     private val upkeep = Upkeep()
     private val chooser = Chooser(rules, parts, walker, forage)
@@ -220,7 +221,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
         s.humans.doing[slot] = index.toShort()
         if (a.index != factsOf(s.tree).wearHides) count(s, slot, index)
         parts.practise(s, slot, a.givenBy, 1f)
-        for (node in factsOf(s.tree).improverList[a.index]) if (knows(s.humans, slot, node)) parts.practise(s, slot, node, HALF_A_DAY)
+        for (node in factsOf(s.tree).improvers[a.index]) if (knows(s.humans, slot, node)) parts.practise(s, slot, node, HALF_A_DAY)
         return e
     }
 
@@ -251,7 +252,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
         val h = s.humans
         val instinct = when (Purpose.entries[h.purpose[slot].toInt()]) {
             Purpose.FOOD -> {
-                if (!gather(s, slot, day, rng)) {
+                if (!gathering.gather(s, slot, day, rng)) {
                     h.purpose[slot] = -1
                     if (!planned) {
                         makePlan(s, slot, day, ctx, rng)
@@ -280,16 +281,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
 
             Purpose.MAKE, Purpose.STUDY -> Instinct.IMITATE
 
-            Purpose.HEALTH, Purpose.SAFETY, Purpose.RECORD, Purpose.POWER -> if (isAlone(
-                    s,
-                    slot,
-                    day,
-                )
-            ) {
-                Instinct.CALL_OUT
-            } else {
-                Instinct.SLEEP
-            }
+            else -> if (isAlone(s, slot, day)) Instinct.CALL_OUT else Instinct.SLEEP
         }
         h.workLeft[slot] = maxOf(0f, h.workLeft[slot] - 1)
         finish(s, slot, instinct)
@@ -297,7 +289,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
 
     private fun isAlone(s: SimState, slot: Int, day: Day): Boolean = s.humans.health[slot] >= FULL &&
         needOf(s, slot, Need.SOCIAL) >= BehaviourRates.PRESSING &&
-        !day.hasCompany(s.humans.tile[slot], slot)
+        !day.neighbours.hasCompany(s.humans.tile[slot], slot)
 
     /** What the day was spent on. Eating, drinking and walking are counted where they happen, as they also happen beside other work. */
     private fun finish(s: SimState, slot: Int, instinct: Instinct) {
@@ -309,7 +301,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
     /** Home if that is within a day, else away from the danger, else they face it. Tomorrow they look again. */
     private fun flee(s: SimState, slot: Int, day: Day, ctx: SimContext, rng: Rng) {
         val h = s.humans
-        val danger = day.dangerNear(s, slot)
+        val danger = day.dangers.nearestTo(s, slot)
         h.purpose[slot] = -1
         if (danger < 0) {
             if (planned) return
@@ -325,58 +317,6 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
             walker.fleeFrom(s, slot, danger, ctx)
         }
         finish(s, slot, if (fled) Instinct.FLEE else Instinct.FIGHT_BODY)
-    }
-
-    /** A day of gathering. What a member finds near home is for the store; others eat it, their small children first. */
-    private fun gather(s: SimState, slot: Int, day: Day, rng: Rng): Boolean {
-        val h = s.humans
-        val tile = h.target[slot]
-        val output = outputOf(s, slot, day, physical = true)
-        val group = day.groupOf[slot]
-        if (group >= 0 && distance(s.world.side, h.tile[slot], day.town(group).home) <= reachOf(s, slot)) {
-            val food = forage.gather(s, tile, output, Float.MAX_VALUE, rng)
-            if (food < BehaviourRates.LEAST_FORAGED * output) return false
-            day.town(group).stock[FOOD] += food
-            meals.bring(s, slot, group, food)
-            return true
-        }
-        val own = minOf(BehaviourRates.MOST_FOOD, needOf(s, slot, Need.HUNGER) / BehaviourRates.HUNGER_PER_FOOD)
-        val food = forage.gather(s, tile, output, own + childrenWant(s, slot, day), rng)
-        val left = feedChildren(s, slot, day, food)
-        if (left > 0f) meals.eat(s, slot, left)
-        return food >= minOf(own, BehaviourRates.LEAST_FORAGED * output)
-    }
-
-    private fun childrenWant(s: SimState, slot: Int, day: Day): Float {
-        var food = 0f
-        var child = day.firstChild[slot]
-        while (child >= 0) {
-            food += childWants(s, slot, child)
-            child = day.nextChild[child]
-        }
-        return food
-    }
-
-    /** Food for a child too young to look for its own, if it is with its mother and there is no store to feed it. */
-    private fun childWants(s: SimState, mother: Int, child: Int): Float {
-        val h = s.humans
-        val years = ageDays(s, child) / Limits.DAYS_PER_YEAR
-        if (years !in BehaviourRates.CARRIED_YEARS until BehaviourRates.WORK_AGE || !isHere(s, child)) return 0f
-        if (distance(s.world.side, h.tile[mother], h.tile[child]) > BehaviourRates.FORAGE_RANGE) return 0f
-        val rations = minOf(BehaviourRates.MOST_FOOD, needOf(s, child, Need.HUNGER) / BehaviourRates.HUNGER_PER_FOOD)
-        return rations * portion(ageDays(s, child))
-    }
-
-    private fun feedChildren(s: SimState, slot: Int, day: Day, food: Float): Float {
-        var left = food
-        var child = day.firstChild[slot]
-        while (child >= 0 && left > 0f) {
-            val share = minOf(left, childWants(s, slot, child))
-            if (share > 0f) meals.eat(s, child, share / portion(ageDays(s, child)))
-            left -= share
-            child = day.nextChild[child]
-        }
-        return left
     }
 
     // ---- Children

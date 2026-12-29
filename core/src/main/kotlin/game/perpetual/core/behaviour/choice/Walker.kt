@@ -18,7 +18,8 @@ internal class Walker(private val parts: OtherParts) {
     enum class Outcome { ARRIVED, ON_THE_WAY, LOST }
 
     private val joined = JoinedLand()
-    private val ways = WaysTo()
+    private val ways = WaysTo(BehaviourRates.DETOUR, kept = 128)
+    private val longWays = WaysTo(BehaviourRates.DETOUR_WITH_MAP, kept = 32)
 
     // The person who moves
     private var walker = -1
@@ -51,9 +52,7 @@ internal class Walker(private val parts: OtherParts) {
     private var before = IntArray(0)
     private var queue = IntArray(0)
 
-    /** By tile: how far the nearest land is. Worked out on the first day on which somebody could sail, and anew each day. */
-    private var landDistance = ByteArray(0)
-    private var landKnown = false
+    private val shore = Shore()
 
     /** By tile: dry land or a bridge without fire or flood. The same for all who move today, and the search asks for it all the time. */
     private var open = BooleanArray(0)
@@ -70,8 +69,9 @@ internal class Walker(private val parts: OtherParts) {
         for (t in open.indices) open[t] = canStandOn(s, t)
         joined.beginDay(s)
         ways.beginDay(side, open)
+        longWays.beginDay(side, open)
         walker = -1
-        landKnown = false
+        shore.beginDay()
     }
 
     /** Whether they are where they can work on [target]: [within] so many tiles of it, or beside it if nobody can stand there. */
@@ -216,18 +216,6 @@ internal class Walker(private val parts: OtherParts) {
         return waterSpeed > 0f
     }
 
-    /** The land nearest to [from], the lowest index among equals, -1 for none within [range]. */
-    fun nearestLand(s: SimState, from: TileIndex, range: Int): TileIndex {
-        for (away in 0..range) {
-            for (y in maxOf(0, from / side - away)..minOf(side - 1, from / side + away)) {
-                for (x in maxOf(0, from % side - away)..minOf(side - 1, from % side + away)) {
-                    if (s.world.water[y * side + x] == NOTHING) return y * side + x
-                }
-            }
-        }
-        return -1
-    }
-
     private fun prepare(s: SimState, slot: Int, ctx: SimContext) {
         if (walker == slot) return
         walker = slot
@@ -261,7 +249,7 @@ internal class Walker(private val parts: OtherParts) {
         val world = s.world
         if (!escaping && (world.fireDays[t] != NOTHING || world.floodDays[t] != NOTHING)) return false
         if (world.water[t] == NOTHING || isBridge(s, t)) return true
-        return waterSpeed > 0f && (waterRange >= side || landDistance(s, t) <= waterRange)
+        return waterSpeed > 0f && (waterRange >= side || shore.distance(s, t) <= waterRange)
     }
 
     /** Whether a step leads from [from] to its neighbour [to]. Nobody squeezes between two closed tiles that touch at a corner. */
@@ -282,27 +270,6 @@ internal class Walker(private val parts: OtherParts) {
         var tiles = if (hard && site != BRIDGE) BehaviourRates.HARD_GROUND_COST else 1f
         if (site == ROAD) tiles *= BehaviourRates.ROAD_COST
         return tiles / (BehaviourRates.TILES_A_DAY * landSpeed)
-    }
-
-    private fun landDistance(s: SimState, t: TileIndex): Int {
-        if (!landKnown) measureLand(s)
-        return landDistance[t].toInt() and 0xFF
-    }
-
-    /** Two passes over the map: each tile is one further from land than its nearest neighbour. */
-    private fun measureLand(s: SimState) {
-        landKnown = true
-        if (landDistance.size != side * side) landDistance = ByteArray(side * side)
-        for (t in 0 until side * side) {
-            var least = if (s.world.water[t] == NOTHING) 0 else FAR
-            if (least > 0) forNeighbours(t) { near -> if (near < t) least = minOf(least, (landDistance[near].toInt() and 0xFF) + 1) }
-            landDistance[t] = least.toByte()
-        }
-        for (t in side * side - 1 downTo 0) {
-            var least = landDistance[t].toInt() and 0xFF
-            if (least > 0) forNeighbours(t) { near -> if (near > t) least = minOf(least, (landDistance[near].toInt() and 0xFF) + 1) }
-            landDistance[t] = least.toByte()
-        }
     }
 
     // ---- The way
@@ -332,7 +299,8 @@ internal class Walker(private val parts: OtherParts) {
             return
         }
         if (waterSpeed <= 0f && distance(side, from, target) <= longest + within) {
-            steps = ways.find(from, target, within, longest, route)
+            val map = if (longest <= BehaviourRates.DETOUR) ways else longWays
+            steps = map.find(from, target, within, longest, route)
             complete = steps > 0
             if (complete || !orNearer) return
         }
@@ -429,7 +397,6 @@ internal class Walker(private val parts: OtherParts) {
 
     private companion object {
         const val NOTHING: Byte = 0
-        const val FAR = 254
         const val ROUNDING = 1e-4f
         val BRIDGE = SiteType.BRIDGE.ordinal.toByte()
         val ROAD = SiteType.ROAD.ordinal.toByte()

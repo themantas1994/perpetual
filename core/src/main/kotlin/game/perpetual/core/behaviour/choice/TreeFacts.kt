@@ -22,10 +22,7 @@ internal class TreeFacts(val tree: TechTree) {
     val purposeNodes: LongArray = LongArray(Purpose.entries.size * KNOWN_WORDS)
 
     /** By action: the nodes that make it better. */
-    val improvers: LongArray = LongArray(actions.size * KNOWN_WORDS)
-
-    /** By action: the same nodes one by one. */
-    val improverList: Array<IntArray> = Array(actions.size) { a -> nodes.filter { a in it.improves }.map { it.index }.toIntArray() }
+    val improvers: Array<IntArray> = Array(actions.size) { a -> nodes.filter { a in it.improves }.map { it.index }.toIntArray() }
 
     /** By node: the nodes that must all be known before it. */
     private val before = LongArray(nodes.size * KNOWN_WORDS)
@@ -69,7 +66,6 @@ internal class TreeFacts(val tree: TechTree) {
         }
         for (n in nodes) {
             for (earlier in n.knowledge) add(before, n.index, earlier)
-            for (a in n.improves) add(improvers, a, n.index)
         }
     }
 

@@ -60,7 +60,7 @@ internal fun needOf(day: Day, s: SimState, slot: Int, p: Purpose, ctx: SimContex
 
         Purpose.RECORD -> BehaviourRates.RECORD_NEED + BehaviourRates.SCRIBES_NEED * if (group < 0) 0f else day.shareOfScribes(group)
 
-        Purpose.TEACH -> BehaviourRates.TEACH_NEED * traitOf(s, slot, Trait.SOCIABILITY) * day.pupilsOf(s, slot, ctx)
+        Purpose.TEACH -> BehaviourRates.TEACH_NEED * traitOf(s, slot, Trait.SOCIABILITY) * day.neighbours.pupilsOf(s, slot, day, ctx)
 
         Purpose.STUDY -> BehaviourRates.STUDY_NEED * traitOf(s, slot, Trait.CURIOSITY)
 
@@ -91,7 +91,7 @@ internal fun hasWaterAt(day: Day, tile: TileIndex, ctx: SimContext): Boolean =
         day.hasChannelNear(tile, BehaviourRates.WATER_RANGE)
 
 /** Whether a hungry dangerous animal or a fighter is close by. At home nobody is attacked (spec 3.4). */
-internal fun isInDanger(day: Day, s: SimState, slot: Int): Boolean = day.dangerNear(s, slot) >= 0 &&
+internal fun isInDanger(day: Day, s: SimState, slot: Int): Boolean = day.dangers.nearestTo(s, slot) >= 0 &&
     !(isHome(s, s.humans.home[slot]) && s.humans.home[slot] == s.humans.tile[slot])
 
 /** Whether [tile] has a home site, of whatever kind. */

@@ -12,21 +12,15 @@ import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.TileIndex
 import game.perpetual.core.contracts.Trait
-import game.perpetual.core.world.poisonAt
 
 /**
- * Makes one person's plan: a purpose, an action and a target (spec 4.5). A plan without an action is the instinct of its purpose
- * ([instinctOf]).
+ * Makes one person's plan: a purpose, an action and a target (spec 4.5). A plan without an action is the instinct of its purpose.
  *
  * A purpose for which there is nothing to do is passed over for the next one: otherwise a sick neighbour whom nobody can heal, or a
  * lack of power, would keep the whole settlement idle.
  */
-internal class Chooser(
-    private val rules: Array<ModeRule?>,
-    private val parts: OtherParts,
-    private val walker: Walker,
-    private val forage: Forage,
-) {
+internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, private val walker: Walker, private val forage: Forage) {
+    private val journeys = Journeys(parts, walker)
     private val utility = FloatArray(Purpose.entries.size)
     private var candidates = IntArray(0)
     private var effects = FloatArray(0)
@@ -56,7 +50,7 @@ internal class Chooser(
                 continue
             }
             utility[best] = 0f
-            val purpose = Purpose.entries[best]
+            val purpose = PURPOSES[best]
             if (chooseAction(s, slot, purpose, danger, kept, day, ctx, rng) ||
                 chooseInstinct(s, slot, purpose, danger, kept, day, ctx, rng)
             ) {
@@ -69,7 +63,7 @@ internal class Chooser(
     /** A child who can speak or make signs may teach, though it does no work yet (spec 4.7, 7.3). */
     fun planInfant(s: SimState, slot: Int, day: Day, ctx: SimContext, rng: Rng): Boolean {
         clear(s, slot)
-        return day.pupilsOf(s, slot, ctx) > 0 && chooseAction(s, slot, Purpose.TEACH, false, -1, day, ctx, rng)
+        return day.neighbours.pupilsOf(s, slot, day, ctx) > 0 && chooseAction(s, slot, Purpose.TEACH, false, -1, day, ctx, rng)
     }
 
     private fun clear(s: SimState, slot: Int) {
@@ -98,7 +92,7 @@ internal class Chooser(
             val need = when {
                 i == TEACH -> mostTeachingNeed(s, slot)
                 urgent && i == Purpose.FOOD.ordinal -> needOf(s, slot, Need.HUNGER)
-                else -> needOf(day, s, slot, Purpose.entries[i], ctx)
+                else -> needOf(day, s, slot, PURPOSES[i], ctx)
             }
             // Everyone draws the same number of times, whatever they need
             val noise = rng.float() * BehaviourRates.NOISE
@@ -114,7 +108,7 @@ internal class Chooser(
             utility[trade] *= gain
             if (trade == TEACH) teachingGain = gain
         }
-        if (oldHome(s, slot) >= 0) utility[Purpose.TRAVEL.ordinal] += BehaviourRates.DREAM_GAIN
+        if (journeys.oldHome(s, slot) >= 0) utility[Purpose.TRAVEL.ordinal] += BehaviourRates.DREAM_GAIN
     }
 
     /** The need to teach with as many pupils as count, 0 for those who have no way of teaching. */
@@ -130,22 +124,18 @@ internal class Chooser(
         return if (need <= 0f) 0f else (need * WORTH[TEACH] + teachingNoise) * teachingGain
     }
 
-    /** The node that they are most skilled in and that gives an action, -1 for none with any skill. */
+    /** The node that they are most skilled in and that gives an action, -1 for none with any skill. What nobody knows has no skill. */
     private fun bestSkill(s: SimState, slot: Int): Int {
-        val facts = factsOf(s.tree)
-        val first = slot * s.tree.nodes.size
+        val purposes = factsOf(s.tree).nodePurpose
+        val skills = s.humans.skill
+        val first = slot * purposes.size
         var best = -1
         var most = 0
-        for (w in 0 until KNOWN_WORDS) {
-            var left = s.humans.known[slot * KNOWN_WORDS + w]
-            while (left != 0L) {
-                val node = w * 64 + left.countTrailingZeroBits()
-                left = left and (left - 1)
-                val skill = s.humans.skill[first + node].toInt()
-                if (skill > most && facts.nodePurpose[node] >= 0) {
-                    most = skill
-                    best = node
-                }
+        for (node in purposes.indices) {
+            val skill = skills[first + node].toInt()
+            if (skill > most && purposes[node] >= 0) {
+                most = skill
+                best = node
             }
         }
         return best
@@ -237,7 +227,7 @@ internal class Chooser(
     private fun targetOf(s: SimState, slot: Int, a: ActionDef, day: Day, ctx: SimContext, rng: Rng): TileIndex {
         val target = checkNotNull(rules[a.mode.ordinal]).target(s, slot, a, ctx)
         val travels = a.serves == Purpose.TRAVEL && (a.mode == Mode.CROSS_WATER || a.mode == Mode.MOVE_FAST)
-        return if (target < 0 && travels) destination(s, slot, day, ctx, rng) else target
+        return if (target < 0 && travels) journeys.destination(s, slot, day, ctx, rng) else target
     }
 
     private fun isGoodTarget(
@@ -252,12 +242,9 @@ internal class Chooser(
         val g = day.groupOf[slot]
         if (day.tied[slot] && g >= 0 && distance(s.world.side, target, day.town(g).home) > BehaviourRates.HOME_RANGE + within) return false
         // Memories are costly to look through. Whoever goes on where they were has no new reason to
-        if (target != kept && target != s.humans.tile[slot] && isBadPlace(s, slot, target)) return false
+        if (target != kept && target != s.humans.tile[slot] && journeys.isBadPlace(s, slot, target)) return false
         return walker.canReach(s, slot, target, ctx, within)
     }
-
-    private fun isBadPlace(s: SimState, slot: Int, tile: TileIndex): Boolean =
-        parts.feelingAt(s, s.humans.id[slot], tile) < BehaviourRates.BAD_PLACE
 
     // ---- An instinct
 
@@ -293,9 +280,9 @@ internal class Chooser(
 
             Purpose.SAFETY -> if (danger) here else -1
 
-            Purpose.TRAVEL -> destination(s, slot, day, ctx, rng)
+            Purpose.TRAVEL -> journeys.destination(s, slot, day, ctx, rng)
 
-            Purpose.MAKE, Purpose.STUDY -> if (day.hasCompany(here, slot)) here else -1
+            Purpose.MAKE, Purpose.STUDY -> if (day.neighbours.hasCompany(here, slot)) here else -1
 
             Purpose.TEACH -> here
 
@@ -338,7 +325,7 @@ internal class Chooser(
         return set(s, slot, Purpose.HEALTH, -1, if (near) home else here)
     }
 
-    // ---- Home and travel
+    // ---- Home
 
     /**
      * Someone further from home than they can fetch from, or worn out and not at home, goes back (spec 4.5 gives no purpose for it).
@@ -371,54 +358,10 @@ internal class Chooser(
     private fun sleepOut(s: SimState, slot: Int, day: Day): Boolean =
         day.groupOf[slot] < 0 && needOf(s, slot, Need.FATIGUE) >= BehaviourRates.PRESSING && rest(s, slot)
 
-    /** Where to travel: the old home of a dream, a place of good memories, or somewhere new. -1 if they find nothing. */
-    private fun destination(s: SimState, slot: Int, day: Day, ctx: SimContext, rng: Rng): TileIndex {
-        val dream = oldHome(s, slot)
-        if (dream >= 0) return dream
-        val here = s.humans.tile[slot]
-        val range = travelRange(s, slot, ctx)
-        val memories = s.minds[s.humans.id[slot]]?.memories
-        if (memories != null && memories.isNotEmpty()) {
-            val tile = memories[rng.int(memories.size)].tile
-            val fits = tile >= 0 && tile != here && distance(s.world.side, here, tile) <= range
-            if (fits && parts.feelingAt(s, s.humans.id[slot], tile) > BehaviourRates.GOOD_PLACE) return tile
-        }
-        val starving = day.groupOf[slot].let { it >= 0 && day.hungerOf(it) > BehaviourRates.STARVING }
-        val side = s.world.side
-        var spare = -1
-        repeat(BehaviourRates.JOURNEY_TRIES) {
-            val x = here % side + rng.int(2 * range + 1) - range
-            val y = here / side + rng.int(2 * range + 1) - range
-            val tile = y * side + x
-            if (x !in 0 until side || y !in 0 until side || tile == here || s.world.water[tile].toInt() != 0) return@repeat
-            if (poisonAt(s, tile) > s.humans.tolerance[slot * NEEDS + POISON] || isBadPlace(s, slot, tile)) return@repeat
-            // Whoever leaves a starving home looks for food
-            if (!starving || ctx.resources.distance(ResourceTag.EDIBLE, tile) <= BehaviourRates.FORAGE_RANGE) return tile
-            spare = tile
-        }
-        return spare
-    }
-
-    private fun travelRange(s: SimState, slot: Int, ctx: SimContext): Int {
-        val endurance = BehaviourRates.TRAIT_BASE + BehaviourRates.TRAIT_GAIN * traitOf(s, slot, Trait.ENDURANCE)
-        val map = if (walker.hasMap(s, slot)) BehaviourRates.MAP_RANGE_GAIN else 1f
-        val tiles = BehaviourRates.JOURNEY_DAYS * walker.dailyTiles(s, slot, ctx) * endurance * map
-        return tiles.toInt().coerceIn(1, s.world.side)
-    }
-
-    /** The old home a Perpetual dreams of, if it is within 40 tiles and they are not there (spec 7.4), else -1. */
-    private fun oldHome(s: SimState, slot: Int): TileIndex {
-        val h = s.humans
-        if (h.soul[slot] < 0 || ageDays(s, slot) < BehaviourRates.DREAM_AGE * Limits.DAYS_PER_YEAR) return -1
-        val home = parts.dreamHome(s, h.id[slot])
-        val away = if (home < 0) 0 else distance(s.world.side, h.tile[slot], home)
-        return if (away in 1..BehaviourRates.DREAM_RANGE) home else -1
-    }
-
     private companion object {
         const val FULL = 100f
-        const val POISON = 3 // Tol.POISON_MAX
         val TEACH = Purpose.TEACH.ordinal
+        val PURPOSES = Purpose.entries.toTypedArray()
 
         /** What a point of each need is worth, in the order of [Purpose] (spec 4.5). */
         val WORTH = floatArrayOf(1.2f, 1.3f, 1.2f, 0.6f, 0.9f, 1f, 0.5f, 0.5f, 0.4f, 0.6f, 0.5f, 0.5f)

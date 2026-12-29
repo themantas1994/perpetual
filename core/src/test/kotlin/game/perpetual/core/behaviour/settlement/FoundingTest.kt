@@ -17,6 +17,7 @@ import game.perpetual.core.world.addMaterial
 import game.perpetual.core.world.addPlant
 import game.perpetual.core.world.build
 import game.perpetual.core.world.flow
+import game.perpetual.core.world.flowRow
 import game.perpetual.core.world.grow
 import game.perpetual.core.world.paint
 import game.perpetual.core.world.tile
@@ -100,6 +101,25 @@ class FoundingTest {
         assertEquals(far.id, s.humans.settlement[between])
         assertEquals(-1, s.humans.settlement[outside])
         assertEquals(40, s.humans.settledTick[joins])
+    }
+
+    @Test
+    fun `nobody joins a settlement that they cannot walk to`() {
+        val s = peopleState(64)
+        s.flowRow(s.addBody(), 20)
+        val across = s.town(s.tile(20, 17))
+        val far = s.town(s.tile(20, 34))
+        s.person(across.home, across)
+        s.person(far.home, far)
+        val slot = s.person(s.tile(20, 23))
+        Towns(s).days(1)
+        assertEquals(far.id, s.humans.settlement[slot])
+
+        s.humans.settlement[slot] = -1
+        s.humans.tile[slot] = s.tile(20, 60)
+        s.flowRow(s.world.bodies[0], 55)
+        Towns(s).days(1)
+        assertEquals(-1, s.humans.settlement[slot])
     }
 
     @Test

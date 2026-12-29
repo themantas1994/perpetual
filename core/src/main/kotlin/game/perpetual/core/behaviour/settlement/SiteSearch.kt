@@ -83,13 +83,6 @@ internal class SiteSearch(private val walker: Walker) {
         return if (best < 0) from else best
     }
 
-    fun nearestLand(s: SimState, from: TileIndex, range: Int): TileIndex {
-        for (away in 1..range) {
-            forTilesNear(s.world.side, from, away) { if (s.world.water[it].toInt() == 0) return it }
-        }
-        return -1
-    }
-
     /** What grows within 5 tiles that can be eaten, each plant counted by how good it is to eat. */
     fun edibleNear(s: SimState, centre: TileIndex): Float {
         var sum = 0f

@@ -30,3 +30,9 @@ internal fun isStepOnFoot(s: SimState, from: TileIndex, to: TileIndex): Boolean 
     if (from % side == to % side || from / side == to / side) return true
     return !isInWater(s, from / side * side + to % side) || !isInWater(s, to / side * side + from % side)
 }
+
+/** The land nearest to [from], the lowest index among equals, -1 for none within [range]. */
+internal fun nearestLand(s: SimState, from: TileIndex, range: Int): TileIndex {
+    for (away in 0..range) forTilesNear(s.world.side, from, away) { if (s.world.water[it].toInt() == 0) return it }
+    return -1
+}
