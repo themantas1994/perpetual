@@ -82,6 +82,17 @@ class EatingTest {
     }
 
     @Test
+    fun `where food is counted, sharing makes it go further`() {
+        val (s, town) = fed(food = 100f) { town ->
+            repeat(4) { hungry(town, 14f) }
+            town.aid[Aid.LEDGER.ordinal] = 0.25f
+        }
+        Village(s).days(1)
+        assertEquals(100f - 4 / 1.25f, town.food, 1e-3f)
+        assertEquals(0f, s.hunger(0), 1e-3f)
+    }
+
+    @Test
     fun `the store feeds those within reach of it only`() {
         val (s, town) = fed(food = 100f) {
             hungry(it, 28f)
@@ -170,6 +181,33 @@ class EatingTest {
         assertEquals(1.5f * 0.5f * 1.6f, forage(biomass = 25, edible = 8f).first, 1e-3f)
         assertEquals(1.5f * 0.6f, forage(biomass = 60, edible = 3f).first, 1e-3f)
         assertEquals(1.2f, forage(biomass = 80, edible = 8f, years = 9f).first, 1e-3f)
+    }
+
+    @Test
+    fun `people at home gather from up to 8 tiles away but stay within the 5 that count as home`() {
+        // Food for one day at a time, further and further round the edge of what can be gathered from home
+        for ((x, y) in listOf(24 to 16, 24 to 24, 16 to 24, 8 to 24, 8 to 8, 24 to 8)) {
+            val (s, town) = fed(food = 0f) {
+                hungry(it, 40f)
+                grow(addPlant(edible = 8f), tile(x, y), 90)
+            }
+            // They come from the far side of that food
+            s.humans.tile[0] = s.tile(if (x > 16) 21 else 11, if (y > 16) 21 else 11)
+            Village(s).days(3)
+            assertTrue(apart(s, s.humans.tile[0], town.home) <= 5, "food at $x, $y")
+            assertTrue(apart(s, s.humans.tile[0], s.tile(x, y)) <= 3, "food at $x, $y")
+            assertTrue(s.hunger(0) < 40f, "food at $x, $y")
+        }
+        // From 6 tiles away they come back to 5 before they gather
+        val (s, town) = fed(food = 0f) {
+            hungry(it, 40f)
+            grow(addPlant(edible = 8f), tile(24, 16), 90)
+        }
+        s.humans.tile[0] = s.tile(23, 16)
+        s.tick = 1
+        s.humans.busy(0, Purpose.FOOD, target = s.tile(24, 16))
+        Village(s).days(1)
+        assertTrue(apart(s, s.humans.tile[0], town.home) <= 5)
     }
 
     @Test

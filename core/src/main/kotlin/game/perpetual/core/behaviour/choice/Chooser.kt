@@ -294,7 +294,7 @@ internal class Chooser(
         val g = day.groupOf[slot]
         return needOf(s, slot, Need.HUNGER) >= BehaviourRates.STOP_TO_EAT &&
             (g < 0 || day.town(g).stock[Good.FOOD.ordinal] < day.appetite[g]) &&
-            forage.isGoodAround(s, slot)
+            forage.isGoodAround(s, slot, outputOf(s, slot, day, physical = true))
     }
 
     /** Someone worn out who belongs nowhere sleeps where they are. */

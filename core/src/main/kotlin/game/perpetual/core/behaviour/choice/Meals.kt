@@ -166,10 +166,11 @@ internal class Meals(private val parts: OtherParts) {
         count(s, slot, Instinct.EAT.ordinal)
     }
 
-    /** How much more prepared food feeds, over all who live there. */
+    /** How much further food goes that was prepared, over all who live there, and that is shared by count (spec 4.8). */
     private fun mealGain(day: Day, g: Int): Float {
         val aid = day.town(g).aid
-        return 1 + aid[Aid.MEAL_GAIN.ordinal] * covered(aid[Aid.MEALS.ordinal], day.size(g))
+        val prepared = 1 + aid[Aid.MEAL_GAIN.ordinal] * covered(aid[Aid.MEALS.ordinal], day.size(g))
+        return prepared * (1 + aid[Aid.LEDGER.ordinal])
     }
 
     // ---- Infants

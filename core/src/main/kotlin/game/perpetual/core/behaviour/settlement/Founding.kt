@@ -227,7 +227,14 @@ internal class Founding(private val parts: OtherParts) {
         if (!maySearch || !hasArrived(s, day, g)) return false
         val dry = isDry(s, day, g, ctx)
         if (!dry && (!isFoodFailing(day, g, now) || hasSites(s, town.home))) return false
-        val home = search.beyond(s, ctx, town.home, least = if (dry) 0f else search.worth(s, ctx, town.home))
+        val desperate = dry || town.hungryDays >= SettlementRates.DESPERATE_DAYS
+        val home = search.beyond(
+            s,
+            ctx,
+            town.home,
+            least = if (desperate) 0f else search.livelihood(s, ctx, town.home),
+            mostDry = if (desperate) SettlementRates.MOST_DRY_TILES else SettlementRates.DRY_TILES,
+        )
         if (home >= 0) move(s, day, g, home, ctx)
         return true
     }

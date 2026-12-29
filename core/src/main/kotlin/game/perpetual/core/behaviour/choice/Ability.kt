@@ -5,6 +5,7 @@ import game.perpetual.core.contracts.Aid
 import game.perpetual.core.contracts.Humans
 import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.Mode
+import game.perpetual.core.contracts.Need
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.Trait
@@ -114,6 +115,17 @@ internal fun bodyFactor(s: SimState, slot: Int): Float {
 
         else -> BehaviourRates.OLDEST_STRENGTH
     }
+}
+
+/** What a person manages of a day's work: less when very young or old if it is the body's work, worn out or sick (spec 4.3, 4.7). */
+internal fun outputOf(s: SimState, slot: Int, day: Day, physical: Boolean): Float {
+    var output = if (physical) bodyFactor(s, slot) else 1f
+    if (needOf(s, slot, Need.FATIGUE) >= BehaviourRates.WORN_OUT) output *= BehaviourRates.TIRED_OUTPUT
+    if (s.humans.infection[slot] >= 0) output *= BehaviourRates.SICK_OUTPUT
+    val group = day.groupOf[slot]
+    // Light gives a tenth more time to work (spec 4.8)
+    if (group >= 0) output *= 1 + day.town(group).aid[Aid.LIGHT.ordinal]
+    return output
 }
 
 /** On the line from [low] at [from] to [high] at [to]. */

@@ -39,9 +39,16 @@ object SettlementRates {
     /** Searches for a new place in one day, over all settlements. The others wait for their next turn. */
     const val SEARCHES_A_DAY = 4
 
+    /** Tiles without water near them that people cross on foot before thirst harms them, and as many as most of them survive. */
+    const val DRY_TILES = 6
+    const val MOST_DRY_TILES = 12
+
+    /** After so many days of hunger people leave for any place where they can live, however little better it is. */
+    const val DESPERATE_DAYS = 10
+
     // What makes a good place
     const val SITE_STEP = 4
-    const val SITES_TRIED = 5
+    const val SITES_TRIED = 8
     const val WOOD_GAIN = 0.2f
     const val STONE_GAIN = 0.2f
     const val FAR_LOSS = 0.6f

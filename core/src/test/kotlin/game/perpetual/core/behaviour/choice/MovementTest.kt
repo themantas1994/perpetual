@@ -212,6 +212,28 @@ class MovementTest {
     }
 
     @Test
+    fun `on the way home they stop for food only when they must and when it pays`() {
+        /** Whether someone 20 tiles from home gathers food where they are. */
+        fun stops(hunger: Float, fatigue: Float = 0f, biomass: Int = 90, store: Float = 0f): Boolean {
+            val s = peopleState(64)
+            s.flow(s.addBody(), s.tile(31, 10), s.tile(9, 9))
+            val town = s.town(s.tile(10, 10), food = store)
+            s.grow(s.addPlant(edible = 8f), s.tile(30, 11), biomass)
+            val slot = s.person(s.tile(30, 10), town) {
+                need(it, Need.HUNGER, hunger)
+                need(it, Need.FATIGUE, fatigue)
+            }
+            Village(s).days(1)
+            return s.humans.doing[slot].toInt() == day(Instinct.EAT)
+        }
+        assertTrue(stops(hunger = 90f))
+        assertFalse(stops(hunger = 80f), "home first")
+        assertFalse(stops(hunger = 90f, biomass = 25), "a day of 1,2 food is not worth a day's delay")
+        assertFalse(stops(hunger = 90f, fatigue = 100f), "nor is 2,4 at half the strength")
+        assertFalse(stops(hunger = 90f, store = 50f), "there is food at home")
+    }
+
+    @Test
     fun `a target is never on the far side of water that they cannot cross`() {
         val s = peopleState()
         s.flowRow(s.addBody(), 10)

@@ -14,6 +14,7 @@ import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.world.addBody
 import game.perpetual.core.world.addMaterial
+import game.perpetual.core.world.addPlant
 import game.perpetual.core.world.build
 import game.perpetual.core.world.flow
 import game.perpetual.core.world.grow
@@ -282,6 +283,31 @@ class FoundingTest {
     }
 
     @Test
+    fun `a starving band crosses drier land than others would`() {
+        /** Whether nomads leave a bare place for one [dry] tiles beyond the reach of their water. */
+        fun leaves(dry: Int, hungryDays: Int): Boolean {
+            val s = peopleState(64)
+            val plant = s.addPlant(edible = 8f)
+            val pond = s.addBody()
+            s.flow(pond, s.tile(10, 31), s.tile(10 + 5 + dry + 6, 31))
+            for (y in 24..40) {
+                for (x in 10 + 5 + dry + 1..10 + 5 + dry + 14) {
+                    if (s.world.water[s.tile(x, y)].toInt() == 0) s.grow(plant, s.tile(x, y), 70)
+                }
+            }
+            val town = s.town(s.tile(10, 32))
+            town.hungryDays = hungryDays
+            repeat(5) { s.person(town.home, town) { slot -> need(slot, Need.HUNGER, if (hungryDays > 0) 80f else 50f) } }
+            Towns(s).days(10)
+            return town.home != s.tile(10, 32)
+        }
+        assertTrue(leaves(dry = 5, hungryDays = 0))
+        assertTrue(!leaves(dry = 10, hungryDays = 0))
+        assertTrue(leaves(dry = 10, hungryDays = 10))
+        assertTrue(!leaves(dry = 18, hungryDays = 10), "nobody would arrive")
+    }
+
+    @Test
     fun `a move of more than 20 tiles is a journey for all`() {
         val s = peopleState(96)
         s.meadow(5)
@@ -320,6 +346,27 @@ class FoundingTest {
         Towns(s).days(1)
         assertEquals(3, apart(s, town.home, s.tile(16, 16)))
         assertEquals(0, s.world.water[town.home].toInt())
+    }
+
+    @Test
+    fun `a place is worth what can be gathered there on foot, and thick growth is worth more than thin`() {
+        fun worth(patch: SimState.(Int) -> Unit): Float {
+            val s = peopleState()
+            val plant = s.addPlant(edible = 8f)
+            s.patch(plant)
+            return SiteSearch(Walker(FakeParts()).also { it.beginDay(s) }).livelihood(s, s.mapContext(), s.tile(16, 16))
+        }
+        fun SimState.ring(from: Int, to: Int) = (0 until world.tiles).filter { apart(this, it, tile(16, 16)) in from..to }
+        val open = worth { plant -> ring(5, 5).forEach { grow(plant, it, 60) } }
+        assertTrue(open > 0)
+        val island = worth { plant ->
+            flow(addBody(), *ring(1, 4).toIntArray())
+            ring(5, 5).forEach { grow(plant, it, 60) }
+        }
+        assertEquals(0f, island, "the food is 5 tiles from the only ground they have")
+        val thin = worth { plant -> ring(4, 5).forEach { grow(plant, it, 20) } }
+        val thick = worth { plant -> ring(4, 4).take(24).forEach { grow(plant, it, 60) } }
+        assertTrue(thick > thin, "as much food in fewer tiles: $thick and $thin")
     }
 
     @Test

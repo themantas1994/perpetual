@@ -78,6 +78,7 @@ object BehaviourRates {
 
     /** A Perpetual's body stays at this age (7.1). */
     const val PERPETUAL_AGE = 30
+    const val WORN_OUT = 100f
     const val TIRED_OUTPUT = 0.5f
     const val SICK_OUTPUT = 0.5f
 
@@ -96,9 +97,6 @@ object BehaviourRates {
 
     /** Searches of that length one after the other before a way home, or to a new home, counts as too winding. */
     const val DETOURS = 8
-
-    /** Tiles without water near them that people cross on foot before thirst harms them. */
-    const val DRY_TILES = 6
 
     /** The detour that someone with a map finds. */
     const val DETOUR_WITH_MAP = 48
@@ -141,7 +139,7 @@ object BehaviourRates {
     /** Less than this in a day is not worth foraging for. */
     const val LEAST_FORAGED = 0.1f
 
-    /** With this much near them people do not look further, and no more than so many are sent to one tile. */
+    /** Food in a day that makes a place worth staying at, and how many people are sent to one tile. */
     const val GOOD_FORAGE = 1.5f
     const val FORAGERS_A_TILE = 6
     const val NURSING_FOOD = 0.3f

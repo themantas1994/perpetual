@@ -1,7 +1,6 @@
 package game.perpetual.core.behaviour
 
 import game.perpetual.core.contracts.ActionDef
-import game.perpetual.core.contracts.Aid
 import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Instinct
@@ -129,10 +128,20 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
         return !travelling
     }
 
-    /** How near they have to come: foraging takes in the tiles within 3 (spec 4.3), all else is done on the spot. */
-    private fun workRange(s: SimState, slot: Int): Int {
-        val forages = s.humans.purpose[slot].toInt() == Purpose.FOOD.ordinal && s.humans.action[slot] < 0
-        return if (forages) BehaviourRates.FORAGE_RANGE else 0
+    /** Where they stand to work: on the target, or for foraging within 3 tiles of it (spec 4.3) and if they can within 5 of home. */
+    private fun workplace(s: SimState, slot: Int, day: Day): TileIndex {
+        val h = s.humans
+        val target = h.target[slot]
+        if (target < 0 || h.purpose[slot].toInt() != Purpose.FOOD.ordinal || h.action[slot] >= 0) return target
+        val group = day.groupOf[slot]
+        return if (group < 0) target else forage.standFor(s, target, h.tile[slot], day.town(group).home)
+    }
+
+    /** How near they have to come to where they work. The tile that [workplace] finds for a forager is the right one already. */
+    private fun workRange(s: SimState, slot: Int, workplace: TileIndex): Int {
+        val h = s.humans
+        val forages = h.purpose[slot].toInt() == Purpose.FOOD.ordinal && h.action[slot] < 0
+        return if (forages && workplace == h.target[slot]) BehaviourRates.FORAGE_RANGE else 0
     }
 
     private fun act(s: SimState, slot: Int, day: Day, ctx: SimContext, rng: Rng) {
@@ -141,8 +150,8 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
             flee(s, slot, day, ctx, rng)
             return
         }
-        val target = h.target[slot]
-        val within = workRange(s, slot)
+        val target = workplace(s, slot, day)
+        val within = workRange(s, slot, target)
         if (target >= 0 && !walker.isThere(s, slot, target, within)) {
             when (walker.go(s, slot, target, ctx, within)) {
                 Walker.Outcome.LOST -> {
@@ -208,16 +217,6 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
         parts.practise(s, slot, a.givenBy, 1f)
         for (node in factsOf(s.tree).improverList[a.index]) if (knows(s.humans, slot, node)) parts.practise(s, slot, node, HALF_A_DAY)
         return e
-    }
-
-    /** What a person manages of a day's work: less when very young or old if it is the body's work, worn out or sick (spec 4.3, 4.7). */
-    private fun outputOf(s: SimState, slot: Int, day: Day, physical: Boolean): Float {
-        var output = if (physical) bodyFactor(s, slot) else 1f
-        if (needOf(s, slot, Need.FATIGUE) >= FULL) output *= BehaviourRates.TIRED_OUTPUT
-        if (s.humans.infection[slot] >= 0) output *= BehaviourRates.SICK_OUTPUT
-        val group = day.groupOf[slot]
-        if (group >= 0) output *= 1 + day.town(group).aid[Aid.LIGHT.ordinal]
-        return output
     }
 
     /** A day on the way. The boat or the cart that brought them on is the work of that day, and without one it is walking. */

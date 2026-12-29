@@ -102,29 +102,29 @@ internal class Walker(private val parts: OtherParts) {
      */
     fun getsTo(s: SimState, slot: Int, target: TileIndex, ctx: SimContext): Boolean {
         prepare(s, slot, ctx)
-        return leadsTo(s, s.humans.tile[slot], target, null)
+        return leadsTo(s, s.humans.tile[slot], target, ctx, Int.MAX_VALUE)
     }
 
-    /** The same for a whole band on foot that leaves from [from]. With [water] given, the way must not be dry for long. */
-    fun leadsOnFoot(s: SimState, from: TileIndex, target: TileIndex, water: SimContext?): Boolean {
+    /** The same for a whole band on foot that leaves from [from], over no more than [mostDry] tiles on end without water near them. */
+    fun leadsOnFoot(s: SimState, from: TileIndex, target: TileIndex, ctx: SimContext, mostDry: Int): Boolean {
         walker = -1
         landSpeed = 1f
         waterSpeed = 0f
         detour = BehaviourRates.DETOUR
-        return leadsTo(s, from, target, water)
+        return leadsTo(s, from, target, ctx, mostDry)
     }
 
-    private fun leadsTo(s: SimState, from: TileIndex, target: TileIndex, water: SimContext?): Boolean {
+    private fun leadsTo(s: SimState, from: TileIndex, target: TileIndex, ctx: SimContext, mostDry: Int): Boolean {
         var here = from
         var dry = 0
         repeat(BehaviourRates.DETOURS) {
             if (isAt(s, here, target, 0)) return true
             findRoute(s, here, target, 0)
-            if (water != null) {
+            if (mostDry < Int.MAX_VALUE) {
                 for (i in 0 until steps) {
-                    val far = water.resources.distance(ResourceTag.FRESH_WATER, route[i]) > BehaviourRates.WATER_RANGE
+                    val far = ctx.resources.distance(ResourceTag.FRESH_WATER, route[i]) > BehaviourRates.WATER_RANGE
                     dry = if (far) dry + 1 else 0
-                    if (dry > BehaviourRates.DRY_TILES) return false
+                    if (dry > mostDry) return false
                 }
             }
             if (complete) return true
