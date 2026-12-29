@@ -308,6 +308,7 @@ The memory of a witnessed death has the `DeathCause` name as its tag ("I saw Ona
 RECORD_LOST and KNOWLEDGE_LOST are remembered by the living people in the same block as the event's tile. RECORD_LOST always has the record's tile. KNOWLEDGE_LOST has the tile of the record when the node went with its last record, else −1, and then nobody has a memory of it: the DEATH of the last holder is what people remember.
 
 Ordinary people: weight falls by `3 × (1.5 − memory)` once a year, when `tick − bornTick` is a multiple of 365, except weight 90+. At most 100 are kept; the lightest go first. Perpetuals: no fading, no limit.
+
 The limit of 100 and the fading apply only to people without a soul. If a person loses their soul (`SetPerpetual` off), the limit applies from their next new memory and fading from the next year.
 `JOURNEY`: on reaching a target over 20 tiles from the settlement's home, or when the settlement moves that far.
 Memories change behaviour: a place with total feeling below −100 is avoided as a target; above +100 preferred.

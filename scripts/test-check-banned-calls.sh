@@ -60,6 +60,8 @@ val x = s.minds.maxOfOrNull { it.key }
 val x = s.minds.asIterable()
 val x = s.minds.toList()
 for ((id, trust) in settlement.trust) weigh(id)
+for ((id, mind) in state.minds) remember(id) // order free
+val x = state.minds.values.shuffled() // order-free: not for this rule
 val x = home.trust.values.sum()
 import android.util.Log
 val x = androidx.core.math.MathUtils.clamp(1, 2, 3)
@@ -80,6 +82,7 @@ val x = LinkedHashMap<Int, Int>()
 val mind = state.minds[id]
 for (id in state.minds.keys.sorted()) remember(id)
 for ((id, mind) in state.minds.toSortedMap()) remember(id)
+for ((id, mind) in state.minds) bySlot[slotOf(id)] = mind // order-free: each mind is stored by its slot
 val x = if (state.minds.isEmpty()) state.minds.size else state.minds.getValue(id).bonds.size
 state.minds.remove(id)
 val x = settlement.trust[other] ?: 0f

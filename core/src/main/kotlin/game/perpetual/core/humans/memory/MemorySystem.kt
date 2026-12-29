@@ -66,10 +66,9 @@ class MemorySystem : SimSystem {
         blocksMade = false
         collectDeaths(events)
 
-        // The one walk through the map that is not by sorted ids. Its order has no effect, because each mind is stored by its
-        // owner's slot, and sorting here would allocate on every tick. The banned-call search passes the line for the word "sorted".
         java.util.Arrays.fill(mindAt, 0, n, null)
-        for ((id, mind) in state.minds) { // not sorted, on purpose: see above
+        // Walked as the map gives them: putting the ids in order first would allocate on every tick
+        for ((id, mind) in state.minds) { // order-free: each mind is stored by its owner's slot
             val slot = h.slotOf(id)
             if (slot >= 0) mindAt[slot] = mind
         }
