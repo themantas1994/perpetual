@@ -257,8 +257,8 @@ internal class Founding(private val parts: OtherParts) {
     // ---- Moving
 
     /**
-     * Measures the plants nearby. Nomads whose plants fail or who go hungry, and anyone without water, look for a better place. True
-     * if one was looked for, which costs time.
+     * Measures the plants nearby. Nomads whose plants are below 30 in 100 of their average, and anyone without water, look for a
+     * better place. True if one was looked for, which costs time.
      */
     private fun lookAround(s: SimState, day: Day, g: Int, ctx: SimContext, maySearch: Boolean): Boolean {
         val town = day.town(g)
@@ -267,26 +267,15 @@ internal class Founding(private val parts: OtherParts) {
         town.edibleAverage = if (before < 0) now else before + (now - before) * SettlementRates.LOOK_EVERY / Limits.DAYS_PER_YEAR
         if (!maySearch || !hasArrived(s, day, g)) return false
         val dry = isDry(s, day, g, ctx)
-        if (!dry && (!isFoodFailing(day, g, now) || hasSites(s, town.home))) return false
+        val bare = now < SettlementRates.NOMADS_LEAVE * town.edibleAverage && !hasSites(s, town.home)
+        if (!dry && !bare) return false
         prepareWalker(s)
-        val desperate = dry || town.hungryDays >= SettlementRates.DESPERATE_DAYS
-        val home = search.beyond(
-            s,
-            ctx,
-            town.home,
-            least = if (desperate) 0f else search.livelihood(s, ctx, town.home),
-            mostDry = if (desperate) SettlementRates.MOST_DRY_TILES else SettlementRates.DRY_TILES,
-        )
+        // Those without water go anywhere. The others want better than they have, and cross much dry land only if they must
+        val least = if (dry) 0f else search.livelihood(s, ctx, town.home)
+        var home = search.beyond(s, ctx, town.home, least, SettlementRates.DRY_TILES)
+        if (home < 0 && !dry) home = search.beyond(s, ctx, town.home, least, SettlementRates.MOST_DRY_TILES)
         if (home >= 0) move(s, day, g, home, ctx)
         return true
-    }
-
-    /** The plants nearby are at 30 in 100 of their average, or the store runs out while they dwindle or people go hungry. */
-    private fun isFoodFailing(day: Day, g: Int, plants: Float): Boolean {
-        val town = day.town(g)
-        if (plants < SettlementRates.NOMADS_LEAVE * town.edibleAverage) return true
-        if (town.stock[Good.FOOD.ordinal] >= SettlementRates.NOMADS_FOOD_DAYS * day.appetite[g]) return false
-        return plants < SettlementRates.NOMADS_LEAVE_EMPTY * town.edibleAverage || day.hungerOf(g) > SettlementRates.NOMADS_HUNGER
     }
 
     /** Whether most of them live there by now. People on their way to a new home do not turn to another. */

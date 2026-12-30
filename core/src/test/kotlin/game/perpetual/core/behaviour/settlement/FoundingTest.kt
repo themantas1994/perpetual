@@ -302,29 +302,65 @@ class FoundingTest {
         assertEquals(at, nomads(site = true, left = 10).settlements.single().home)
     }
 
-    @Test
-    fun `a starving band crosses drier land than others would`() {
-        /** Whether nomads leave a bare place for one [dry] tiles beyond the reach of their water. */
-        fun leaves(dry: Int, hungryDays: Int): Boolean {
-            val s = peopleState(64)
-            val plant = s.addPlant(edible = 8f)
-            val pond = s.addBody()
-            s.flow(pond, s.tile(10, 31), s.tile(10 + 5 + dry + 6, 31))
+    /** Where 5 nomads in a bare place go. Good places are [dry] tiles beyond the reach of their water, to the east of 10, 32. */
+    private fun leaveBareGround(vararg dry: Int, patch: SimState.(Settlement) -> Unit = {}): Int {
+        val s = peopleState(64)
+        val plant = s.addPlant(edible = 8f)
+        val pond = s.addBody()
+        s.flow(pond, s.tile(10, 31))
+        for (gap in dry) s.flow(pond, s.tile(10 + 5 + gap + 6, 31))
+        for (gap in dry) {
             for (y in 24..40) {
-                for (x in 10 + 5 + dry + 1..10 + 5 + dry + 14) {
-                    if (s.world.water[s.tile(x, y)].toInt() == 0) s.grow(plant, s.tile(x, y), 70)
+                for (x in 10 + 5 + gap + 1..10 + 5 + gap + 11) {
+                    if (s.world.water[s.tile(x, y)].toInt() == 0) s.grow(plant, s.tile(x, y), 40 + gap)
                 }
             }
-            val town = s.town(s.tile(10, 32))
-            town.hungryDays = hungryDays
-            repeat(5) { s.person(town.home, town) { slot -> need(slot, Need.HUNGER, if (hungryDays > 0) 80f else 50f) } }
-            Towns(s).days(10)
-            return town.home != s.tile(10, 32)
         }
-        assertTrue(leaves(dry = 5, hungryDays = 0))
-        assertTrue(!leaves(dry = 10, hungryDays = 0))
-        assertTrue(leaves(dry = 10, hungryDays = 10))
-        assertTrue(!leaves(dry = 18, hungryDays = 10), "nobody would arrive")
+        val town = s.town(s.tile(10, 32))
+        town.edibleAverage = 1_000f
+        repeat(5) { s.person(town.home, town) }
+        s.patch(town)
+        Towns(s).days(10)
+        return town.home % 64
+    }
+
+    @Test
+    fun `nomads cross dry land only as far as they can live, and only if there is no other way`() {
+        assertTrue(leaveBareGround(5) in 21..31)
+        assertTrue(leaveBareGround(10) in 26..36, "drier than anyone likes, but they are fed and strong")
+        assertEquals(10, leaveBareGround(18), "nobody would arrive")
+        assertTrue(leaveBareGround(5, 26) in 21..31)
+    }
+
+    @Test
+    fun `plants across the water do not keep nomads where they can gather nothing`() {
+        val s = peopleState(64)
+        val plant = s.addPlant(edible = 8f)
+        val sea = s.addBody(salt = 8f)
+        // Home is on the shore of a sound of 3 tiles with a meadow beyond it, and there is a better place to the west
+        for (y in 0 until 64) for (x in 41..43) s.flow(sea, s.tile(x, y))
+        s.flow(s.addBody(), s.tile(38, 31), s.tile(22, 31))
+        for (y in 20..44) for (x in 44..60) s.grow(plant, s.tile(x, y), 90)
+        for (y in 24..40) for (x in 16..27) if (s.world.water[s.tile(x, y)].toInt() == 0) s.grow(plant, s.tile(x, y), 60)
+        for (y in 24..40) for (x in 32..40) if (s.world.water[s.tile(x, y)].toInt() == 0) s.grow(plant, s.tile(x, y), 60)
+        val town = s.town(s.tile(40, 32))
+        repeat(5) { s.person(town.home, town) }
+        val towns = Towns(s)
+        towns.days(10)
+        assertEquals(40, town.home % 64, "there is enough yet")
+        for (y in 24..40) for (x in 32..40) s.plants[s.tile(x, y) * 24] = 5
+        towns.days(10)
+        assertTrue(town.home % 64 in 16..32, "${town.home % 64}, ${town.home / 64}")
+    }
+
+    @Test
+    fun `hunger alone does not drive nomads from a place where much grows`() {
+        val home = leaveBareGround(5) { town ->
+            town.hungryDays = 30
+            for (slot in 0 until 5) humans.need(slot, Need.HUNGER, 90f)
+            for (y in 26..38) for (x in 5..15) if (world.water[tile(x, y)].toInt() == 0) grow(0, tile(x, y), 20)
+        }
+        assertEquals(10, home)
     }
 
     @Test
@@ -338,8 +374,8 @@ class FoundingTest {
         for (y in 42..52) for (x in 18..26) if (s.world.water[s.tile(x, y)].toInt() == 0) s.grow(plant, s.tile(x, y), 50)
         for (y in 15..80) for (x in 42..52) if (s.world.water[s.tile(x, y)].toInt() == 0) s.grow(plant, s.tile(x, y), 90)
         val town = s.town(s.tile(10, 48))
-        town.hungryDays = 10
-        repeat(5) { s.person(town.home, town) { slot -> need(slot, Need.HUNGER, 80f) } }
+        town.edibleAverage = 1_000f
+        repeat(5) { s.person(town.home, town) }
         Towns(s).days(10)
         assertTrue(town.home % 96 in 17..27, "${town.home % 96}, ${town.home / 96}")
     }
@@ -351,12 +387,12 @@ class FoundingTest {
         // The way round the river is longer than anyone looks, though there is one, with water all along it
         val river = s.addBody()
         for (y in 28 until 128) s.flow(river, s.tile(60, y))
-        for (y in 20..108) for (x in 62..72) s.grow(plant, s.tile(x, y), 90)
+        for (y in 58..104) for (x in 62..72) s.grow(plant, s.tile(x, y), 90)
         for (y in 58..70) for (x in 40..50) s.grow(plant, s.tile(x, y), 50)
         s.flow(river, s.tile(45, 64))
         val town = s.town(s.tile(56, 64))
-        town.hungryDays = 10
-        repeat(5) { s.person(town.home, town) { slot -> need(slot, Need.HUNGER, 80f) } }
+        town.edibleAverage = 10_000f
+        repeat(5) { s.person(town.home, town) }
         Towns(s).days(10)
         assertTrue(town.home % 128 in 35..50, "${town.home % 128}, ${town.home / 128}")
     }
@@ -403,7 +439,7 @@ class FoundingTest {
     }
 
     @Test
-    fun `a place is worth what can be gathered there on foot, and thick growth is worth more than thin`() {
+    fun `a place is worth what can be gathered there on foot`() {
         fun worth(patch: SimState.(Int) -> Unit): Float {
             val s = peopleState()
             val plant = s.addPlant(edible = 8f)
@@ -418,9 +454,6 @@ class FoundingTest {
             ring(5, 5).forEach { grow(plant, it, 60) }
         }
         assertEquals(0f, island, "the food is 5 tiles from the only ground they have")
-        val thin = worth { plant -> ring(4, 5).forEach { grow(plant, it, 20) } }
-        val thick = worth { plant -> ring(4, 4).take(24).forEach { grow(plant, it, 60) } }
-        assertTrue(thick > thin, "as much food in fewer tiles: $thick and $thin")
     }
 
     @Test

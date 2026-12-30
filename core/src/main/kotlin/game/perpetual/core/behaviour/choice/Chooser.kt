@@ -36,6 +36,7 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         val danger = isInDanger(day, s, slot)
         val pressed = danger || needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST || stopsToEat(s, slot, day)
         if (!pressed && (goHome(s, slot, day, ctx, rng) || sleepOut(s, slot, day))) return
+        if (!danger && drinksAtHome(s, slot, day, ctx) && goHome(s, slot, day, ctx, rng)) return
 
         weigh(s, slot, day, ctx, rng)
         var guessed = true
@@ -57,7 +58,8 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
                 return
             }
         }
-        rest(s, slot)
+        // What presses them cannot be had here. At home there may be more, and to lie down would be the end of them
+        if (!pressed || danger || !goHome(s, slot, day, ctx, rng)) rest(s, slot)
     }
 
     /** A child who can speak or make signs may teach, though it does no work yet (spec 4.7, 7.3). */
@@ -344,6 +346,19 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
             s.humans.settlement[slot] = -1
         }
         return tired && rest(s, slot)
+    }
+
+    /**
+     * Whether the thirsty do better to go on home than to turn to the nearest water: if home has water and is no more than a day further.
+     * Those who turned back on every way through dry land would never get across it.
+     */
+    private fun drinksAtHome(s: SimState, slot: Int, day: Day, ctx: SimContext): Boolean {
+        val g = day.groupOf[slot]
+        if (g < 0 || needOf(s, slot, Need.THIRST) < BehaviourRates.PRESSING_THIRST || hasWater(day, s, slot, ctx)) return false
+        val home = day.town(g).home
+        val here = s.humans.tile[slot]
+        val further = distance(s.world.side, here, home) - ctx.resources.distance(ResourceTag.FRESH_WATER, here)
+        return further <= BehaviourRates.TILES_A_DAY && hasWaterAt(day, home, ctx)
     }
 
     /** Hunger keeps people from going home only if it is great, there is much to eat where they are, and nothing at home. */

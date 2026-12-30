@@ -24,14 +24,6 @@ object SettlementRates {
     const val FURTHEST_SITE = 40
     const val NOMADS_LEAVE = 0.3f
 
-    /**
-     * With food for fewer days than this, people without a site leave sooner: when the plants are below this share of their average,
-     * or hunger is above this. At 30 in 100 a day of foraging feeds nobody any more, and a band that waited for that would starve.
-     */
-    const val NOMADS_FOOD_DAYS = 3
-    const val NOMADS_LEAVE_EMPTY = 0.6f
-    const val NOMADS_HUNGER = 28f
-
     /** Each settlement measures the plants around it, and thinks of moving, once in so many days. */
     const val LOOK_EVERY = 10
 
@@ -41,12 +33,9 @@ object SettlementRates {
     /** Searches for a new place in one day, over all settlements. The others wait for their next turn. */
     const val SEARCHES_A_DAY = 4
 
-    /** Tiles without water near them that people cross on foot before thirst harms them, and as many as most of them survive. */
+    /** Tiles without water near them that people cross on foot before thirst harms them, and as many as strong people survive. */
     const val DRY_TILES = 6
     const val MOST_DRY_TILES = 12
-
-    /** After so many days of hunger people leave for any place where they can live, however little better it is. */
-    const val DESPERATE_DAYS = 10
 
     // Language (4.16)
     const val LANGUAGE_DAYS = 5 * Limits.DAYS_PER_YEAR

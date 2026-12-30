@@ -98,6 +98,9 @@ object BehaviourRates {
     /** Searches of that length one after the other before a way home, or to a new home, counts as too winding. */
     const val DETOURS = 8
 
+    /** The days that a band may need to a new home. */
+    const val LONGEST_MOVE = 40
+
     /** The detour that someone with a map finds. */
     const val DETOUR_WITH_MAP = 48
     const val SWIM_RANGE = 3

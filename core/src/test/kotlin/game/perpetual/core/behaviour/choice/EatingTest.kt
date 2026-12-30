@@ -184,6 +184,32 @@ class EatingTest {
     }
 
     @Test
+    fun `foraging counts all that can be eaten within 3 tiles, the best of it first`() {
+        /** The food of one day for somebody at 16, 16, and the biomass that is gone after it. */
+        fun forage(patch: SimState.() -> Unit): Pair<Float, Int> {
+            val (s, town) = fed(food = 0f) {
+                hungry(it, 0f)
+                patch()
+            }
+            val before = s.plants.sumOf { it.toInt() }
+            s.tick = 1
+            s.humans.busy(0, Purpose.FOOD, target = s.tile(16, 16))
+            Village(s).days(1)
+            return town.food to before - s.plants.sumOf { it.toInt() }
+        }
+        val (thin, taken) = forage { addPlant(edible = 8f).let { grain -> for (x in 14..18) for (y in 15..16) grow(grain, tile(x, y), 5) } }
+        assertEquals(2.4f, thin, 1e-3f, "10 tiles of 5 are as good as one of 50")
+        assertTrue(taken in 4..5, "$taken")
+        val edge = forage { addPlant(edible = 8f).let { grain -> for (x in 19..20) grow(grain, tile(x, 16), 25) } }.first
+        assertEquals(1.2f, edge, 1e-3f, "the tile 4 away does not count")
+        val mixed = forage {
+            grow(addPlant(edible = 1f), tile(16, 16), 90)
+            grow(addPlant(edible = 8f), tile(18, 18), 25)
+        }.first
+        assertEquals(1.2f + 0.15f, mixed, 1e-3f, "half of the 50 is grain, the rest grass")
+    }
+
+    @Test
     fun `people at home gather from up to 8 tiles away but stay within the 5 that count as home`() {
         // Food for one day at a time, further and further round the edge of what can be gathered from home
         for ((x, y) in listOf(24 to 16, 24 to 24, 16 to 24, 8 to 24, 8 to 8, 24 to 8)) {
@@ -239,8 +265,8 @@ class EatingTest {
         repeat(6) { s.person(town.home, town) { slot -> need(slot, Need.HUNGER, 60f) } }
         Village(s).days(1)
         assertTrue((0 until 6).all { s.humans.doing[it].toInt() == day(Instinct.EAT) })
-        // 15 of 50 biomass gives 0,72 food to each of them, which is 60 hunger for all together
-        assertEquals(6 * 60f - 6 * 0.72f * 14, (0 until 6).sumOf { s.hunger(it).toDouble() }.toFloat(), 1f)
+        // Several tiles of 15 are within 3 of each of them, so each finds 2,4 food for all together
+        assertEquals(6 * 60f - 6 * 2.4f * 14, (0 until 6).sumOf { s.hunger(it).toDouble() }.toFloat(), 1f)
     }
 
     @Test

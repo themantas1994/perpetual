@@ -93,18 +93,8 @@ internal class SiteSearch(private val walker: Walker) {
         return if (best < 0) from else best
     }
 
-    /** What grows within 5 tiles that can be eaten, each plant counted by how good it is to eat. */
-    fun edibleNear(s: SimState, centre: TileIndex): Float {
-        var sum = 0f
-        forTilesNear(s.world.side, centre, BehaviourRates.HOME_RANGE) { t ->
-            val first = t * Limits.MAX_PLANT_SPECIES
-            for (i in s.plantSpecies.indices) {
-                val species = s.plantSpecies[i]
-                if (species.edible > 0) sum += s.plants[first + species.id] * species.edible / 10
-            }
-        }
-        return sum
-    }
+    /** What can be eaten within 5 tiles of the home [t] and be gathered on foot, each plant counted by how good it is to eat. */
+    fun edibleNear(s: SimState, t: TileIndex): Float = gathered(s, t, BehaviourRates.HOME_RANGE)
 
     /** How much there is to live on around the home [t], of what people there can gather. */
     fun livelihood(s: SimState, ctx: SimContext, t: TileIndex): Float = gathered(s, t) * conditions(s, ctx, t)
@@ -117,10 +107,10 @@ internal class SiteSearch(private val walker: Walker) {
     }
 
     /** The food that can be gathered on foot from the home [t]. */
-    private fun gathered(s: SimState, t: TileIndex): Float {
+    private fun gathered(s: SimState, t: TileIndex, range: Int = HomeGround.RANGE): Float {
         ground.walkAround(s, t)
         var sum = 0f
-        forTilesNear(s.world.side, t, HomeGround.RANGE) { if (ground.canGather(it)) sum += forageAt(s, it) }
+        forTilesNear(s.world.side, t, range) { if (ground.canGather(it)) sum += forageAt(s, it) }
         return sum
     }
 
@@ -137,15 +127,13 @@ internal class SiteSearch(private val walker: Walker) {
         return sum
     }
 
-    /** The food on a tile, times the part of a full day's yield it gives (spec 4.3): on thin growth people work for little. */
+    /** What can be eaten on a tile, each plant counted by how good it is to eat. */
     private fun forageAt(s: SimState, t: TileIndex): Float {
         val first = t * Limits.MAX_PLANT_SPECIES
         var sum = 0f
         for (i in s.plantSpecies.indices) {
             val species = s.plantSpecies[i]
-            if (species.edible <= 0) continue
-            val biomass = s.plants[first + species.id].toFloat()
-            sum += biomass * species.edible / 10 * minOf(1f, biomass / BehaviourRates.FORAGE_BIOMASS)
+            if (species.edible > 0) sum += s.plants[first + species.id] * species.edible / 10
         }
         return sum
     }

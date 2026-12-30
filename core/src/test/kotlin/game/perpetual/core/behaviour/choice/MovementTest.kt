@@ -5,10 +5,13 @@ import game.perpetual.core.contracts.Instinct
 import game.perpetual.core.contracts.Mode
 import game.perpetual.core.contracts.Need
 import game.perpetual.core.contracts.Purpose
+import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SiteType
+import game.perpetual.core.contracts.Stream
 import game.perpetual.core.contracts.TileIndex
 import game.perpetual.core.contracts.Trait
+import game.perpetual.core.engine.createRng
 import game.perpetual.core.world.addBody
 import game.perpetual.core.world.addMaterial
 import game.perpetual.core.world.addPlant
@@ -207,6 +210,96 @@ class MovementTest {
         v.days(6)
         assertTrue(apart(s, s.humans.tile[slot], town.home) <= 5)
         assertEquals(town.id, s.humans.settlement[slot])
+    }
+
+    @Test
+    fun `whoever is thirsty on the way home goes on if home is about as near as other water`() {
+        /** Where they are a day after 22, 32, if there is water at [behind], 32 and at their new home, 33, 32. */
+        fun after(behind: Int, isMother: Boolean = false): Int {
+            val s = peopleState(64)
+            s.flow(s.addBody(), s.tile(behind, 32), s.tile(34, 31))
+            val town = s.contentTown(s.tile(33, 32))
+            val slot = s.person(s.tile(22, 32), town) { need(it, Need.THIRST, 80f) }
+            if (isMother) {
+                val child = s.person(s.tile(22, 32), town) { age(it, 1f) }
+                s.humans.mother[child] = s.humans.id[slot]
+            }
+            s.humans.busy(slot, Purpose.TRAVEL, target = town.home)
+            Village(s).days(1)
+            return s.humans.tile[slot] % 64
+        }
+        assertEquals(26, after(behind = 12))
+        assertEquals(26, after(behind = 14, isMother = true))
+        assertEquals(18, after(behind = 16), "there is water more than a day nearer than home")
+    }
+
+    @Test
+    fun `a way that is wet enough for a band is the way that its people take`() {
+        var ways = 0
+        for (seed in 1L..120L) {
+            val rng = createRng(seed, Stream.WORLD_GEN)
+            val s = peopleState(64)
+            val sea = s.addBody(salt = 8f)
+            val ponds = s.addBody()
+            val from = s.tile(6 + rng.int(10), 6 + rng.int(52))
+            val home = s.tile(40 + rng.int(18), 6 + rng.int(52))
+            repeat(8) {
+                val left = 12 + rng.int(24)
+                val top = rng.int(50)
+                val right = left + 2 + rng.int(8)
+                val bottom = minOf(63, top + 2 + rng.int(24))
+                for (y in top..bottom) for (x in left..right) s.flow(sea, s.tile(x, y))
+            }
+            repeat(10) { s.flow(ponds, s.tile(rng.int(64), rng.int(64))) }
+            s.flow(ponds, from + 1, home + 1)
+            val ctx = s.mapContext()
+            if (!Walker(FakeParts()).also { it.beginDay(s) }.leadsOnFoot(s, from, home, ctx, 12)) continue
+            ways++
+
+            val slot = s.person(from, s.contentTown(home))
+            s.humans.busy(slot, Purpose.TRAVEL, target = home)
+            val v = Village(s)
+            var dry = 0
+            while (s.humans.tile[slot] != home) {
+                // Only the way counts here: whoever is thirsty, hungry or tired may turn aside
+                for (need in Need.entries) s.humans.need(slot, need, 0f)
+                v.days(1)
+                dry = if (ctx.resources.distance(ResourceTag.FRESH_WATER, s.humans.tile[slot]) <= 5) 0 else dry + 1
+                assertTrue(dry <= 3, "map $seed: $dry days without water, day ${s.tick}")
+                assertTrue(s.tick < 40, "map $seed: nobody arrives")
+            }
+        }
+        assertTrue(ways >= 15, "only $ways maps had a way, too few to show anything")
+    }
+
+    @Test
+    fun `ground that takes twice as long counts twice for the thirst on the way`() {
+        val s = peopleState(64)
+        s.flow(s.addBody(), s.tile(10, 31), s.tile(30, 31))
+        s.paint(s.addMaterial(hardness = 8f), *IntArray(64 * 4) { s.tile(17 + it % 4, it / 4) })
+        val ctx = s.mapContext()
+        val walker = Walker(FakeParts()).also { it.beginDay(s) }
+        // 9 tiles from 16 to 24 are dry, and 4 of them are rock
+        assertFalse(walker.leadsOnFoot(s, s.tile(10, 32), s.tile(30, 32), ctx, 12))
+        assertTrue(walker.leadsOnFoot(s, s.tile(10, 32), s.tile(30, 32), ctx, 13))
+    }
+
+    @Test
+    fun `a thirsty traveller who cannot get to the nearest water goes on home`() {
+        val s = peopleState(64)
+        // A spring in the middle of a salt lake, 8 tiles away. That of their home is further off
+        val sea = s.addBody(salt = 8f)
+        val spring = s.addBody()
+        for (y in 29..35) for (x in 9..15) s.flow(sea, s.tile(x, y))
+        s.flow(spring, s.tile(12, 32), s.tile(40, 31))
+        val town = s.contentTown(s.tile(40, 32))
+        val slot = s.person(s.tile(20, 32), town) { need(it, Need.THIRST, 90f) }
+        s.humans.busy(slot, Purpose.TRAVEL, target = town.home)
+        val v = Village(s)
+        v.days(1)
+        assertEquals(s.tile(24, 32), v.tile())
+        v.days(3)
+        assertEquals(36, v.tile() % 64)
     }
 
     @Test

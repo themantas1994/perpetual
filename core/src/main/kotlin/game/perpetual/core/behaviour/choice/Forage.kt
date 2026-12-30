@@ -5,9 +5,12 @@ import game.perpetual.core.contracts.Rng
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.TileIndex
 
-/** What grows or lies about that can be eaten (spec 4.3): the instinct `eat` when there is no store to eat from. */
+/**
+ * What grows or lies about that can be eaten (spec 4.3): the instinct `eat` when there is no store to eat from. In a day somebody
+ * goes through up to 50 biomass within 3 tiles of where they stand, the best plants first.
+ */
 internal class Forage {
-    /** Ids of the plants with something edible, and the food that a day at 50 biomass or more gives. */
+    /** Ids of the plants with something edible, the best first, and the food that a day at 50 biomass or more gives. */
     private var plants = IntArray(0)
     private var worth = FloatArray(0)
     private var kinds = 0
@@ -28,8 +31,14 @@ internal class Forage {
         for (i in s.plantSpecies.indices) {
             val species = s.plantSpecies[i]
             if (species.edible <= 0) continue
-            plants[kinds] = species.id
-            worth[kinds++] = BehaviourRates.FORAGED * species.edible / BehaviourRates.FORAGE_EDIBLE
+            val food = BehaviourRates.FORAGED * species.edible / BehaviourRates.FORAGE_EDIBLE
+            var at = kinds++
+            while (at > 0 && worth[at - 1] < food) {
+                plants[at] = plants[at - 1]
+                worth[at] = worth[--at]
+            }
+            plants[at] = species.id
+            worth[at] = food
         }
         if (townUses.size < groups) {
             townTiles = IntArray(groups * 2 * LISTED)
@@ -39,9 +48,9 @@ internal class Forage {
     }
 
     /**
-     * The tile within 3 of this person that gives most, the nearest among equals. If little is left around a member of a settlement
-     * who is near home, it is the best that can be gathered from the ground within 5 tiles of home. -1 if nothing is worth the day.
-     * They stay with the tile they [kept] while it is still good.
+     * The best tile within 3 of this person. If a day here gives little and they are a member of a settlement and near home, it is the
+     * best that can be gathered from the ground within 5 tiles of home. -1 if nothing is worth the day. They stay with the tile they
+     * [kept] while it is still good.
      */
     fun find(s: SimState, day: Day, slot: Int, kept: TileIndex): TileIndex {
         val here = s.humans.tile[slot]
@@ -50,17 +59,20 @@ internal class Forage {
         val group = day.groupOf[slot]
         val home = if (group < 0) -1 else day.town(group).home
         val close = home >= 0 && distance(s.world.side, here, home) <= BehaviourRates.HOME_RANGE
-        val near = best(s, here, BehaviourRates.FORAGE_RANGE)
-        if (!close ||
-            foodAt(s, near) >= BehaviourRates.GOOD_FORAGE
-        ) {
-            return if (foodAt(s, near) >= BehaviourRates.LEAST_FORAGED) near else -1
-        }
+        val near = best(s, here)
+        val food = dayAt(s, here, near)
+        if (!close || food >= BehaviourRates.GOOD_FORAGE) return if (food >= BehaviourRates.LEAST_FORAGED) near else -1
         val uses = townUses[group]++
         if (uses == 0) listTown(s, group, home)
         val wide = townTiles[group * LISTED + uses / BehaviourRates.FORAGERS_A_TILE % LISTED]
-        val chosen = if (foodAt(s, wide) > foodAt(s, near)) wide else near
-        return if (foodAt(s, chosen) >= BehaviourRates.LEAST_FORAGED) chosen else -1
+        val there = if (wide < 0) 0f else dayAt(s, standFor(s, wide, here, home), wide)
+        return if (maxOf(food, there) < BehaviourRates.LEAST_FORAGED) {
+            -1
+        } else if (there > food) {
+            wide
+        } else {
+            near
+        }
     }
 
     /**
@@ -85,31 +97,58 @@ internal class Forage {
 
     /** Whether a day of gathering here gives this person clearly more than the day costs them. */
     fun isGoodAround(s: SimState, slot: Int, output: Float): Boolean =
-        output * foodAt(s, best(s, s.humans.tile[slot], BehaviourRates.FORAGE_RANGE)) >= BehaviourRates.GOOD_FORAGE
+        output * s.humans.tile[slot].let { dayAt(s, it, best(s, it)) } >= BehaviourRates.GOOD_FORAGE
 
-    /** Takes up to [most] food from [tile] in a day of this [output], and returns what it was. */
-    fun gather(s: SimState, tile: TileIndex, output: Float, most: Float, rng: Rng): Float {
-        val plant = bestPlant(s, tile)
-        val grown = if (plant < 0) 0f else plantFood(s, tile, plant)
+    /**
+     * Takes up to [most] food around [here] in a day of this [output], from [tile] as far as it goes, and returns what it was. What the
+     * dead have left lies in one place; plants are picked within 3 tiles.
+     */
+    fun gather(s: SimState, here: TileIndex, tile: TileIndex, output: Float, most: Float, rng: Rng): Float {
+        val grown = plantsAround(s, here)
         val carrion = carrionFood(s, tile)
         if (carrion > grown) {
             val food = minOf(most, carrion * output)
             s.world.carrion[tile] = maxOf(0, (s.world.carrion[tile].toInt() and 0xFF) - byChance(rng, food)).toByte()
             return food
         }
-        if (plant < 0) return 0f
-        val at = tile * Limits.MAX_PLANT_SPECIES + plants[plant]
-        val food = minOf(most, grown * output, s.plants[at] / BehaviourRates.BIOMASS_PER_FOOD)
-        s.plants[at] = maxOf(0, s.plants[at] - byChance(rng, food * BehaviourRates.BIOMASS_PER_FOOD)).toByte()
+        val food = minOf(most, grown * output)
+        var left = byChance(rng, food * BehaviourRates.BIOMASS_PER_FOOD)
+        var from = tile
+        while (left > 0 && from >= 0) {
+            val plant = bestPlant(s, from)
+            if (plant >= 0) {
+                val at = from * Limits.MAX_PLANT_SPECIES + plants[plant]
+                val taken = minOf(left, s.plants[at].toInt())
+                s.plants[at] = (s.plants[at] - taken).toByte()
+                left -= taken
+            }
+            if (left > 0) from = bestGrown(s, here)
+        }
         return food
     }
 
-    /** The food that a grown person gets from [tile] in a day, 0 for no tile. */
-    fun foodAt(s: SimState, tile: TileIndex): Float {
-        if (tile < 0) return 0f
-        val plant = bestPlant(s, tile)
-        return maxOf(carrionFood(s, tile), if (plant < 0) 0f else plantFood(s, tile, plant))
+    /** The food that a grown person gets in a day around [here], where [best] is the best tile. */
+    private fun dayAt(s: SimState, here: TileIndex, best: TileIndex): Float =
+        if (best < 0) 0f else maxOf(carrionFood(s, best), plantsAround(s, here))
+
+    /** The food that 50 biomass of the best plants within 3 tiles of [here] give, or as much of it as there is. */
+    private fun plantsAround(s: SimState, here: TileIndex): Float {
+        var room = BehaviourRates.FORAGE_BIOMASS
+        var food = 0f
+        for (i in 0 until kinds) {
+            val plant = plants[i]
+            forTilesNear(s.world.side, here, BehaviourRates.FORAGE_RANGE) { t ->
+                val biomass = minOf(room, s.plants[t * Limits.MAX_PLANT_SPECIES + plant].toFloat())
+                food += biomass / BehaviourRates.FORAGE_BIOMASS * worth[i]
+                room -= biomass
+                if (room <= 0f) return food
+            }
+        }
+        return food
     }
+
+    /** The food that the best plant or the dead on [tile] give in a day, 0 for no tile. */
+    private fun foodAt(s: SimState, tile: TileIndex): Float = if (tile < 0) 0f else maxOf(carrionFood(s, tile), plantFood(s, tile))
 
     /** Lists the best tiles that can be gathered from [home], the best first, -1 where there are no more. */
     private fun listTown(s: SimState, group: Int, home: TileIndex) {
@@ -132,22 +171,21 @@ internal class Forage {
         }
     }
 
-    /** The best tile within [range] of [centre]. */
-    private fun best(s: SimState, centre: TileIndex, range: Int): TileIndex {
-        val side = s.world.side
+    /** The best tile within 3 of [centre], -1 if there is nothing on any. */
+    private fun best(s: SimState, centre: TileIndex): TileIndex = bestBy(s.world.side, centre) { foodAt(s, it) }
+
+    private fun bestGrown(s: SimState, centre: TileIndex): TileIndex = bestBy(s.world.side, centre) { plantFood(s, it) }
+
+    private inline fun bestBy(side: Int, centre: TileIndex, foodOn: (TileIndex) -> Float): TileIndex {
         var best = -1
         var most = 0f
-        for (y in maxOf(0, centre / side - range)..minOf(side - 1, centre / side + range)) {
-            for (x in maxOf(0, centre % side - range)..minOf(side - 1, centre % side + range)) {
-                val t = y * side + x
-                val food = foodAt(s, t)
-                if (food == 0f) continue
-                // A little less for each step, so that people do not cross each other's way for nothing
-                val value = food - NEARER * distance(side, t, centre)
-                if (value > most) {
-                    most = value
-                    best = t
-                }
+        forTilesNear(side, centre, BehaviourRates.FORAGE_RANGE) { t ->
+            val food = foodOn(t)
+            // A little less for each step, so that people do not cross each other's way for nothing
+            val value = food - NEARER * distance(side, t, centre)
+            if (food > 0f && (best < 0 || value > most)) {
+                most = value
+                best = t
             }
         }
         return best
@@ -170,8 +208,11 @@ internal class Forage {
         return best
     }
 
-    private fun plantFood(s: SimState, tile: TileIndex, plant: Int): Float =
-        minOf(1f, s.plants[tile * Limits.MAX_PLANT_SPECIES + plants[plant]] / BehaviourRates.FORAGE_BIOMASS) * worth[plant]
+    private fun plantFood(s: SimState, tile: TileIndex): Float {
+        val plant = bestPlant(s, tile)
+        if (plant < 0) return 0f
+        return minOf(1f, s.plants[tile * Limits.MAX_PLANT_SPECIES + plants[plant]] / BehaviourRates.FORAGE_BIOMASS) * worth[plant]
+    }
 
     private fun carrionFood(s: SimState, tile: TileIndex): Float =
         minOf(BehaviourRates.CARRION_A_DAY, (s.world.carrion[tile].toInt() and 0xFF).toFloat())

@@ -112,42 +112,52 @@ internal class Walker(private val parts: OtherParts) {
         return days <= 1 + ROUNDING
     }
 
-    /**
-     * Whether they get to their [home] in the end, going as far as each search brings them. It takes more time than [canReach] and also
-     * finds ways of more than 24 steps round what is between.
-     */
+    /** Whether they get to their [home] in the end, going as far as each search brings them. */
     fun getsHome(s: SimState, slot: Int, home: TileIndex, ctx: SimContext): Boolean {
         prepare(s, slot, ctx)
         longest = BehaviourRates.DETOUR_WITH_MAP
-        return leadsTo(s, s.humans.tile[slot], home, ctx, Int.MAX_VALUE)
+        var here = s.humans.tile[slot]
+        repeat(BehaviourRates.DETOURS) {
+            if (isAt(s, here, home, 0)) return true
+            findRoute(s, here, home, 0, orNearer = true)
+            if (complete) return true
+            if (steps == 0) return false
+            here = route[steps - 1]
+        }
+        return false
     }
 
-    /** The same for a whole band on foot that leaves from [from], over no more than [mostDry] tiles on end without water near them. */
+    /**
+     * Whether a whole band on foot gets from [from] to a new home at [target], day by day on the very way that each of them will take.
+     * On the way they have to spend no more time on end without water near them than [mostDry] tiles of plain ground take. People drink
+     * where they spend the night, so water counts only where the way stays near it for a day.
+     */
     fun leadsOnFoot(s: SimState, from: TileIndex, target: TileIndex, ctx: SimContext, mostDry: Int): Boolean {
         walker = -1
         landSpeed = 1f
         waterSpeed = 0f
         detour = BehaviourRates.DETOUR
-        longest = detour
-        return leadsTo(s, from, target, ctx, mostDry)
-    }
-
-    private fun leadsTo(s: SimState, from: TileIndex, target: TileIndex, ctx: SimContext, mostDry: Int): Boolean {
+        longest = BehaviourRates.DETOUR_WITH_MAP
         var here = from
-        var dry = 0
-        repeat(BehaviourRates.DETOURS) {
+        var dry = 0f
+        var wet = 0f
+        repeat(BehaviourRates.LONGEST_MOVE) {
             if (isAt(s, here, target, 0)) return true
-            findRoute(s, here, target, 0, orNearer = true)
-            if (mostDry < Int.MAX_VALUE) {
-                for (i in 0 until steps) {
-                    val far = ctx.resources.distance(ResourceTag.FRESH_WATER, route[i]) > BehaviourRates.WATER_RANGE
-                    dry = if (far) dry + 1 else 0
-                    if (dry > mostDry) return false
+            findRoute(s, here, target, 0, orNearer = false)
+            if (steps == 0) return false
+            for (i in 0 until daySteps(s)) {
+                here = route[i]
+                val time = cost(s, here) * BehaviourRates.TILES_A_DAY
+                if (ctx.resources.distance(ResourceTag.FRESH_WATER, here) > BehaviourRates.WATER_RANGE) {
+                    dry += wet + time
+                    wet = 0f
+                    if (dry > mostDry + ROUNDING) return false
+                } else if (dry > 0f) {
+                    wet += time
+                    if (wet >= BehaviourRates.TILES_A_DAY) dry = 0f
+                    if (dry == 0f) wet = 0f
                 }
             }
-            if (complete) return true
-            if (steps == 0) return false
-            here = route[steps - 1]
         }
         return false
     }
@@ -211,10 +221,7 @@ internal class Walker(private val parts: OtherParts) {
         }
     }
 
-    fun canSail(s: SimState, slot: Int, ctx: SimContext): Boolean {
-        prepare(s, slot, ctx)
-        return waterSpeed > 0f
-    }
+    fun canSail(s: SimState, slot: Int, ctx: SimContext): Boolean = prepare(s, slot, ctx).let { waterSpeed > 0f }
 
     private fun prepare(s: SimState, slot: Int, ctx: SimContext) {
         if (walker == slot) return
@@ -367,17 +374,23 @@ internal class Walker(private val parts: OtherParts) {
         }
     }
 
-    /** Goes along [route] until the day is over, but one tile at least. */
+    /** Goes along [route] until the day is over. */
     private fun follow(s: SimState, slot: Int) {
-        var left = 1f
-        for (i in 0 until steps) {
+        for (i in 0 until daySteps(s)) {
             val t = route[i]
-            val cost = cost(s, t)
-            if (i > 0 && cost > left + ROUNDING) return
-            left -= cost
             s.humans.tile[slot] = t
             if (s.world.water[t] != NOTHING && !isBridge(s, t)) crossedWater = true
         }
+    }
+
+    /** How many steps of [route] fit into a day, one at least. */
+    private fun daySteps(s: SimState): Int {
+        var left = 1f
+        for (i in 0 until steps) {
+            left -= cost(s, route[i])
+            if (i > 0 && left < -ROUNDING) return i
+        }
+        return steps
     }
 
     /** How near two tiles are: first by distance, then by how far off the straight line. */

@@ -8,21 +8,24 @@ import game.perpetual.core.contracts.SimState
 
 /** What becomes of the food that a day of foraging gives (spec 4.3). */
 internal class Gathering(private val forage: Forage, private val meals: Meals) {
-    /** A day of gathering, false if it gave as good as nothing. What a member finds near home is for the store; others eat it, their small children first. */
+    /**
+     * A day of gathering, false if it gave as good as nothing. What a member finds near home is for the store; others eat it, their
+     * small children first.
+     */
     fun gather(s: SimState, slot: Int, day: Day, rng: Rng): Boolean {
         val h = s.humans
         val tile = h.target[slot]
         val output = outputOf(s, slot, day, physical = true)
         val group = day.groupOf[slot]
         if (group >= 0 && distance(s.world.side, h.tile[slot], day.town(group).home) <= reachOf(s, slot)) {
-            val food = forage.gather(s, tile, output, Float.MAX_VALUE, rng)
+            val food = forage.gather(s, h.tile[slot], tile, output, Float.MAX_VALUE, rng)
             if (food < BehaviourRates.LEAST_FORAGED * output) return false
             day.town(group).stock[FOOD] += food
             meals.bring(s, slot, group, food)
             return true
         }
         val own = minOf(BehaviourRates.MOST_FOOD, needOf(s, slot, Need.HUNGER) / BehaviourRates.HUNGER_PER_FOOD)
-        val food = forage.gather(s, tile, output, own + childrenWant(s, slot, day), rng)
+        val food = forage.gather(s, h.tile[slot], tile, output, own + childrenWant(s, slot, day), rng)
         val left = feedChildren(s, slot, day, food)
         if (left > 0f) meals.eat(s, slot, left)
         return food >= minOf(own, BehaviourRates.LEAST_FORAGED * output)
