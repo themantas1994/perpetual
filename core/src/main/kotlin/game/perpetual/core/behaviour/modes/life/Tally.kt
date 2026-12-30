@@ -33,6 +33,9 @@ internal class Tally {
 
     private val done = mutableSetOf<Long>()
 
+    /** By settlement and what is looked for: the nearest tile found today, -1 for none. */
+    private val found = mutableMapOf<Long, Int>()
+
     /** Whether [what] was done today for [who], a settlement or a person. */
     fun isDone(s: SimState, who: Int, what: Int): Boolean {
         today(s)
@@ -51,8 +54,28 @@ internal class Tally {
         people = -1
         animalsOf = -1
         done.clear()
+        found.clear()
         kept.clear()
         midwives.clear()
+    }
+
+    /**
+     * The tile that [look] found today for [what] near [who], looked for again only if it no longer [holds]. What is taken from
+     * the land can only make tiles stop holding, so this is what a new look would find.
+     */
+    inline fun nearest(s: SimState, who: Int, what: Int, holds: (Int) -> Boolean, look: () -> Int): Int {
+        val before = foundBefore(s, who, what)
+        if (before != null && (before < 0 || holds(before))) return before
+        return look().also { keepFound(who, what, it) }
+    }
+
+    fun foundBefore(s: SimState, who: Int, what: Int): Int? {
+        today(s)
+        return found[key(who, what)]
+    }
+
+    fun keepFound(who: Int, what: Int, tile: Int) {
+        found[key(who, what)] = tile
     }
 
     private fun key(who: Int, what: Int): Long = (who.toLong() shl Int.SIZE_BITS) or what.toLong()

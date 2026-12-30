@@ -18,6 +18,9 @@ import game.perpetual.core.world.poisonAt
  * wild plants and `fertilise` rests tired soil. Every other action works the fields, and lays them out for whoever can sow.
  */
 internal class FarmRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally) {
+    /** Room to put the fields of one settlement in order, filled anew each time. */
+    private val order = LongArray((2 * LifeModeRates.FETCH_RANGE + 1) * (2 * LifeModeRates.FETCH_RANGE + 1))
+
     override fun isUseful(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean =
         place(s, slot, town, a, ctx) >= 0
 
@@ -61,26 +64,26 @@ internal class FarmRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally)
     private fun farm(s: SimState, slot: Int, town: Settlement, e: Float) {
         val range = range(s, slot)
         var left = (LifeModeRates.FIELDS_PER_E * e).toInt()
-        val fields = ArrayList<TileIndex>()
-        forTiles(s.world.side, town.home, range) { if (isSite(s, it, SiteType.FIELD)) fields += it }
         // The fields with the most work behind them come first, so that some are worked enough to be worth the harvest
-        fields.sortWith(compareBy({ -s.world.tended[it] }, { tilesBetween(s.world.side, town.home, it) }, { it }))
-        for (t in fields) {
+        val fields = rank(s, town.home, range) { if (isSite(s, it, SiteType.FIELD)) s.world.tended[it].toInt() else -1 }
+        for (i in 0 until fields) {
             if (left == 0) return
+            val t = ranked(i)
             if (!inWindow(s, t) || !isRipe(s, t)) continue
             harvest(s, town, t)
             parts.handle(s, slot, t)
             left--
         }
-        for (t in fields) {
+        for (i in 0 until fields) {
             if (left == 0) return
+            val t = ranked(i)
             if (inWindow(s, t) || s.world.tended[t] >= LifeModeRates.FULL_TENDING) continue
             tend(s, t, e)
             parts.handle(s, slot, t)
             left--
         }
         if (!knowsAction(s, slot, SOW)) return
-        var more = wanted(s, town) - fields.size
+        var more = wanted(s, town) - fields
         while (left > 0 && more > 0) {
             val t = ground(s, town, range)
             if (t < 0) return
@@ -91,6 +94,25 @@ internal class FarmRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally)
             more--
         }
     }
+
+    /**
+     * Puts in order the tiles within [range] of [centre] that have a [score] of 0 or more: the highest first, then the nearest,
+     * then the first. Returns how many there are.
+     */
+    private inline fun rank(s: SimState, centre: TileIndex, range: Int, score: (TileIndex) -> Int): Int {
+        var count = 0
+        forTiles(s.world.side, centre, range) { t ->
+            val points = score(t)
+            if (points >= 0) {
+                val first = (Short.MAX_VALUE - points).toLong()
+                order[count++] = (first shl SCORE_BITS) or (tilesBetween(s.world.side, centre, t).toLong() shl Int.SIZE_BITS) or t.toLong()
+            }
+        }
+        order.sort(0, count)
+        return count
+    }
+
+    private fun ranked(i: Int): TileIndex = order[i].toInt()
 
     private fun tend(s: SimState, t: TileIndex, e: Float) {
         s.world.tended[t]++
@@ -153,13 +175,11 @@ internal class FarmRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally)
     }
 
     private fun fertilise(s: SimState, slot: Int, town: Settlement, e: Float) {
-        val tired = ArrayList<TileIndex>()
-        forTiles(s.world.side, town.home, range(s, slot)) {
-            if (isSite(s, it, SiteType.FIELD) && s.world.fatigue[it] > 0) tired += it
+        val tired = rank(s, town.home, range(s, slot)) {
+            if (isSite(s, it, SiteType.FIELD) && s.world.fatigue[it] > 0) s.world.fatigue[it].toInt() else -1
         }
-        tired.sortWith(compareBy({ -s.world.fatigue[it] }, { it }))
-        for (i in 0 until minOf(tired.size, (LifeModeRates.FIELDS_PER_E * e).toInt())) {
-            val t = tired[i]
+        for (i in 0 until minOf(tired, (LifeModeRates.FIELDS_PER_E * e).toInt())) {
+            val t = ranked(i)
             s.world.fatigue[t] = maxOf(0, s.world.fatigue[t] - LifeModeRates.FERTILISE).toByte()
         }
     }
@@ -168,6 +188,9 @@ internal class FarmRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally)
         const val GATHER = "gatherSeed"
         const val FERTILISE = "fertilise"
         const val SOW = "sowField"
+
+        /** Where the score of a ranked tile begins in its key, above the distance and the tile. */
+        const val SCORE_BITS = 40
 
         /** Biomass from which plants count as there (spec 2.13). */
         const val SEEN_BIOMASS = 20

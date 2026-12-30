@@ -67,7 +67,7 @@ internal class CarryRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally
     override fun place(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): TileIndex {
         if (a.id == WATER) return town.home
         val good = mostWanted(s, slot, town)
-        return if (good == null) -1 else source(s, town.home, range(s, slot), good)
+        return if (good == null) -1 else source(s, town, range(s, slot), good)
     }
 
     override fun work(s: SimState, slot: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
@@ -107,7 +107,7 @@ internal class CarryRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally
         var least = 1f
         for (good in LOOSE) {
             val share = town.stock[good.ordinal] / (members * LifeModeRates.WANTED[good.ordinal])
-            if (share < least && source(s, town.home, range(s, slot), good) >= 0) {
+            if (share < least && source(s, town, range(s, slot), good) >= 0) {
                 best = good
                 least = share
             }
@@ -115,8 +115,14 @@ internal class CarryRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally
         return best
     }
 
-    private fun source(s: SimState, home: TileIndex, range: Int, good: Good): TileIndex =
-        nearestTile(s.world.side, home, range) { isLand(s, it) && has(s, it, good) }
+    /** The nearest tile to home with [good] on it, -1 for none. It is asked very often, so it is kept for the day. */
+    private fun source(s: SimState, town: Settlement, range: Int, good: Good): TileIndex = tally.nearest(
+        s,
+        town.id,
+        good.ordinal * RANGES + range,
+        holds = { isLand(s, it) && has(s, it, good) },
+        look = { nearestTile(s.world.side, town.home, range) { isLand(s, it) && has(s, it, good) } },
+    )
 
     private fun has(s: SimState, t: TileIndex, good: Good): Boolean = when (good) {
         Good.FOOD -> carrion(s, t) > 0 || unitsOn(s, t) { isPlantOf(s, it, good) } >= 1f
@@ -166,6 +172,9 @@ internal class CarryRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally
 
     private companion object {
         const val WATER = "carryWater"
+
+        /** More than any range, to make one number of a good and a range. */
+        const val RANGES = 100
         val LOOSE = listOf(Good.FOOD, Good.WOOD, Good.STONE, Good.FIBRE, Good.CLAY, Good.SAND)
     }
 }

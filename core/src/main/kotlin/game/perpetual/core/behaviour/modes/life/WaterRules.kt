@@ -47,7 +47,8 @@ internal class SupplyWaterRule(parts: LifeParts, tally: Tally) : LifeRule(parts,
         forTiles(s.world.side, town.home, LifeModeRates.DRINK_RANGE) { t ->
             if (isFresh(s, t)) return false
             if (isSite(s, t, SiteType.WELL) || isSite(s, t, SiteType.CHANNEL)) {
-                served += LifeModeRates.PEOPLE_PER_WATER_LEVEL * s.world.siteLevel[t]
+                // A site of level 0 still counts as one, or the weakest diggers would never be done
+                served += LifeModeRates.PEOPLE_PER_WATER_LEVEL * maxOf(1, s.world.siteLevel[t].toInt())
             }
         }
         return served < tally.members(s, town.id)
