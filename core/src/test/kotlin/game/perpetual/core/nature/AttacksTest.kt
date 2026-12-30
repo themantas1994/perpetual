@@ -27,7 +27,7 @@ internal fun SimState.addPerson(tile: TileIndex, patch: Humans.(slot: Int) -> Un
 }
 
 class AttacksTest {
-    private val noArms = { _: SimState, _: Int, _: game.perpetual.core.contracts.Mode, _: game.perpetual.core.contracts.SimContext -> 0f }
+    private val noArms = BestEffect { _, _, _, _ -> 0f }
 
     /** A hungry great cat at 10, 10 with nobody else about, and 16 rows of dry land south of a lake. */
     private fun wild(species: Int = CAT, patch: SimState.() -> Unit = {}) = natureState(32, armedTree) {

@@ -1,7 +1,6 @@
 package game.perpetual.core.nature
 
 import game.perpetual.core.behaviour.bestEffect
-import game.perpetual.core.contracts.Mode
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SimSystem
@@ -12,7 +11,7 @@ import game.perpetual.core.contracts.Stream
  *
  * [arms] is the best effect of a mode that the person in a slot can have now; it is asked only about people who know an ARM action.
  */
-class NatureSystem(arms: (SimState, Int, Mode, SimContext) -> Float = ::bestEffect) : SimSystem {
+class NatureSystem(arms: BestEffect = BestEffect(::bestEffect)) : SimSystem {
     override val name: String = "nature"
 
     private val plants = PlantGrowth()

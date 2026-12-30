@@ -89,9 +89,10 @@ class NatureHandlerTest {
 
     @Test
     fun `a new animal can be placed at once`() {
-        val id = ok(Command.DefineAnimal(animal()))
+        // Not 0.03, which is only what the form suggests
+        val id = ok(Command.DefineAnimal(animal { capShare = 0.07f }))
         assertEquals(14, id)
-        assertEquals(0.03f, s.animalSpecies[id].capShare)
+        assertEquals(0.07f, s.animalSpecies[id].capShare)
         ok(Command.SpawnAnimals(id, s.tile(5, 5), 3))
         assertEquals(3, s.alive(id))
     }

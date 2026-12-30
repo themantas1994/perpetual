@@ -368,7 +368,7 @@ internal class AnimalLife(private val bestEffect: BestEffect) {
     private fun isArmed(state: SimState, ctx: SimContext, t: TileIndex): Boolean {
         var slot = firstArmed[t]
         while (slot != NOBODY) {
-            if (armedEffect[slot] == UNKNOWN) armedEffect[slot] = bestEffect(state, slot, Mode.ARM, ctx)
+            if (armedEffect[slot] == UNKNOWN) armedEffect[slot] = bestEffect.of(state, slot, Mode.ARM, ctx)
             if (armedEffect[slot] > 0) return true
             slot = nextArmed[slot]
         }

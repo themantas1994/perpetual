@@ -13,8 +13,13 @@ import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.TechTree
 import game.perpetual.core.contracts.Trait
 
-/** The best effect of a mode that a person can have now, as `behaviour.bestEffect`. */
-internal typealias BestEffect = (SimState, Int, Mode, SimContext) -> Float
+/**
+ * The best effect of a mode that the person in a slot can have now, as `behaviour.bestEffect`. It is an interface of its own
+ * because a function type would box the slot and the result of every call (spec 9.8).
+ */
+fun interface BestEffect {
+    fun of(state: SimState, slot: Int, mode: Mode, ctx: SimContext): Float
+}
 
 /** Animals that attack people (spec 3.4). [bestEffect] is asked only for people who know an ARM action. */
 internal class Attacks(private val bestEffect: BestEffect) {
@@ -105,7 +110,7 @@ internal class Attacks(private val bestEffect: BestEffect) {
     }
 
     private fun power(state: SimState, ctx: SimContext, slot: Int): Float {
-        val arms = if (knowsArms(state, slot)) bestEffect(state, slot, Mode.ARM, ctx) else 0f
+        val arms = if (knowsArms(state, slot)) bestEffect.of(state, slot, Mode.ARM, ctx) else 0f
         val strength = state.humans.traits[slot * Trait.entries.size + Trait.STRENGTH.ordinal]
         return strength * bodyFactor(state, slot) * (1 + arms)
     }
