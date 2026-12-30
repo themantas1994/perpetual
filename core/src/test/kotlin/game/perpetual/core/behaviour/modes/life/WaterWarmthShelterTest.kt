@@ -27,7 +27,11 @@ class WaterWarmthShelterTest {
         assertEquals(2, kit.s.world.siteLevel[well].toInt())
         assertEquals(100, kit.s.world.siteCondition[well].toInt())
         assertTrue(kit.s.jobs.isEmpty())
-        assertFalse(kit.canStart(slot, "digWell"), "a well of level 2 serves 400 people")
+        // A well of level 2 serves 400 people: the day after adds no well, it keeps this one
+        kit.work(slot, "digWell", 2f)
+        assertEquals(1, sites(kit, SiteType.WELL).size)
+        assertTrue(kit.s.jobs.isEmpty())
+        assertFalse(kit.canStart(slot, "digWell"), "kept for today")
     }
 
     @Test
@@ -42,20 +46,23 @@ class WaterWarmthShelterTest {
         assertTrue(kit.canStart(slot, "digWell"))
         repeat(10) { kit.work(slot, "digWell", 1f) }
         assertEquals(3, sites(kit, SiteType.WELL).size)
+        kit.work(slot, "digWell", 1f)
+        assertTrue(kit.s.jobs.isEmpty(), "all 401 are served: the works are only kept")
         assertFalse(kit.canStart(slot, "digWell"))
     }
 
     @Test
-    fun `SUPPLY_WATER needs no well beside fresh water, and a well needs wet ground`() {
+    fun `SUPPLY_WATER digs a well beside fresh water too, and a well needs wet ground`() {
         val kit = Kit()
         val slot = kit.person("digWell")
         kit.water(kit.home + 5)
-        assertFalse(kit.canStart(slot, "digWell"))
+        assertTrue(kit.canStart(slot, "digWell"), "the works serve people, whatever nature gives")
         val dry = Kit()
         val digger = dry.person("digWell")
         dry.s.world.moisture.fill(19)
         assertFalse(dry.canStart(digger, "digWell"))
         dry.s.world.moisture[dry.home + 2] = 20
+        dry.changed()
         assertTrue(dry.canStart(digger, "digWell"))
         assertEquals(dry.home + 2, dry.target(digger, "digWell"))
     }
@@ -69,6 +76,9 @@ class WaterWarmthShelterTest {
         assertEquals(listOf(kit.home + 7 - 32), sites(kit, SiteType.CHANNEL))
         repeat(6) { kit.work(slot, "channelWater", 1f) }
         assertEquals(3, sites(kit, SiteType.CHANNEL).size, "it has come within 5 tiles")
+        kit.work(slot, "channelWater", 1f)
+        assertEquals(3, sites(kit, SiteType.CHANNEL).size, "it is only kept from now on")
+        assertTrue(kit.s.jobs.isEmpty())
         assertFalse(kit.canStart(slot, "channelWater"))
     }
 
@@ -112,6 +122,7 @@ class WaterWarmthShelterTest {
         kit.stock(Good.WOOD, 1f)
         assertFalse(kit.canStart(slot, "tendFire"))
         kit.s.world.fireDays[kit.home + 4] = 2
+        kit.changed()
         assertTrue(kit.canStart(slot, "tendFire"))
         kit.work(slot, "tendFire")
         assertTrue(kit.town.hearthLit)
@@ -130,6 +141,7 @@ class WaterWarmthShelterTest {
         other.hearthLit = true
         assertFalse(kit.canStart(slot, "carryFire"))
         other.home = kit.home + 20
+        kit.changed()
         assertTrue(kit.canStart(slot, "carryFire"))
         kit.work(slot, "carryFire")
         assertTrue(kit.town.hearthLit)
@@ -256,6 +268,7 @@ class WaterWarmthShelterTest {
         kit.ground(3f, 1f, kit.home + 2)
         kit.ground(1f, 1f, kit.home + 4)
         kit.ground(0f, 1f, kit.home + 9)
+        kit.changed()
         assertTrue(kit.canStart(slot, "reshapeWorld"))
         assertEquals(kit.home + 4, kit.target(slot, "reshapeWorld"))
         repeat(24) { kit.work(slot, "reshapeWorld", 8f) }

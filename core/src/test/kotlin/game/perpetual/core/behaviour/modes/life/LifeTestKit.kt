@@ -54,9 +54,10 @@ internal class FakeParts : LifeParts {
 }
 
 /** A world of 32 x 32 tiles of moist loam with the real tree, one settlement in the middle and the rules under test. */
-internal class Kit(side: Int = 32, seed: Long = 1) {
+internal class Kit(side: Int = 32, seed: Long = 1, keeps: Boolean = true, others: LifeParts? = null) {
     val parts = FakeParts()
-    val rules = lifeRules(parts)
+    private val tally = Tally(keeps)
+    val rules = lifeRules(others ?: parts, tally)
     val s: SimState = makeState(side = side, tree = realTree) {
         world.moisture.fill(50)
         tick = 10
@@ -106,6 +107,14 @@ internal class Kit(side: Int = 32, seed: Long = 1) {
 
     fun stock(good: Good, amount: Float) {
         town.stock[good.ordinal] = amount
+    }
+
+    /** The world was changed by hand in the middle of a day, which no rule does: forget what was found before. */
+    fun changed() = tally.forget()
+
+    /** A new day on which the help in force stays as it was set by hand. */
+    fun nextDay0() {
+        s.tick++
     }
 
     /** The next day: the help gathered comes into force and counts that last one day are over. */

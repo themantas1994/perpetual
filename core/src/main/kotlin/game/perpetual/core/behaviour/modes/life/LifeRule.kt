@@ -11,41 +11,47 @@ import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.TileIndex
 
-/** What the rules ask of a person's settlement and reach. */
+/** What the rules ask of a person's reach. */
 internal abstract class ReachingRule(protected val parts: LifeParts, protected val tally: Tally) : ModeRule {
-    protected fun townOf(s: SimState, slot: Int): Settlement? =
-        if (s.humans.settlement[slot] < 0) null else s.settlement(s.humans.settlement[slot])
-
     /** How far this person fetches from, at most [most] tiles. */
     protected fun range(s: SimState, slot: Int, most: Int = LifeModeRates.FETCH_RANGE): Int = minOf(parts.reachOf(s, slot), most)
+
+    protected fun variant(a: ActionDef): Int = tally.tree.variant[a.index]
 }
 
-/** Work for the settlement of a person, which needs one. Unless a rule says otherwise it is done at its home. */
+/**
+ * Work for the settlement of a person, which needs one. Unless a rule says otherwise it is done at its home. `g` is the position of
+ * the settlement in `SimState.settlements`.
+ */
 internal abstract class LifeRule(parts: LifeParts, tally: Tally) : ReachingRule(parts, tally) {
-    override fun canStart(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): Boolean {
-        val town = townOf(s, slot) ?: return false
-        return isUseful(s, slot, town, a, ctx)
+    final override fun canStart(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): Boolean = target(s, slot, a, ctx) >= 0
+
+    final override fun target(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): TileIndex {
+        tally.begin(s)
+        val g = tally.townOf(s, slot)
+        return if (g < 0) -1 else find(s, slot, g, s.settlements[g], a, ctx)
     }
 
-    override fun target(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): TileIndex {
-        val town = townOf(s, slot) ?: return -1
-        return if (isUseful(s, slot, town, a, ctx)) place(s, slot, town, a, ctx) else -1
+    final override fun work(s: SimState, slot: Int, a: ActionDef, e: Float, ctx: SimContext) {
+        tally.begin(s)
+        val g = tally.townOf(s, slot)
+        if (g >= 0) work(s, slot, g, s.settlements[g], a, e, ctx)
     }
 
-    override fun work(s: SimState, slot: Int, a: ActionDef, e: Float, ctx: SimContext) {
-        work(s, slot, townOf(s, slot) ?: return, a, e, ctx)
-    }
+    /**
+     * Where to stand for a day of [a], -1 if it would do nothing, so that nobody goes on for ever. It is asked very often: it costs
+     * the same however many live there, after the first question of the day.
+     */
+    protected open fun find(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, ctx: SimContext): TileIndex =
+        if (isUseful(s, slot, g, town, a, ctx)) town.home else -1
 
-    /** Whether a day of [a] would do anything, so that nobody goes on for ever. */
-    protected abstract fun isUseful(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean
+    /** For the work done at home, whether a day of [a] would do anything. */
+    protected open fun isUseful(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean = false
 
-    /** Where to stand, -1 for nowhere. */
-    protected open fun place(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): TileIndex = town.home
+    protected abstract fun work(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext)
 
-    protected abstract fun work(s: SimState, slot: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext)
-
-    /** Whether [help] for one day, gathered today, already covers all who live in [town]. */
-    protected fun covers(s: SimState, town: Settlement, help: Aid): Boolean = town.aidToday[help.ordinal] >= tally.members(s, town.id)
+    /** Whether [help] for one day, gathered today, already covers all who live in the settlement. */
+    protected fun covers(s: SimState, g: Int, town: Settlement, help: Aid): Boolean = town.aidToday[help.ordinal] >= tally.members(s, g)
 }
 
 internal fun tilesBetween(side: Int, a: TileIndex, b: TileIndex): Int = maxOf(abs(a % side - b % side), abs(a / side - b / side))
@@ -82,28 +88,22 @@ internal inline fun nearestTile(side: Int, centre: TileIndex, most: Int, least: 
 /** Alive and not off the world. */
 internal fun isHere(s: SimState, slot: Int): Boolean = s.humans.health[slot] > 0f && s.humans.awayUntil[slot] <= s.tick
 
+/** Whether the person knows the node, false for the node -1 that the tree does not have. */
 internal fun knows(s: SimState, slot: Int, node: Int): Boolean =
-    s.humans.known[slot * KNOWN_WORDS + node / Long.SIZE_BITS] and (1L shl (node % Long.SIZE_BITS)) != 0L
-
-/** Whether the person knows the node that gives the action [id]. */
-internal fun knowsAction(s: SimState, slot: Int, id: String): Boolean = s.tree.actions.any { it.id == id && knows(s, slot, it.givenBy) }
+    node >= 0 && s.humans.known[slot * KNOWN_WORDS + node / Long.SIZE_BITS] and (1L shl (node % Long.SIZE_BITS)) != 0L
 
 internal fun yearsOf(s: SimState, slot: Int): Int = (s.tick - s.humans.bornTick[slot]) / Limits.DAYS_PER_YEAR
 
 internal fun isLand(s: SimState, t: TileIndex): Boolean = s.world.water[t].toInt() == 0
 
 /** Land with nothing on it, where something can be built. */
-internal fun isFree(s: SimState, t: TileIndex): Boolean = isLand(s, t) &&
+internal fun isFree(s: SimState, tally: Tally, t: TileIndex): Boolean = isLand(s, t) &&
     s.world.siteType[t].toInt() == SiteType.NONE.ordinal &&
     s.world.fireDays[t].toInt() == 0 &&
     s.world.floodDays[t].toInt() == 0 &&
-    s.jobs.none { it.tile == t }
+    !tally.jobs.isOn(t)
 
 internal fun isSite(s: SimState, t: TileIndex, type: SiteType): Boolean = s.world.siteType[t].toInt() == type.ordinal
-
-/** Whether a site of [type] stands within [range] of [centre]. */
-internal fun hasSite(s: SimState, centre: TileIndex, type: SiteType, range: Int = LifeModeRates.TOWN_RANGE): Boolean =
-    nearestTile(s.world.side, centre, range) { isSite(s, it, type) } >= 0
 
 /** The level of a site that work of effect [e] makes (spec 4.9). */
 internal fun levelOf(e: Float): Int = StrictMath.round(e).coerceIn(0, 10)

@@ -4,7 +4,7 @@ import game.perpetual.core.behaviour.LifeModeRates
 import game.perpetual.core.contracts.ActionDef
 import game.perpetual.core.contracts.Aid
 import game.perpetual.core.contracts.Good
-import game.perpetual.core.contracts.Habitat
+import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.Settlement
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
@@ -13,30 +13,26 @@ import game.perpetual.core.contracts.TileIndex
 
 /** PREPARE: food that goes further, and that does less harm if it was cooked or pasteurised. */
 internal class PrepareRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally) {
-    override fun isUseful(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean =
-        !covers(s, town, Aid.MEALS) || (isSafe(a) && !covers(s, town, Aid.SAFE_MEALS))
+    override fun isUseful(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean =
+        !covers(s, g, town, Aid.MEALS) || (isSafe(a) && !covers(s, g, town, Aid.SAFE_MEALS))
 
-    override fun work(s: SimState, slot: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
+    override fun work(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
         val people = LifeModeRates.MEALS_PER_E * e
         town.raise(Aid.MEALS, people)
-        town.raise(Aid.MEAL_GAIN, if (a.id == COOK) LifeModeRates.COOKED_GAIN else LifeModeRates.MEAL_GAIN)
+        town.raise(Aid.MEAL_GAIN, if (variant(a) == Variant.COOK) LifeModeRates.COOKED_GAIN else LifeModeRates.MEAL_GAIN)
         if (isSafe(a)) town.raise(Aid.SAFE_MEALS, people)
     }
 
-    private fun isSafe(a: ActionDef): Boolean = a.id == COOK || a.id == "pasteurise"
-
-    private companion object {
-        const val COOK = "cook"
-    }
+    private fun isSafe(a: ActionDef): Boolean = variant(a) == Variant.COOK || variant(a) == Variant.PASTEURISE
 }
 
 /** PRESERVE: part of the stored food spoils more slowly. The first `storeFood` puts up a store, where the work goes further. */
 internal class PreserveRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally) {
-    override fun isUseful(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean =
+    override fun isUseful(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean =
         town.stock[FOOD] - town.keptFood >= 1f
 
-    override fun work(s: SimState, slot: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
-        val stored = hasSite(s, town.home, SiteType.STORE)
+    override fun work(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
+        val stored = tally.places.has(s, g, SiteType.STORE)
         val effect = if (stored) e * LifeModeRates.SITE_BONUS else e
         val kept = minOf(town.keptFood, town.stock[FOOD])
         val more = minOf(LifeModeRates.PRESERVED_PER_E * effect, town.stock[FOOD] - kept)
@@ -45,9 +41,12 @@ internal class PreserveRule(parts: LifeParts, tally: Tally) : LifeRule(parts, ta
             town.keptRate = (kept * town.keptRate + more * rate) / (kept + more)
             town.keptFood = kept + more
         }
-        if (!stored && a.id == "storeFood") {
-            val t = nearestTile(s.world.side, town.home, LifeModeRates.TOWN_RANGE) { isFree(s, it) }
-            if (t >= 0) makeSite(s, t, SiteType.STORE, levelOf(e))
+        if (!stored && variant(a) == Variant.STORE_FOOD) {
+            val t = tally.places.free(s, g)
+            if (t >= 0) {
+                makeSite(s, t, SiteType.STORE, levelOf(e))
+                tally.places.made(s, SiteType.STORE)
+            }
         }
     }
 
@@ -58,75 +57,140 @@ internal class PreserveRule(parts: LifeParts, tally: Tally) : LifeRule(parts, ta
 
 /**
  * CARRY: `carryWater` brings water to those who live far from it. The other actions bring home whatever is most wanted of what
- * lies on the land within reach: food, wood, fibre, stone, clay or sand. Minerals have to be dug (EXTRACT).
+ * lies on the land within reach: food, wood, fibre, stone, clay or sand. Minerals have to be dug (EXTRACT). What a day's walk does
+ * not reach, ships and rail fetch: whoever brings it works at home.
  */
 internal class CarryRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally) {
-    override fun isUseful(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean =
-        if (a.id == WATER) isFarFromWater(s, slot, town, a, ctx) else place(s, slot, town, a, ctx) >= 0
+    private val far = FarSupply(tally)
 
-    override fun place(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): TileIndex {
-        if (a.id == WATER) return town.home
-        val good = mostWanted(s, slot, town)
-        return if (good == null) -1 else source(s, town, range(s, slot), good)
+    // By settlement, good and reach: the tile to fetch from, and how far the tiles around home are used up
+    private val sources = Kept(tally, LOOSE.size * Tally.RANGE_SLOTS)
+    private val used = Kept(tally, LOOSE.size * Tally.RANGE_SLOTS)
+
+    override fun find(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, ctx: SimContext): TileIndex {
+        if (variant(a) == Variant.CARRY_WATER) return if (isFarFromWater(s, slot, g, town, a, ctx)) town.home else -1
+        val reach = parts.reachOf(s, slot)
+        val good = mostWanted(s, g, town, reach)
+        if (good < 0) return -1
+        val t = source(s, g, town, reach, good)
+        return if (isFar(s, town, t)) town.home else t
     }
 
-    override fun work(s: SimState, slot: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
-        if (a.id == WATER) {
+    override fun work(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
+        if (variant(a) == Variant.CARRY_WATER) {
             town.raise(Aid.WATER_CARRIED, LifeModeRates.WATER_PEOPLE_PER_E * e)
             town.raise(Aid.WATER_RANGE, waterRange(e))
             return
         }
-        val good = mostWanted(s, slot, town) ?: return
+        val reach = parts.reachOf(s, slot)
+        val good = mostWanted(s, g, town, reach)
+        if (good < 0) return
+        val wanted = LOOSE[good]
+        val from = source(s, g, town, reach, good)
         val load = LifeModeRates.CARRIED_PER_E * e
         var left = load
-        var from = -1
-        forTiles(s.world.side, town.home, range(s, slot)) { t ->
-            if (left > 0f && isLand(s, t)) {
-                val taken = take(s, t, good, left)
-                if (taken > 0f && from < 0) from = t
-                left -= taken
+        var first = -1
+        if (isFar(s, town, from)) {
+            left -= take(s, from, wanted, left)
+            if (left < load) first = from
+            forTiles(s.world.side, from, LifeModeRates.FAR_AROUND) { t ->
+                if (t != from && left > 0f && isLand(s, t)) {
+                    val taken = take(s, t, wanted, left)
+                    if (taken > 0f && first < 0) first = t
+                    left -= taken
+                }
             }
+        } else {
+            val side = s.world.side
+            val near = minOf(reach, LifeModeRates.FETCH_RANGE)
+            val x = maxOf(0, town.home % side - near)
+            val y = maxOf(0, town.home / side - near)
+            val width = minOf(side - 1, town.home % side + near) - x + 1
+            val count = width * (minOf(side - 1, town.home / side + near) - y + 1)
+            val key = good * Tally.RANGE_SLOTS + tally.rangeSlot(reach)
+            var i = maxOf(0, used.get(g, key))
+            // Tiles from the first on that hold nothing are passed over for the rest of the day
+            var bare = i
+            while (left > 0f && i < count) {
+                val t = (y + i / width) * side + x + i % width
+                if (isLand(s, t)) {
+                    val taken = take(s, t, wanted, left)
+                    if (taken > 0f && first < 0) first = t
+                    left -= taken
+                }
+                if (bare == i && !(isLand(s, t) && holdsAny(s, t, wanted))) bare++
+                i++
+            }
+            used.put(g, key, bare)
         }
-        town.stock[good.ordinal] += load - maxOf(0f, left)
-        if (from >= 0) parts.handle(s, slot, from)
+        town.stock[wanted.ordinal] += load - maxOf(0f, left)
+        if (first >= 0) parts.handle(s, slot, first)
     }
 
     /** Whether water has to be carried, and can be from where it is. */
-    private fun isFarFromWater(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean {
-        if (covers(s, town, Aid.WATER_CARRIED)) return false
-        val away = ctx.resources.distance(game.perpetual.core.contracts.ResourceTag.FRESH_WATER, town.home)
+    private fun isFarFromWater(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean {
+        if (covers(s, g, town, Aid.WATER_CARRIED)) return false
+        val away = ctx.resources.distance(ResourceTag.FRESH_WATER, town.home)
         return away > LifeModeRates.DRINK_RANGE && away <= waterRange(parts.effect(s, slot, a))
     }
 
     private fun waterRange(e: Float): Float = LifeModeRates.WATER_FAR_BASE + LifeModeRates.WATER_FAR_PER_E * e
 
-    /** The good on the land within reach of which the settlement has the smallest part of what it wants, null for none. */
-    private fun mostWanted(s: SimState, slot: Int, town: Settlement): Good? {
-        val members = tally.members(s, town.id)
-        var best: Good? = null
+    private fun isFar(s: SimState, town: Settlement, t: TileIndex): Boolean =
+        tilesBetween(s.world.side, town.home, t) > LifeModeRates.FETCH_RANGE
+
+    /**
+     * The good within reach of which the settlement has the smallest part of what it wants, as its place in [LOOSE], -1 for none.
+     */
+    private fun mostWanted(s: SimState, g: Int, town: Settlement, reach: Int): Int {
+        val members = tally.members(s, g)
+        var best = -1
         var least = 1f
-        for (good in LOOSE) {
-            val share = town.stock[good.ordinal] / (members * LifeModeRates.WANTED[good.ordinal])
-            if (share < least && source(s, town, range(s, slot), good) >= 0) {
-                best = good
+        for (i in LOOSE.indices) {
+            val good = LOOSE[i].ordinal
+            val share = town.stock[good] / (members * LifeModeRates.WANTED[good])
+            if (share < least && source(s, g, town, reach, i) >= 0) {
+                best = i
                 least = share
             }
         }
         return best
     }
 
-    /** The nearest tile to home with [good] on it, -1 for none. It is asked very often, so it is kept for the day. */
-    private fun source(s: SimState, town: Settlement, range: Int, good: Good): TileIndex = tally.nearest(
-        s,
-        town.id,
-        good.ordinal * RANGES + range,
-        holds = { isLand(s, it) && has(s, it, good) },
-        look = { nearestTile(s.world.side, town.home, range) { isLand(s, it) && has(s, it, good) } },
-    )
+    /**
+     * The nearest tile to home with the good on it, if a day's walk has none then one within the whole reach. -1 for none. It is
+     * asked very often, so it is kept for the day.
+     */
+    private fun source(s: SimState, g: Int, town: Settlement, reach: Int, good: Int): TileIndex {
+        val wanted = LOOSE[good]
+        return sources.find(g, good * Tally.RANGE_SLOTS + tally.rangeSlot(reach), { isLand(s, it) && has(s, it, wanted) }) {
+            val near = nearestTile(s.world.side, town.home, minOf(reach, LifeModeRates.FETCH_RANGE)) {
+                isLand(s, it) && has(s, it, wanted)
+            }
+            if (near >= 0 || reach <= LifeModeRates.FETCH_RANGE) {
+                near
+            } else {
+                far.find(s, town.home, reach, TAGS[good]) { isLand(s, it) && has(s, it, wanted) }
+            }
+        }
+    }
+
+    private fun plantsOf(s: SimState, good: Good): PlantLists.Species = when (good) {
+        Good.FOOD -> tally.plants.edible(s)
+        Good.WOOD -> tally.plants.woody(s)
+        else -> tally.plants.fibrous(s)
+    }
 
     private fun has(s: SimState, t: TileIndex, good: Good): Boolean = when (good) {
-        Good.FOOD -> carrion(s, t) > 0 || unitsOn(s, t) { isPlantOf(s, it, good) } >= 1f
-        Good.WOOD, Good.FIBRE -> unitsOn(s, t) { isPlantOf(s, it, good) } >= 1f
+        Good.FOOD -> carrion(s, t) > 0 || unitsOn(s, t, plantsOf(s, good)) >= 1f
+        Good.WOOD, Good.FIBRE -> unitsOn(s, t, plantsOf(s, good)) >= 1f
+        else -> isGroundOf(s, t, good)
+    }
+
+    /** Whether there is anything at all of the good to take from the tile. */
+    private fun holdsAny(s: SimState, t: TileIndex, good: Good): Boolean = when (good) {
+        Good.FOOD -> carrion(s, t) > 0 || unitsOn(s, t, plantsOf(s, good)) > 0f
+        Good.WOOD, Good.FIBRE -> unitsOn(s, t, plantsOf(s, good)) > 0f
         else -> isGroundOf(s, t, good)
     }
 
@@ -135,24 +199,15 @@ internal class CarryRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally
         Good.FOOD -> {
             val dead = minOf(carrion(s, t), most.toInt())
             s.world.carrion[t] = (carrion(s, t) - dead).toByte()
-            dead + pick(s, t, most - dead) { isPlantOf(s, it, good) }
+            dead + pick(s, t, most - dead, plantsOf(s, good))
         }
 
-        Good.WOOD, Good.FIBRE -> pick(s, t, most) { isPlantOf(s, it, good) }
+        Good.WOOD, Good.FIBRE -> pick(s, t, most, plantsOf(s, good))
 
         else -> if (isGroundOf(s, t, good)) most else 0f
     }
 
     private fun carrion(s: SimState, t: TileIndex): Int = s.world.carrion[t].toInt() and 0xFF
-
-    private fun isPlantOf(s: SimState, species: Int, good: Good): Boolean {
-        val plant = s.plantSpecies[species]
-        return when (good) {
-            Good.FOOD -> plant.edible >= LifeModeRates.EDIBLE_PLANT
-            Good.WOOD -> plant.woody >= LifeModeRates.TIMBER_PLANT
-            else -> plant.fibre >= LifeModeRates.TIMBER_PLANT
-        }
-    }
 
     /** Whether the ground here is loose [good], as the tags of spec 2.13 have it. */
     private fun isGroundOf(s: SimState, t: TileIndex, good: Good): Boolean {
@@ -161,7 +216,7 @@ internal class CarryRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally
             Good.STONE -> material.hardness >= 5f
 
             Good.CLAY ->
-                material.hardness in 2f..3f && material.fertility in 3f..6f &&
+                material.hardness >= 2f && material.hardness <= 3f && material.fertility >= 3f && material.fertility <= 6f &&
                     nearestTile(s.world.side, t, 1) { !isLand(s, it) } >= 0
 
             Good.SAND -> material.hardness <= 2f && material.fertility <= 2f
@@ -171,36 +226,43 @@ internal class CarryRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally
     }
 
     private companion object {
-        const val WATER = "carryWater"
+        val LOOSE = arrayOf(Good.FOOD, Good.WOOD, Good.STONE, Good.FIBRE, Good.CLAY, Good.SAND)
 
-        /** More than any range, to make one number of a good and a range. */
-        const val RANGES = 100
-        val LOOSE = listOf(Good.FOOD, Good.WOOD, Good.STONE, Good.FIBRE, Good.CLAY, Good.SAND)
+        /** The tag that the supply of the map has for each of [LOOSE]. */
+        val TAGS = arrayOf(
+            ResourceTag.EDIBLE,
+            ResourceTag.WOOD,
+            ResourceTag.STONE,
+            ResourceTag.FIBRE,
+            ResourceTag.CLAY,
+            ResourceTag.SAND,
+        )
     }
 }
 
-/** TRACK: the hunting of the settlement goes better for a day. */
+/**
+ * TRACK: the hunting of the settlement goes better for a day. One in 20 of its people, at least one, tracks for it on a day, and no
+ * more than until the bonus is 1.
+ */
 internal class TrackRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally) {
-    override fun isUseful(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean =
-        town.aidToday[Aid.TRACKING.ordinal] < LifeModeRates.MOST_TRACKING && game(s, slot, town) >= 0
+    private val trackers = DayCount(tally)
 
-    override fun place(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): TileIndex {
-        val t = s.animals.tile[game(s, slot, town)]
+    /** By settlement and range, the game that was found. */
+    private val game = Kept(tally, Tally.RANGE_SLOTS)
+
+    override fun find(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, ctx: SimContext): TileIndex {
+        if (town.aidToday[Aid.TRACKING.ordinal] >= LifeModeRates.MOST_TRACKING) return -1
+        if (trackers.get(s, g) >= maxOf(1, tally.members(s, g) / LifeModeRates.PEOPLE_PER_TRACKER)) return -1
+        val range = range(s, slot)
+        val animals = tally.animals
+        val found = game.find(g, tally.rangeSlot(range), { animals.isWild(s, it) }) { animals.lowestLand(s, town.home, range) }
+        if (found < 0) return -1
+        val t = s.animals.tile[s.animals.slotOf(found)]
         return if (isLand(s, t)) t else town.home
     }
 
-    override fun work(s: SimState, slot: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
+    override fun work(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
         town.raise(Aid.TRACKING, LifeModeRates.TRACKING_PER_E * e)
-    }
-
-    /** A wild land animal within reach of home, the lowest id of them. -1 for none. */
-    private fun game(s: SimState, slot: Int, town: Settlement): Int {
-        val animals = s.animals
-        var best = -1
-        tally.forAnimals(s, town.home, range(s, slot)) { at ->
-            val habitat = s.animalSpecies[animals.species[at].toInt() and 0xFF].habitat
-            if (animals.owner[at] < 0 && habitat != Habitat.WATER && (best < 0 || animals.id[at] < animals.id[best])) best = at
-        }
-        return best
+        trackers.set(s, g, trackers.get(s, g) + 1)
     }
 }

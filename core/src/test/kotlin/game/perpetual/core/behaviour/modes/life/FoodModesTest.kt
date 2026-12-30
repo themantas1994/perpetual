@@ -203,6 +203,7 @@ class FoodModesTest {
         val all = fields(kit, 4, 18)
         assertFalse(kit.canStart(slot, "fertilise"), "no field is tired")
         all.forEach { kit.s.world.fatigue[it] = 50 }
+        kit.changed()
         assertTrue(kit.canStart(slot, "fertilise"))
         kit.work(slot, "fertilise", 1f)
         assertEquals(2, all.count { kit.s.world.fatigue[it].toInt() == 30 })

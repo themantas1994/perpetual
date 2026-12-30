@@ -57,6 +57,7 @@ class HealthSafetyTest {
         kit.ctx.resources.distances[ResourceTag.EDIBLE] = 2
         assertTrue(kit.canStart(healer, "bind"))
         sick(kit, 1, 100f)
+        kit.changed()
         assertFalse(kit.canStart(healer, "bind"), "nobody is hurt or ill")
     }
 
@@ -113,7 +114,7 @@ class HealthSafetyTest {
         kit.nextDay()
         assertEquals(4f, kit.town.aid[Aid.PREVENTION.ordinal])
         assertEquals(kit.s.tick + 30, kit.town.aidUntil[Aid.PREVENTION.ordinal])
-        assertFalse(kit.canStart(slot, "bathe"), "it is in force")
+        assertTrue(kit.canStart(slot, "bathe"), "one a day keeps it up, and the best counts")
     }
 
     @Test
@@ -124,6 +125,7 @@ class HealthSafetyTest {
         assertFalse(kit.canStart(slot, "vaccinate"), "there is no illness to vaccinate against")
         kit.s.strains[2] = Strain(2, "Red pox", Route.CONTACT, 0.1f, 0.1f, 10, 700, 0)
         kit.s.humans.infection[5] = 2
+        kit.changed()
         assertTrue(kit.canStart(slot, "vaccinate"))
         kit.work(slot, "vaccinate", 2f)
         val immune = (0 until 20).filter { kit.s.humans.immuneUntil[it * 8 + 2] > kit.s.tick }
@@ -139,9 +141,11 @@ class HealthSafetyTest {
         val mother = kit.person()
         assertFalse(kit.canStart(slot, "assistBirth"))
         kit.s.humans.dueTick[mother] = kit.s.tick + 200
+        kit.changed()
         assertFalse(kit.canStart(slot, "assistBirth"))
         kit.s.humans.dueTick[mother] = kit.s.tick + 5
         kit.s.humans.tile[mother] = kit.home + 1
+        kit.changed()
         assertTrue(kit.canStart(slot, "assistBirth"))
         assertEquals(kit.home + 1, kit.target(slot, "assistBirth"))
         val before = stateHash(kit.s)

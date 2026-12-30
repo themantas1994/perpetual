@@ -18,101 +18,135 @@ import game.perpetual.core.world.poisonAt
  * wild plants and `fertilise` rests tired soil. Every other action works the fields, and lays them out for whoever can sow.
  */
 internal class FarmRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally) {
-    /** Room to put the fields of one settlement in order, filled anew each time. */
+    private val fields = Fields(tally)
+
+    // By settlement and range: the nearest tile found today for each kind of work
+    private val wild = Kept(tally, Tally.RANGE_SLOTS)
+    private val tired = Kept(tally, Tally.RANGE_SLOTS)
+    private val workable = Kept(tally, Tally.RANGE_SLOTS)
+    private val ground = tally.places.register(Kept(tally, Tally.RANGE_SLOTS))
+
+    /** How many fields there were when none was found to work. */
+    private val counted = Kept(tally, Tally.RANGE_SLOTS)
+
     private val order = LongArray((2 * LifeModeRates.FETCH_RANGE + 1) * (2 * LifeModeRates.FETCH_RANGE + 1))
 
-    override fun isUseful(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean =
-        place(s, slot, town, a, ctx) >= 0
-
-    override fun place(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): TileIndex {
-        val side = s.world.side
+    override fun find(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, ctx: SimContext): TileIndex {
         val range = range(s, slot)
-        return when (a.id) {
-            GATHER -> nearestTile(side, town.home, range) { isLand(s, it) && edibleOn(s, it) >= SEEN_BIOMASS }
-
-            FERTILISE -> nearestTile(side, town.home, range) {
-                isSite(s, it, SiteType.FIELD) && s.world.fatigue[it] >= LifeModeRates.FERTILISE
+        val r = tally.rangeSlot(range)
+        val side = s.world.side
+        return when (variant(a)) {
+            Variant.GATHER -> wild.find(g, r, { isWildFood(s, it) }) {
+                nearestTile(side, town.home, range) { isWildFood(s, it) }
             }
 
-            else -> fieldToWork(s, slot, town, range)
+            Variant.FERTILISE -> tired.find(g, r, { isTired(s, it) }) {
+                nearestTile(side, town.home, range) { isTired(s, it) }
+            }
+
+            else -> fieldToWork(s, slot, g, town, range, r)
         }
     }
 
-    override fun work(s: SimState, slot: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
-        when (a.id) {
-            GATHER -> gather(s, slot, town, e)
-            FERTILISE -> fertilise(s, slot, town, e)
-            else -> farm(s, slot, town, e)
+    override fun work(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
+        when (variant(a)) {
+            Variant.GATHER -> gather(s, slot, town, e)
+            Variant.FERTILISE -> fertilise(s, slot, g, town, e)
+            else -> farm(s, slot, g, town, e)
         }
     }
 
     // ---- Fields
 
     /** A field to harvest or to tend, or the ground where the next one goes. */
-    private fun fieldToWork(s: SimState, slot: Int, town: Settlement, range: Int): TileIndex {
-        var fields = 0
-        val field = nearestTile(s.world.side, town.home, range) {
-            val isField = isSite(s, it, SiteType.FIELD)
-            if (isField) fields++
-            isField && if (inWindow(s, it)) isRipe(s, it) else s.world.tended[it] < LifeModeRates.FULL_TENDING
+    private fun fieldToWork(s: SimState, slot: Int, g: Int, town: Settlement, range: Int, r: Int): TileIndex {
+        val field = workable.find(g, r, { isWorkable(s, it) }) {
+            var count = 0
+            val found = nearestTile(s.world.side, town.home, range) {
+                if (isSite(s, it, SiteType.FIELD)) count++
+                isWorkable(s, it)
+            }
+            // With none to work, all of them were counted
+            counted.put(g, r, count)
+            found
         }
         if (field >= 0) return field
-        // With none to work, all of them were counted
-        return if (knowsAction(s, slot, SOW) && fields < wanted(s, town)) ground(s, town, range) else -1
+        val room = knows(s, slot, tally.tree.sow) && counted.get(g, r) < wanted(s, g)
+        return if (room) groundFor(s, g, town, range, r) else -1
     }
 
-    private fun farm(s: SimState, slot: Int, town: Settlement, e: Float) {
+    private fun isWorkable(s: SimState, t: TileIndex): Boolean = isSite(s, t, SiteType.FIELD) &&
+        if (inWindow(s, t)) isRipe(s, t) else s.world.tended[t] < LifeModeRates.FULL_TENDING
+
+    private fun farm(s: SimState, slot: Int, g: Int, town: Settlement, e: Float) {
         val range = range(s, slot)
         var left = (LifeModeRates.FIELDS_PER_E * e).toInt()
         // The fields with the most work behind them come first, so that some are worked enough to be worth the harvest
-        val fields = rank(s, town.home, range) { if (isSite(s, it, SiteType.FIELD)) s.world.tended[it].toInt() else -1 }
-        for (i in 0 until fields) {
-            if (left == 0) return
-            val t = ranked(i)
-            if (!inWindow(s, t) || !isRipe(s, t)) continue
-            harvest(s, town, t)
-            parts.handle(s, slot, t)
-            left--
+        val list = fields.of(s, g, range) { inWindow(s, it) }
+        if (fields.inWindow(list) > 0) {
+            var i = 0
+            while (left > 0 && i < fields.size(list)) {
+                val t = fields.at(list, i)
+                if (!isRipe(s, t)) break
+                if (inWindow(s, t)) {
+                    harvest(s, town, t)
+                    fields.harvested(s, t)
+                    noteTired(s, t)
+                    parts.handle(s, slot, t)
+                    left--
+                } else {
+                    i++
+                }
+            }
         }
-        for (i in 0 until fields) {
-            if (left == 0) return
-            val t = ranked(i)
-            if (inWindow(s, t) || s.world.tended[t] >= LifeModeRates.FULL_TENDING) continue
-            tend(s, t, e)
-            parts.handle(s, slot, t)
-            left--
+        if (fields.size(list) > fields.inWindow(list)) {
+            var i = fields.firstBelow(s, list, LifeModeRates.FULL_TENDING)
+            while (left > 0 && i < fields.size(list)) {
+                val t = fields.at(list, i)
+                if (!inWindow(s, t)) {
+                    tend(s, t, e)
+                    fields.tended(s, t)
+                    parts.handle(s, slot, t)
+                    left--
+                }
+                i++
+            }
         }
-        if (!knowsAction(s, slot, SOW)) return
-        var more = wanted(s, town) - fields
+        if (!knows(s, slot, tally.tree.sow)) return
+        var more = wanted(s, g) - fields.size(list)
         while (left > 0 && more > 0) {
-            val t = ground(s, town, range)
+            val t = groundFor(s, g, town, range, tally.rangeSlot(range))
             if (t < 0) return
             makeSite(s, t, SiteType.FIELD, levelOf(e))
             tend(s, t, e)
+            fields.added(s, t)
+            note(s, workable, t)
+            noteTired(s, t)
             parts.handle(s, slot, t)
             left--
             more--
         }
     }
 
-    /**
-     * Puts in order the tiles within [range] of [centre] that have a [score] of 0 or more: the highest first, then the nearest,
-     * then the first. Returns how many there are.
-     */
-    private inline fun rank(s: SimState, centre: TileIndex, range: Int, score: (TileIndex) -> Int): Int {
-        var count = 0
-        forTiles(s.world.side, centre, range) { t ->
-            val points = score(t)
-            if (points >= 0) {
-                val first = (Short.MAX_VALUE - points).toLong()
-                order[count++] = (first shl SCORE_BITS) or (tilesBetween(s.world.side, centre, t).toLong() shl Int.SIZE_BITS) or t.toLong()
+    /** The field [t] is new to the answers in [kept]: it is the answer where it is nearer than what was found. */
+    private fun note(s: SimState, kept: Kept, t: TileIndex) {
+        val side = s.world.side
+        for (g in 0 until s.settlements.size) {
+            val home = s.settlements[g].home
+            val away = tilesBetween(side, home, t)
+            for (r in 0 until tally.rangeCount) {
+                if (away > tally.rangeAt(r)) continue
+                val found = kept.get(g, r)
+                if (found == UNKNOWN) continue
+                val before = if (found < 0) Int.MAX_VALUE else tilesBetween(side, home, found)
+                if (away < before || (away == before && t < found)) kept.put(g, r, t)
             }
         }
-        order.sort(0, count)
-        return count
     }
 
-    private fun ranked(i: Int): TileIndex = order[i].toInt()
+    private fun noteTired(s: SimState, t: TileIndex) {
+        if (isTired(s, t)) note(s, tired, t)
+    }
 
     private fun tend(s: SimState, t: TileIndex, e: Float) {
         s.world.tended[t]++
@@ -149,54 +183,63 @@ internal class FarmRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally)
     }
 
     /** Fields that the settlement should have. */
-    private fun wanted(s: SimState, town: Settlement): Int =
-        StrictMath.ceil((tally.members(s, town.id) * LifeModeRates.FIELDS_PER_MEMBER).toDouble()).toInt()
+    private fun wanted(s: SimState, g: Int): Int =
+        StrictMath.ceil((tally.members(s, g) * LifeModeRates.FIELDS_PER_MEMBER).toDouble()).toInt()
 
     /** The nearest soil with nothing on it that is not in its harvest, a little way from home. -1 for none. */
-    private fun ground(s: SimState, town: Settlement, range: Int): TileIndex =
-        nearestTile(s.world.side, town.home, range, LifeModeRates.FIELD_FROM) { isFree(s, it) && isSoil(s, it) && !inWindow(s, it) }
+    private fun groundFor(s: SimState, g: Int, town: Settlement, range: Int, r: Int): TileIndex =
+        // Whether it is soil and out of its harvest stays so for the day: what makes new soil has the ground looked at again
+        ground.find(g, r, { isFree(s, tally, it) }) {
+            nearestTile(s.world.side, town.home, range, LifeModeRates.FIELD_FROM) { isGround(s, it) }
+        }
 
-    private fun isSoil(s: SimState, t: TileIndex): Boolean =
-        s.world.materials[s.world.material[t].toInt() and 0xFF].fertility >= SOIL_FERTILITY && poisonAt(s, t) <= SOIL_POISON
+    private fun isGround(s: SimState, t: TileIndex): Boolean = isFree(s, tally, t) && isSoil(s, t) && !inWindow(s, t)
 
     // ---- Wild plants and tired soil
 
-    private fun edibleOn(s: SimState, t: TileIndex): Int = biomass(s, t) { s.plantSpecies[it].edible >= LifeModeRates.EDIBLE_PLANT }
+    private fun isWildFood(s: SimState, t: TileIndex): Boolean = isLand(s, t) && biomass(s, t, tally.plants.edible(s)) >= SEEN_BIOMASS
+
+    private fun isTired(s: SimState, t: TileIndex): Boolean = isSite(s, t, SiteType.FIELD) && s.world.fatigue[t] >= LifeModeRates.FERTILISE
 
     private fun gather(s: SimState, slot: Int, town: Settlement, e: Float) {
         var left = LifeModeRates.SEEDS_PER_E * e
         val here = s.humans.tile[slot]
+        val plants = tally.plants.edible(s)
         forTiles(s.world.side, here, LifeModeRates.GATHER_RANGE) { t ->
-            if (left > 0f && isLand(s, t)) {
-                left -= pick(s, t, left) { s.plantSpecies[it].edible >= LifeModeRates.EDIBLE_PLANT }
-            }
+            if (left > 0f && isLand(s, t)) left -= pick(s, t, left, plants)
         }
         town.stock[Good.FOOD.ordinal] += LifeModeRates.SEEDS_PER_E * e - maxOf(0f, left)
     }
 
-    private fun fertilise(s: SimState, slot: Int, town: Settlement, e: Float) {
-        val tired = rank(s, town.home, range(s, slot)) {
-            if (isSite(s, it, SiteType.FIELD) && s.world.fatigue[it] > 0) s.world.fatigue[it].toInt() else -1
+    private fun fertilise(s: SimState, slot: Int, g: Int, town: Settlement, e: Float) {
+        val list = fields.of(s, g, range(s, slot)) { inWindow(s, it) }
+        var count = 0
+        for (i in 0 until fields.size(list)) {
+            val t = fields.at(list, i)
+            val fatigue = s.world.fatigue[t].toInt()
+            if (fatigue <= 0) continue
+            val away = tilesBetween(s.world.side, town.home, t).toLong()
+            order[count++] = ((Byte.MAX_VALUE - fatigue).toLong() shl SCORE_BITS) or (away shl Int.SIZE_BITS) or t.toLong()
         }
-        for (i in 0 until minOf(tired, (LifeModeRates.FIELDS_PER_E * e).toInt())) {
-            val t = ranked(i)
+        sortLongs(order, count)
+        for (i in 0 until minOf(count, (LifeModeRates.FIELDS_PER_E * e).toInt())) {
+            val t = order[i].toInt()
             s.world.fatigue[t] = maxOf(0, s.world.fatigue[t] - LifeModeRates.FERTILISE).toByte()
         }
     }
 
     private companion object {
-        const val GATHER = "gatherSeed"
-        const val FERTILISE = "fertilise"
-        const val SOW = "sowField"
-
         /** Where the score of a ranked tile begins in its key, above the distance and the tile. */
         const val SCORE_BITS = 40
 
         /** Biomass from which plants count as there (spec 2.13). */
         const val SEEN_BIOMASS = 20
-
-        /** What the ground needs to be `soil` (spec 2.13). */
-        const val SOIL_FERTILITY = 4f
-        const val SOIL_POISON = 5f
     }
 }
+
+/** What the ground needs to be `soil` (spec 2.13). */
+private const val SOIL_FERTILITY = 4f
+private const val SOIL_POISON = 5f
+
+internal fun isSoil(s: SimState, t: TileIndex): Boolean =
+    s.world.materials[s.world.material[t].toInt() and 0xFF].fertility >= SOIL_FERTILITY && poisonAt(s, t) <= SOIL_POISON

@@ -2,175 +2,263 @@ package game.perpetual.core.behaviour.life
 
 import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.SimState
+import game.perpetual.core.contracts.TechTree
 import java.lang.ref.WeakReference
 
 /**
- * What the rules count during one day: who lives in each settlement, where the animals are, and what has been seen to already. All
- * of it is read from the state or starts empty on each new day, so nothing has to be saved.
+ * What the rules count and find out during one day: who lives in each settlement, what was done already, and the answers that are
+ * kept so that a question costs the same however large a settlement is. All of it is read from the state or starts empty on each new
+ * day, so nothing has to be saved. The arrays are reused: a day that is like the one before allocates nothing.
+ *
+ * With [keeps] false everything is read and worked out anew at each question, which tests use to check that keeping changes nothing.
  */
-internal class Tally {
+internal class Tally(private val keeps: Boolean = true) {
     private var state = WeakReference<SimState>(null)
     private var tick = -1
-
-    // Members: those of the settlement at position g are `slots` from `start[g]` until `start[g + 1]`
     private var people = -1
     private var towns = -1
+
+    /** What was found out under another number is old. */
+    var stamp = 0
+        private set
+
+    /** What was done on another day is over. */
+    var day = 0
+        private set
+
+    /** The lists of members and animals made under another number are old. */
+    var index = 0
+        private set
+
+    lateinit var tree: TreeFacts
+        private set
+
+    val jobs = JobMap()
+    val animals = AnimalMap(this)
+    val places = Places(this)
+    val plants = PlantLists(this)
+
+    /** What is kept that depends on who of a settlement is here. */
+    private val ofThoseHere = ArrayList<Forgettable>()
+
+    fun <T : Forgettable> whoIsHere(kept: T): T = kept.also { ofThoseHere += it }
+
+    /** Someone of the settlement at [g] left the world or died today. */
+    fun gone(g: Int) {
+        for (i in 0 until ofThoseHere.size) ofThoseHere[i].forget(g)
+    }
+
+    /** Called at the start of every question and of every day of work. */
+    fun begin(s: SimState) {
+        val same = state.get() === s
+        if (!same || tick != s.tick) {
+            if (!same) {
+                state = WeakReference(s)
+                tree = TreeFacts(s.tree)
+            }
+            tick = s.tick
+            day++
+            renew(s)
+            animals.notice(s, anew = true)
+        } else if (people != s.humans.count || towns != s.settlements.size || animals.notice(s, anew = false)) {
+            renew(s)
+        } else if (!keeps) {
+            forget()
+        }
+        jobs.sync(s, this)
+    }
+
+    /** Forgets all that was found out and read, for a world that was changed otherwise than by a rule. */
+    fun forget() {
+        stamp++
+        index++
+    }
+
+    private fun renew(s: SimState) {
+        people = s.humans.count
+        towns = s.settlements.size
+        stamp++
+        index++
+    }
+
+    // ---- Settlements and their members: those of the settlement at position g are `slots` from `start[g]` until `start[g + 1]`
+
+    private var membersAt = -1
     private var start = IntArray(1)
+    private var next = IntArray(1)
     private var slots = IntArray(0)
+    private var townOfSlot = IntArray(0)
 
-    // Animals by block, those of block b are `ids` from `first[b]` until `first[b + 1]`
-    private var animalsOf = -1
-    private var first = IntArray(1)
-    private var ids = IntArray(0)
-    private var blocks = 0
-
-    /** By settlement id, the tame animals in the order of their ids. */
-    private val herds = mutableMapOf<Int, MutableList<Int>>()
-
-    /** By settlement id: tame animals that a herder has seen to today, and women near birth who have a midwife. */
-    val kept = mutableMapOf<Int, Int>()
-    val midwives = mutableMapOf<Int, Int>()
-
-    private val done = mutableSetOf<Long>()
-
-    /** By settlement and what is looked for: the nearest tile found today, -1 for none. */
-    private val found = mutableMapOf<Long, Int>()
-
-    /** Whether [what] was done today for [who], a settlement or a person. */
-    fun isDone(s: SimState, who: Int, what: Int): Boolean {
-        today(s)
-        return key(who, what) in done
+    /** The position in `SimState.settlements` of the settlement [id], -1 for none. */
+    fun position(s: SimState, id: Int): Int {
+        var low = 0
+        var high = s.settlements.size - 1
+        while (low <= high) {
+            val middle = (low + high) ushr 1
+            val found = s.settlements[middle].id
+            if (found == id) return middle
+            if (found < id) low = middle + 1 else high = middle - 1
+        }
+        return -1
     }
 
-    fun setDone(s: SimState, who: Int, what: Int) {
-        today(s)
-        done += key(who, what)
+    /** The position of the settlement of the person, -1 for none. */
+    fun townOf(s: SimState, slot: Int): Int {
+        val id = s.humans.settlement[slot]
+        if (id < 0) return -1
+        // Most are where they were when the members were read, which saves the search
+        readMembers(s)
+        val g = townOfSlot[slot]
+        return if (g >= 0 && g < s.settlements.size && s.settlements[g].id == id) g else position(s, id)
     }
 
-    fun today(s: SimState) {
-        if (state.get() === s && tick == s.tick) return
-        state = WeakReference(s)
-        tick = s.tick
-        people = -1
-        animalsOf = -1
-        done.clear()
-        found.clear()
-        kept.clear()
-        midwives.clear()
+    /** How many live in the settlement at [g]. */
+    fun members(s: SimState, g: Int): Int {
+        readMembers(s)
+        return start[g + 1] - start[g]
     }
 
-    /**
-     * The tile that [look] found today for [what] near [who], looked for again only if it no longer [holds]. What is taken from
-     * the land can only make tiles stop holding, so this is what a new look would find.
-     */
-    inline fun nearest(s: SimState, who: Int, what: Int, holds: (Int) -> Boolean, look: () -> Int): Int {
-        val before = foundBefore(s, who, what)
-        if (before != null && (before < 0 || holds(before))) return before
-        return look().also { keepFound(who, what, it) }
+    fun startOf(s: SimState, g: Int): Int {
+        readMembers(s)
+        return start[g]
     }
-
-    fun foundBefore(s: SimState, who: Int, what: Int): Int? {
-        today(s)
-        return found[key(who, what)]
-    }
-
-    fun keepFound(who: Int, what: Int, tile: Int) {
-        found[key(who, what)] = tile
-    }
-
-    private fun key(who: Int, what: Int): Long = (who.toLong() shl Int.SIZE_BITS) or what.toLong()
-
-    // ---- People
-
-    /** How many live in the settlement [id]. */
-    fun members(s: SimState, id: Int): Int {
-        val g = position(s, id)
-        return if (g < 0) 0 else start[g + 1] - start[g]
-    }
-
-    /** Calls [with] for the slot of each member of the settlement [id]. */
-    inline fun forMembers(s: SimState, id: Int, with: (Int) -> Unit) {
-        val g = position(s, id)
-        if (g < 0) return
-        for (i in startOf(g) until startOf(g + 1)) with(slotAt(i))
-    }
-
-    fun startOf(g: Int): Int = start[g]
 
     fun slotAt(i: Int): Int = slots[i]
 
-    fun position(s: SimState, id: Int): Int {
-        today(s)
-        if (people != s.humans.count || towns != s.settlements.size) readMembers(s)
-        val at = s.settlements.binarySearchBy(id) { it.id }
-        return if (at < 0) -1 else at
+    /** Calls [with] for the slot of each member of the settlement at [g]. */
+    inline fun forMembers(s: SimState, g: Int, with: (Int) -> Unit) {
+        val from = startOf(s, g)
+        for (i in from until from + members(s, g)) with(slotAt(i))
     }
 
     private fun readMembers(s: SimState) {
+        if (membersAt == index) return
+        membersAt = index
         val h = s.humans
-        people = h.count
-        towns = s.settlements.size
-        start = IntArray(towns + 1)
-        if (slots.size < people) slots = IntArray(minOf(Limits.MAX_HUMANS, people * 2).coerceAtLeast(people))
-        val of = IntArray(people) { slot ->
-            val at = if (h.settlement[slot] < 0) -1 else s.settlements.binarySearchBy(h.settlement[slot]) { it.id }
-            if (at >= 0) start[at + 1]++
-            at
+        val count = s.settlements.size
+        if (start.size < count + 1) {
+            start = IntArray(count * 2 + 1)
+            next = IntArray(count * 2 + 1)
         }
-        for (g in 0 until towns) start[g + 1] += start[g]
-        val next = start.copyOf()
-        for (slot in 0 until people) if (of[slot] >= 0) slots[next[of[slot]]++] = slot
-    }
-
-    // ---- Animals
-
-    /**
-     * Calls [with] for the slot of each living animal at most [range] tiles from [from]. One that was removed today is passed over,
-     * and one added with a new id is seen.
-     */
-    fun forAnimals(s: SimState, from: Int, range: Int, with: (Int) -> Unit) {
-        readAnimals(s)
-        val side = s.world.side
-        val x = from % side
-        val y = from / side
-        for (by in maxOf(0, y - range) / Limits.BLOCK..minOf(side - 1, y + range) / Limits.BLOCK) {
-            for (bx in maxOf(0, x - range) / Limits.BLOCK..minOf(side - 1, x + range) / Limits.BLOCK) {
-                val b = by * blocks + bx
-                for (i in first[b] until first[b + 1]) {
-                    val slot = s.animals.slotOf(ids[i])
-                    if (slot < 0 || s.animals.health[slot] <= 0f) continue
-                    if (tilesBetween(side, from, s.animals.tile[slot]) <= range) with(slot)
-                }
-            }
+        if (slots.size < h.count) {
+            val room = maxOf(h.count, minOf(Limits.MAX_HUMANS, h.count * 2))
+            slots = IntArray(room)
+            townOfSlot = IntArray(room)
         }
-    }
-
-    /** The tame animals of the settlement [id], which the caller adds to when one is tamed. */
-    fun herd(s: SimState, id: Int): MutableList<Int> {
-        readAnimals(s)
-        return herds.getOrPut(id) { ArrayList() }
-    }
-
-    private fun readAnimals(s: SimState) {
-        today(s)
-        // New animals take new ids, so the next id tells that there may be some
-        if (animalsOf == s.nextId) return
-        animalsOf = s.nextId
-        val animals = s.animals
-        val side = s.world.side
-        blocks = (side + Limits.BLOCK - 1) / Limits.BLOCK
-        first = IntArray(blocks * blocks + 1)
-        if (ids.size < animals.count) ids = IntArray(minOf(Limits.MAX_ANIMALS, animals.count * 2).coerceAtLeast(animals.count))
-        for (slot in 0 until animals.count) first[blockOf(side, animals.tile[slot]) + 1]++
-        for (b in 1..blocks * blocks) first[b] += first[b - 1]
-        val next = first.copyOf()
-        herds.clear()
-        for (slot in 0 until animals.count) {
-            ids[next[blockOf(side, animals.tile[slot])]++] = animals.id[slot]
-            if (animals.owner[slot] >= 0) herds.getOrPut(animals.owner[slot]) { ArrayList() } += animals.id[slot]
+        start.fill(0, 0, count + 1)
+        for (slot in 0 until h.count) {
+            val id = h.settlement[slot]
+            val g = if (id < 0) -1 else position(s, id)
+            townOfSlot[slot] = g
+            if (g >= 0) start[g + 1]++
         }
-        herds.values.forEach { it.sort() }
+        for (g in 0 until count) start[g + 1] += start[g]
+        start.copyInto(next, 0, 0, count)
+        for (slot in 0 until h.count) if (townOfSlot[slot] >= 0) slots[next[townOfSlot[slot]]++] = slot
     }
 
-    private fun blockOf(side: Int, tile: Int): Int = tile / side / Limits.BLOCK * blocks + tile % side / Limits.BLOCK
+    // ---- What was done today, by settlement and action, and by person
+
+    private var doneDay = IntArray(0)
+    private var doneBy = IntArray(0)
+
+    fun isDone(s: SimState, g: Int, action: Int): Boolean {
+        val i = g * s.tree.actions.size + action
+        return i < doneDay.size && doneDay[i] == day && doneBy[i] == s.settlements[g].id
+    }
+
+    fun setDone(s: SimState, g: Int, action: Int) {
+        val i = g * s.tree.actions.size + action
+        if (i >= doneDay.size) {
+            val room = s.settlements.size * s.tree.actions.size * 2
+            doneDay = doneDay.copyOf(room)
+            doneBy = doneBy.copyOf(room)
+        }
+        doneDay[i] = day
+        doneBy[i] = s.settlements[g].id
+    }
+
+    // ---- Distances that people fetch from, of which there are only a few, numbered to index what is kept by them
+
+    private val ranges = IntArray(RANGE_SLOTS)
+
+    var rangeCount = 0
+        private set
+
+    fun rangeSlot(range: Int): Int {
+        for (i in 0 until rangeCount) if (ranges[i] == range) return i
+        if (rangeCount == RANGE_SLOTS) {
+            rangeCount = 0
+            stamp++
+        }
+        ranges[rangeCount] = range
+        return rangeCount++
+    }
+
+    fun rangeAt(slot: Int): Int = ranges[slot]
+
+    companion object {
+        const val RANGE_SLOTS = 16
+    }
+}
+
+/** Where in the tree the nodes and actions are that the rules ask about, found once for a tree. */
+internal class TreeFacts(tree: TechTree) {
+    val butcher = nodeOf(tree, "butcher")
+    val sow = nodeOf(tree, "sowField")
+    val sterilise = nodeOf(tree, "sterilise")
+
+    /** By action index, what sets an action apart from the others of its mode. 0 for most. */
+    val variant = IntArray(tree.actions.size) { Variant.of(tree.actions[it].id) }
+
+    private fun nodeOf(tree: TechTree, action: String): Int = tree.actions.firstOrNull { it.id == action }?.givenBy ?: -1
+}
+
+/** The numbers that [TreeFacts.variant] gives. Each is for one mode, so they may repeat. */
+internal object Variant {
+    const val FISH = 1
+    const val GATHER = 1
+    const val FERTILISE = 2
+    const val COOK = 1
+    const val PASTEURISE = 2
+    const val STORE_FOOD = 1
+    const val CARRY_WATER = 1
+    const val TEND = 1
+    const val CARRY_FIRE = 2
+    const val LIGHT = 3
+    const val WELL = 1
+    const val CHANNEL = 2
+    const val DESALT = 3
+    const val OPERATE = 1
+    const val WARD = 2
+    const val VACCINATE = 1
+    const val FORTIFY = 1
+    const val KEEP_SEASONS = 1
+    const val STEER = 2
+
+    /** The five homes, from 1 the hut to 5 the tower. */
+    private val homes = listOf("buildHut", "buildHouse", "buildStone", "pourConcrete", "buildTower")
+
+    fun of(action: String): Int = when (action) {
+        "fish" -> FISH
+        "gatherSeed" -> GATHER
+        "fertilise" -> FERTILISE
+        "cook" -> COOK
+        "pasteurise" -> PASTEURISE
+        "storeFood" -> STORE_FOOD
+        "carryWater" -> CARRY_WATER
+        "tendFire" -> TEND
+        "carryFire" -> CARRY_FIRE
+        "light" -> LIGHT
+        "digWell", "pump" -> WELL
+        "channelWater" -> CHANNEL
+        "desalt" -> DESALT
+        "operate" -> OPERATE
+        "ward" -> WARD
+        "vaccinate" -> VACCINATE
+        "fortify" -> FORTIFY
+        "keepSeasons" -> KEEP_SEASONS
+        "steerWeather" -> STEER
+        else -> homes.indexOf(action) + 1
+    }
 }

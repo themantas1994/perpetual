@@ -80,14 +80,26 @@ object LifeModeRates {
         1f, 0.2f,
     )
 
+    /** Of what is fetched from further off than a day's walk: the tiles around the one found that are taken from with it. */
+    const val FAR_AROUND = 3
+
+    /** The most tiles that one search of the whole reach looks at (T). */
+    const val FAR_TRIES = 8
+
     // TRACK
     const val TRACKING_PER_E = 0.05f
 
     /** A tracking bonus above this is not worth working for (T). */
     const val MOST_TRACKING = 1f
 
+    /** At most one tracker a day for each of so many members, and at least one (T). */
+    const val PEOPLE_PER_TRACKER = 20
+
     // TRADE
     const val TRADE_REACH = 3
+
+    /** The most that a ledger adds to what is swapped (spec 4.8, LEDGER). */
+    const val MOST_LEDGER = 0.5f
     const val SWAP_PER_E = 5f
     const val TRADE_TRUST = 2f
 

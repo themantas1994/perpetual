@@ -2,58 +2,103 @@ package game.perpetual.core.behaviour.life
 
 import game.perpetual.core.behaviour.LifeModeRates
 import game.perpetual.core.contracts.ActionDef
+import game.perpetual.core.contracts.Aid
 import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Settlement
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.Stream
 import game.perpetual.core.contracts.TechNode
+import game.perpetual.core.contracts.TileIndex
 import game.perpetual.core.contracts.Trait
 
 /**
- * TRADE, once a day for a settlement: with the nearest other one within three times the reach it swaps goods, gains trust, and
- * each side may learn something that can be seen. Nobody has to walk there.
+ * TRADE, once a day for a settlement: with the nearest other one within three times the reach, or within the links of either, it
+ * swaps goods, gains trust, and each side may learn something that can be seen. Nobody has to walk there.
  */
 internal class TradeRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally) {
-    override fun isUseful(s: SimState, slot: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean =
-        !tally.isDone(s, town.id, a.index) && partner(s, slot, town) != null
+    /** By settlement and reach, the position of the one to trade with. */
+    private val partners = Kept(tally, Tally.RANGE_SLOTS)
 
-    override fun work(s: SimState, slot: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
-        val other = partner(s, slot, town) ?: return
-        tally.setDone(s, town.id, a.index)
+    /** By settlement, the nodes that any of its members knows, and the `Tally.stamp` under which they were put together. */
+    private var knownThere = LongArray(0)
+    private var knownAt = IntArray(0)
+
+    private var open = IntArray(0)
+
+    private var steps = arrayOfNulls<Any>(0)
+
+    /** The id of each settlement, by position, as the object that the trust maps take. */
+    private var boxed = arrayOfNulls<Int>(0)
+
+    override fun find(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, ctx: SimContext): TileIndex =
+        if (!tally.isDone(s, g, a.index) && partner(s, slot, g, town) >= 0) town.home else -1
+
+    override fun work(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
+        val found = partner(s, slot, g, town)
+        if (found < 0) return
+        val other = s.settlements[found]
+        tally.setDone(s, g, a.index)
         val rng = ctx.rng(Stream.BEHAVIOUR)
-        var turn = rng.int(tally.members(s, other.id))
-        var there = -1
-        tally.forMembers(s, other.id) { if (turn-- == 0) there = it }
+        val there = tally.slotAt(tally.startOf(s, found) + rng.int(tally.members(s, found)))
         parts.meet(s, slot, there)
-        swap(s, town, other, LifeModeRates.SWAP_PER_E * e)
+        val ledger = 1 + minOf(LifeModeRates.MOST_LEDGER, town.aid[Aid.LEDGER.ordinal])
+        swap(s, g, town, found, other, LifeModeRates.SWAP_PER_E * e * ledger)
         // Trust never falls
-        town.trust[other.id] = (town.trust[other.id] ?: 0f) + LifeModeRates.TRADE_TRUST
-        other.trust[town.id] = (other.trust[town.id] ?: 0f) + LifeModeRates.TRADE_TRUST
-        watch(s, slot, other, ctx)
-        watch(s, there, town, ctx)
+        trust(town, found, other.id)
+        trust(other, g, town.id)
+        watch(s, slot, g, found, ctx)
+        watch(s, there, found, g, ctx)
     }
 
-    private fun partner(s: SimState, slot: Int, town: Settlement): Settlement? {
-        val reach = parts.reachOf(s, slot) * LifeModeRates.TRADE_REACH
-        var best: Settlement? = null
-        var nearest = reach + 1
-        for (other in s.settlements) {
-            val away = tilesBetween(s.world.side, town.home, other.home)
-            if (other.id != town.id && away < nearest && tally.members(s, other.id) > 0) {
-                best = other
-                nearest = away
-            }
+    /** Adds to the trust of [town] in the settlement [id], which stands at [g]. */
+    @Suppress("UNCHECKED_CAST")
+    private fun trust(town: Settlement, g: Int, id: Int) {
+        if (g >= boxed.size) boxed = boxed.copyOf(maxOf(g + 1, boxed.size * 2))
+        // Java makes a new object of an id past 127 each time it goes into a map, unless the same one is handed over again
+        var key = boxed[g]
+        if (key == null || key != id) {
+            key = id
+            boxed[g] = key
         }
-        return best
+        val trust = town.trust as MutableMap<Any, Any>
+        val after = ((trust[key as Any] as Float?) ?: 0f) + LifeModeRates.TRADE_TRUST
+        trust[key as Any] = boxedTrust(after)
+    }
+
+    /** The same for the values: trust from trade alone is a whole number of steps, and the first of these are made only once. */
+    private fun boxedTrust(value: Float): Any {
+        val step = (value / LifeModeRates.TRADE_TRUST).toInt()
+        if (step >= KEPT_STEPS || step * LifeModeRates.TRADE_TRUST != value) return value
+        if (step >= steps.size) steps = steps.copyOf(maxOf(step + 1, steps.size * 2))
+        return steps[step] ?: (value as Any).also { steps[step] = it }
+    }
+
+    /** The position of the settlement to trade with, -1 for none. */
+    private fun partner(s: SimState, slot: Int, g: Int, town: Settlement): Int {
+        val reach = parts.reachOf(s, slot)
+        return partners.find(g, tally.rangeSlot(reach), { true }) {
+            val ours = maxOf((reach * LifeModeRates.TRADE_REACH).toFloat(), town.aid[Aid.LINK.ordinal])
+            var best = -1
+            var nearest = Int.MAX_VALUE
+            for (i in 0 until s.settlements.size) {
+                val other = s.settlements[i]
+                val away = tilesBetween(s.world.side, town.home, other.home)
+                if (i != g && away < nearest && away <= maxOf(ours, other.aid[Aid.LINK.ordinal]) && tally.members(s, i) > 0) {
+                    best = i
+                    nearest = away
+                }
+            }
+            best
+        }
     }
 
     // ---- Goods
 
     /** Each side gives as much of one good as of the other, at most [most]. */
-    private fun swap(s: SimState, a: Settlement, b: Settlement, most: Float) {
-        val inA = tally.members(s, a.id)
-        val inB = tally.members(s, b.id)
+    private fun swap(s: SimState, g: Int, a: Settlement, h: Int, b: Settlement, most: Float) {
+        val inA = tally.members(s, g)
+        val inB = tally.members(s, h)
         val fed = !lacksFood(a, inA) && !lacksFood(b, inB)
         val fromA = gift(a, inA, b, inB, fed)
         val fromB = gift(b, inB, a, inA, fed)
@@ -89,9 +134,9 @@ internal class TradeRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally
         var best = -1
         var most = 0f
         var ore = false
-        for (good in 0 until Good.entries.size) {
+        for (good in 0 until from.stock.size) {
             if (from.stock[good] < LifeModeRates.LEAST_SWAP || spare(from, inFrom, to, inTo, good) < LifeModeRates.LEAST_SWAP) continue
-            val isOre = minerals && good in Good.COPPER.ordinal..Good.URANIUM.ordinal
+            val isOre = minerals && good >= Good.COPPER.ordinal && good <= Good.URANIUM.ordinal
             val gap = days(from, inFrom, good) - days(to, inTo, good)
             if ((isOre && !ore) || (isOre == ore && gap > most)) {
                 best = good
@@ -104,28 +149,68 @@ internal class TradeRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally
 
     // ---- Learning
 
-    /** One try to learn, by watching, something that can be seen and that those of [from] know. */
-    private fun watch(s: SimState, slot: Int, from: Settlement, ctx: SimContext) {
-        val known = LongArray(KNOWN_WORDS)
-        tally.forMembers(s, from.id) { member ->
-            for (w in 0 until KNOWN_WORDS) known[w] = known[w] or s.humans.known[member * KNOWN_WORDS + w]
-        }
-        val open = s.tree.nodes.filter { node ->
-            node.visible && known[node.index / Long.SIZE_BITS] and (1L shl (node.index % Long.SIZE_BITS)) != 0L &&
+    /** One try to learn, by watching, something that can be seen and that those of the settlement at [from] know. */
+    private fun watch(s: SimState, slot: Int, own: Int, from: Int, ctx: SimContext) {
+        val known = knownIn(s, from)
+        val nodes = s.tree.nodes
+        if (open.size < nodes.size) open = IntArray(nodes.size)
+        var count = 0
+        for (i in 0 until nodes.size) {
+            val node = nodes[i]
+            if (node.visible && knownThere[known + node.index / Long.SIZE_BITS] and (1L shl (node.index % Long.SIZE_BITS)) != 0L &&
                 !knows(s, slot, node.index) && isReady(s, slot, node)
+            ) {
+                open[count++] = node.index
+            }
         }
-        if (open.isEmpty()) return
+        if (count == 0) return
         val rng = ctx.rng(Stream.BEHAVIOUR)
-        val node = open[rng.int(open.size)].index
+        val node = open[rng.int(count)]
         var practise = 0
-        tally.forMembers(s, from.id) { if (knows(s, it, node)) practise++ }
+        tally.forMembers(s, from) { if (knows(s, it, node)) practise++ }
         val memory = s.humans.traits[slot * Trait.entries.size + Trait.MEMORY.ordinal]
         // The more of them do it, up to twice as likely
-        val share = 1 + practise / tally.members(s, from.id).toFloat()
+        val share = 1 + practise / tally.members(s, from).toFloat()
         val chance = LifeModeRates.IMITATION * (LifeModeRates.IMITATION_MEMORY + memory) * share
-        if (rng.chance(chance)) parts.learn(s, slot, node, ctx)
+        if (rng.chance(chance) && parts.learn(s, slot, node, ctx) && knows(s, slot, node)) {
+            // What is learnt today is there to be watched in turn
+            if (own < knownAt.size && knownAt[own] == tally.stamp) {
+                val at = own * KNOWN_WORDS + node / Long.SIZE_BITS
+                knownThere[at] = knownThere[at] or (1L shl (node % Long.SIZE_BITS))
+            }
+        }
     }
 
-    private fun isReady(s: SimState, slot: Int, node: TechNode): Boolean =
-        node.knowledge.all { knows(s, slot, it) } && node.knowledgeAny.all { choice -> choice.any { knows(s, slot, it) } }
+    /** Where in [knownThere] the nodes of the settlement at [g] begin. */
+    private fun knownIn(s: SimState, g: Int): Int {
+        if (g >= knownAt.size) {
+            knownAt = knownAt.copyOf(s.settlements.size * 2)
+            knownThere = knownThere.copyOf(s.settlements.size * 2 * KNOWN_WORDS)
+        }
+        val first = g * KNOWN_WORDS
+        if (knownAt[g] != tally.stamp) {
+            knownAt[g] = tally.stamp
+            knownThere.fill(0L, first, first + KNOWN_WORDS)
+            tally.forMembers(s, g) { member ->
+                for (w in 0 until KNOWN_WORDS) {
+                    knownThere[first + w] = knownThere[first + w] or s.humans.known[member * KNOWN_WORDS + w]
+                }
+            }
+        }
+        return first
+    }
+
+    private fun isReady(s: SimState, slot: Int, node: TechNode): Boolean {
+        for (needed in node.knowledge) if (!knows(s, slot, needed)) return false
+        for (i in 0 until node.knowledgeAny.size) {
+            var any = false
+            for (choice in node.knowledgeAny[i]) if (knows(s, slot, choice)) any = true
+            if (!any) return false
+        }
+        return true
+    }
+
+    private companion object {
+        const val KEPT_STEPS = 8192
+    }
 }

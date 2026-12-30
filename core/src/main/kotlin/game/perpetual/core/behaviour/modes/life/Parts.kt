@@ -38,10 +38,8 @@ internal object BuiltLifeParts : LifeParts {
 }
 
 /** One rule for each mode from HARVEST_ANIMAL to FORESEE, in the order of [Mode]. */
-internal fun lifeRules(parts: LifeParts): Map<Mode, ModeRule> {
-    val tally = Tally()
-    return Mode.entries.subList(0, Mode.FORESEE.ordinal + 1).associateWith { ruleFor(it, parts, tally) }
-}
+internal fun lifeRules(parts: LifeParts, tally: Tally = Tally()): Map<Mode, ModeRule> =
+    Mode.entries.subList(0, Mode.FORESEE.ordinal + 1).associateWith { ruleFor(it, parts, tally) }
 
 private fun ruleFor(mode: Mode, parts: LifeParts, tally: Tally): ModeRule = when (mode) {
     Mode.HARVEST_ANIMAL -> HarvestRule(parts, tally)
