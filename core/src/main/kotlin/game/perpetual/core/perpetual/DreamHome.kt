@@ -16,6 +16,7 @@ fun dreamHome(s: SimState, human: Int): TileIndex {
     val slot = h.slotOf(human)
     if (slot < 0 || h.soul[slot] < 0 || s.tick - h.bornTick[slot] < PerpetualRates.DREAM_AGE * Limits.DAYS_PER_YEAR) return -1
     val feelings = checkNotNull(scratch.get())
+
     @Suppress("UNCHECKED_CAST")
     val memories = (s.minds as Map<Any, Mind>)[feelings.key(human)]?.memories ?: return -1
     val best = feelings.bestTile(memories, s.world.tiles)
