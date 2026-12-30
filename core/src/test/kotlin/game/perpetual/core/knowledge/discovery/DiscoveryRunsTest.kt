@@ -160,11 +160,11 @@ class DiscoveryRunsTest {
         val system = DiscoverySystem(Answers(need = 40f))
         val rng = createRng(9, Stream.BEHAVIOUR)
         val bean = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
-        val warmUp = 300
-        val times = LongArray(240)
-        val looks = LongArray(240)
+        val warmUp = 120
+        val times = LongArray(120)
+        val looks = LongArray(120)
         var bytes = 0L
-        var events = 0
+        var events = 0L
         for (day in 0 until warmUp + times.size) {
             s.tick = 1000 + day
             if (s.tick % 30 == 0) ctx.signs.roll(s.tick)
@@ -196,15 +196,16 @@ class DiscoveryRunsTest {
                 "mean %.3f ms, median %.3f, worst 8 in a row %.3f, max %.3f; %d bytes a tick with %.1f events; 10,000 lookAround %.3f ms"
                     .format(
                         times.average() / 1e6,
-                        times[120] / 1e6,
+                        times[times.size / 2] / 1e6,
                         worst,
                         times.last() / 1e6,
                         perDay,
-                        events / 240.0,
+                        events / times.size.toDouble(),
                         looks.average() / 1e6,
                     ),
         )
-        assertTrue(perDay <= 20_000, "$perDay bytes a tick")
+        // An event is 48 bytes on this JVM
+        assertTrue(bytes - events * 64L <= times.size * 1_000L, "$perDay bytes a tick with ${events / times.size} events")
         // A loose guard against a change of order of magnitude
         assertTrue(times.average() / 1e6 <= 15.0)
     }

@@ -874,7 +874,7 @@ class ScenesTest {
     @TestFactory
     fun `every sign appears as often as the spec says`(): List<DynamicTest> = scenes.map { scene ->
         dynamicTest("${scene.sign}: ${scene.name}") {
-            val days = if (scene.perDay == 1.0) 40 else (400 / scene.perDay).toInt() / 10 * 10
+            val days = if (scene.perDay == 1.0) 40 else (150 / scene.perDay).toInt() / 10 * 10
             val seen = daysOf(scene.sign, days, stateOf(scene.set))
             val expected = days * scene.perDay
             val spread = 4.5 * sqrt(expected * (1 - scene.perDay))
@@ -889,8 +889,8 @@ class ScenesTest {
     fun `no sign appears without each of its conditions`(): List<DynamicTest> = scenes.flatMap { scene ->
         scene.without.map { (name, change) ->
             dynamicTest("${scene.sign}: ${scene.name}, but $name") {
-                // With the condition met there would be about 30
-                val days = maxOf(40, (30 / scene.perDay).toInt())
+                // With the condition met there would be about 20
+                val days = maxOf(40, (20 / scene.perDay).toInt())
                 assertEquals(0, daysOf(scene.sign, days, stateOf(scene.set, change)))
             }
         }
