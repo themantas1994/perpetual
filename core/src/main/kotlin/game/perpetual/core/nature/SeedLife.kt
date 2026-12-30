@@ -17,20 +17,23 @@ import game.perpetual.core.world.effectiveWarmth
 fun seedLife(s: SimState, rng: Rng) {
     addDefaultSpecies(s)
     if (s.spec.blank) return
-    val warmth = yearlyWarmth(s)
+    val warmth = warmthOn(s, WorldRates.SPRING_DAY)
     for (species in s.plantSpecies) seedPlant(s, rng, species, warmth)
+    // A quarter of a year after spring one half of the map is at its warmest and the other at its coldest; then the other way round
+    val quarter = Limits.DAYS_PER_YEAR / 4
+    val seasons = listOf(warmthOn(s, WorldRates.SPRING_DAY + quarter), warmthOn(s, WorldRates.SPRING_DAY + 3 * quarter))
     val water = DrinkMap().also { it.refresh(s) }
     val file = loadSpecies()
     val size = s.world.tiles / (NatureRates.START_SIDE * NatureRates.START_SIDE).toFloat()
     for (species in s.animalSpecies) {
-        seedAnimal(s, rng, species, StrictMath.round(file.animals[species.id].start * size), warmth, water)
+        seedAnimal(s, rng, species, StrictMath.round(file.animals[species.id].start * size), seasons, water)
     }
 }
 
-/** The warmth of each row in the middle of its year: that of the day on which the season is neither warm nor cold. */
-private fun yearlyWarmth(s: SimState): FloatArray {
+/** The warmth of each row on this day of the year. In spring it is the mean of the year. */
+private fun warmthOn(s: SimState, day: Int): FloatArray {
     val now = s.tick
-    s.tick = WorldRates.SPRING_DAY
+    s.tick = day
     val warmth = FloatArray(s.world.side) { effectiveWarmth(s, it * s.world.side) }
     s.tick = now
     return warmth
@@ -45,54 +48,71 @@ private fun seedPlant(s: SimState, rng: Rng, species: PlantSpecies, warmth: Floa
     }
 }
 
-/** Whether a tile has nothing that harms a species with this [tolerance] in the middle of the year. */
+/** Whether a tile has nothing that harms a plant with this [tolerance] in the middle of the year. */
 private fun bears(s: SimState, tolerance: FloatArray, habitat: Habitat, t: TileIndex, warmth: FloatArray): Boolean {
     if (stress(tolerance, 0, warmth[t / s.world.side], s.world.air.oxygen, poisonFor(s, t)) > 0) return false
-    return habitat != Habitat.WATER || (s.world.body(s.world.water[t].toInt() and 0xFF)?.salt ?: 0f) <= tolerance[SALT_MAX]
+    return habitat != Habitat.WATER || saltOf(s, t) <= tolerance[SALT_MAX]
 }
 
-/** Places [count] animals in groups on the tiles that suit them; none if there is no such tile. */
-private fun seedAnimal(s: SimState, rng: Rng, kind: AnimalSpecies, count: Int, warmth: FloatArray, water: DrinkMap) {
+/**
+ * Places [count] animals in groups of both sexes where they have water and no stress all year, or the least stress there is if no
+ * place is free of it. Those that live by hunting alone begin beside prey.
+ */
+private fun seedAnimal(s: SimState, rng: Rng, kind: AnimalSpecies, count: Int, seasons: List<FloatArray>, water: DrinkMap) {
+    val stress = FloatArray(s.world.tiles) { if (canSettle(s, kind, it, water)) worstStress(s, kind, it, seasons) else NOWHERE }
+    var least = NOWHERE
+    for (value in stress) least = minOf(least, value)
+    if (least == NOWHERE) return
+    val most = least + NatureRates.SEEDED_STRESS
     val good = IntArray(s.world.tiles)
     var tiles = 0
-    for (t in 0 until s.world.tiles) if (isGood(s, kind, t, warmth, water)) good[tiles++] = t
-    if (tiles == 0) return
+    for (t in 0 until s.world.tiles) if (stress[t] <= most) good[tiles++] = t
+
+    val group = if (kind.eatsAnimals.isEmpty()) NatureRates.GROUP else NatureRates.HUNTER_GROUP
+    val prey = if (kind.eatsPlants.isEmpty()) preyOf(s, kind) { stress[it] <= most } else IntArray(0)
     var centre = 0
     for (n in 0 until count) {
-        if (n % NatureRates.GROUP == 0) {
-            centre = good[rng.int(tiles)]
-            // Hunters begin where there is something to hunt
-            val prey = besidePrey(s, rng, kind)
-            if (prey >= 0 && isGood(s, kind, prey, warmth, water)) centre = prey
-        }
-        placeNear(s, rng, kind, centre, NatureRates.GROUP_RADIUS) { isGood(s, kind, it, warmth, water) }
+        if (n % group == 0) centre = if (prey.isEmpty()) good[rng.int(tiles)] else prey[rng.int(prey.size)]
+        placeNear(s, rng, kind, centre, NatureRates.GROUP_RADIUS, female = n % 2 == 0) { stress[it] <= most }
     }
 }
 
-/** The tile of one of the animals that this [kind] eats, -1 if there is none or it eats plants. */
-private fun besidePrey(s: SimState, rng: Rng, kind: AnimalSpecies): TileIndex {
-    if (kind.eatsPlants.isNotEmpty()) return -1
-    var prey = 0
-    for (slot in 0 until s.animals.count) if (s.animals.species[slot].toInt() in kind.eatsAnimals) prey++
-    if (prey == 0) return -1
-    var left = rng.int(prey)
-    for (slot in 0 until s.animals.count) {
-        if (s.animals.species[slot].toInt() in kind.eatsAnimals && left-- == 0) return s.animals.tile[slot]
-    }
-    return -1
-}
+private const val NOWHERE = Float.MAX_VALUE
 
-private fun isGood(s: SimState, kind: AnimalSpecies, t: TileIndex, warmth: FloatArray, water: DrinkMap): Boolean {
-    if (!suits(s, kind.habitat, t) || !isFertile(s, t) || !bears(s, kind.tolerance, kind.habitat, t, warmth)) return false
+/** Whether the tile is of the right kind, feeds something, and has water that the animal can drink or live in. */
+private fun canSettle(s: SimState, kind: AnimalSpecies, t: TileIndex, water: DrinkMap): Boolean {
+    if (!suits(s, kind.habitat, t) || !isFertile(s, t)) return false
     if (kind.habitat != Habitat.WATER) return water.salt(t) <= kind.tolerance[SALT_MAX]
-    return (s.world.body(s.world.water[t].toInt() and 0xFF)?.acid ?: 0f) <= NatureRates.FISH_ACID
+    val body = s.world.body(s.world.water[t].toInt() and 0xFF) ?: return false
+    return body.acid <= NatureRates.FISH_ACID && body.salt <= kind.tolerance[SALT_MAX]
+}
+
+/** The stress of the worst of the [seasons]. */
+private fun worstStress(s: SimState, kind: AnimalSpecies, t: TileIndex, seasons: List<FloatArray>): Float {
+    val poison = poisonFor(s, t)
+    return seasons.maxOf { stress(kind.tolerance, 0, it[t / s.world.side], s.world.air.oxygen, poison) }
+}
+
+/** The tiles of the animals that this [kind] eats, one for each, as far as they pass [test]. */
+private inline fun preyOf(s: SimState, kind: AnimalSpecies, test: (TileIndex) -> Boolean): IntArray {
+    val animals = s.animals
+    return (0 until animals.count).filter { animals.species[it].toInt() in kind.eatsAnimals && test(animals.tile[it]) }
+        .map { animals.tile[it] }.toIntArray()
 }
 
 /**
  * Adds a grown wild animal of this [kind], full and well, on one of the tiles within [radius] of [centre] that pass [test].
  * [centre] has to be one of them, and there has to be room for one more.
  */
-internal inline fun placeNear(s: SimState, rng: Rng, kind: AnimalSpecies, centre: TileIndex, radius: Int, test: (TileIndex) -> Boolean) {
+internal inline fun placeNear(
+    s: SimState,
+    rng: Rng,
+    kind: AnimalSpecies,
+    centre: TileIndex,
+    radius: Int,
+    female: Boolean,
+    test: (TileIndex) -> Boolean,
+) {
     var free = 0
     forSquare(s.world.side, centre, radius) { if (test(it)) free++ }
     var left = rng.int(free)
@@ -108,7 +128,7 @@ internal inline fun placeNear(s: SimState, rng: Rng, kind: AnimalSpecies, centre
     animals.bornTick[slot] = s.tick - kind.matureDays - rng.int(oldest - kind.matureDays + 1)
     animals.energy[slot] = NatureRates.FULL
     animals.health[slot] = NatureRates.FULL
-    animals.female[slot] = rng.chance(0.5f)
+    animals.female[slot] = female
     animals.temper[slot] = kind.temper
     kind.tolerance.copyInto(animals.tolerance, slot * TOLERANCES)
 }

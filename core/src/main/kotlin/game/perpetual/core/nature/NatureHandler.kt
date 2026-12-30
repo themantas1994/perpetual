@@ -141,7 +141,7 @@ class NatureHandler : CommandHandler {
         if (state.animals.count + command.count > Limits.MAX_ANIMALS) return refused(Refusal.ANIMAL_LIMIT)
         val rng = ctx.rng(Stream.GOD)
         repeat(command.count) {
-            placeNear(state, rng, kind, command.tile, NatureRates.SPAWN_RADIUS) { suits(state, kind.habitat, it) }
+            placeNear(state, rng, kind, command.tile, NatureRates.SPAWN_RADIUS, rng.chance(0.5f)) { suits(state, kind.habitat, it) }
         }
         return CommandResult.Ok()
     }

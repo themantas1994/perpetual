@@ -639,7 +639,8 @@ internal class AnimalLife(private val bestEffect: BestEffect) {
         if (kind.eatsPlants.isNotEmpty()) return 1f
         var prey = 0
         for (id in kind.eatsAnimals) if (id != kind.id) prey += counts[id]
-        return (prey / (NatureRates.PREY_PER_HUNTER * counts[kind.id]) - 1).coerceIn(0f, 1f)
+        val needed = if (kind.habitat == Habitat.WATER) NatureRates.PREY_PER_HUNTER_IN_WATER else NatureRates.PREY_PER_HUNTER
+        return (prey / (needed * counts[kind.id]) - 1).coerceIn(0f, 1f)
     }
 
     /** The nearest mature male of the species within 4 tiles, or [NOBODY]. */

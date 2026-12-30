@@ -41,6 +41,12 @@ object NatureRates {
     const val GROUP = 10
     const val GROUP_RADIUS = 3
 
+    /** Hunters stand in smaller ones, so that not all of them have to live on the same prey. */
+    const val HUNTER_GROUP = 4
+
+    /** Stress above that of the best places, in the worst season, at which animals of a new world still begin. */
+    const val SEEDED_STRESS = 0.1f
+
     // Energy, health and water (3.4, 2.5), per day
     const val FULL = 100f
     const val ENERGY_USE = 2f
@@ -100,6 +106,9 @@ object NatureRates {
 
     /** With this many prey for each of them hunters no longer breed, and with twice as many they breed freely. */
     const val PREY_PER_HUNTER = 50f
+
+    /** The same in the water, where prey breeds faster and hunters have to be many to meet at all. */
+    const val PREY_PER_HUNTER_IN_WATER = 10f
 
     /** How far the young of animals that cannot move settle from their mother. */
     const val DRIFT_OF_YOUNG = 4
