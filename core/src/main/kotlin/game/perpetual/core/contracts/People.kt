@@ -17,7 +17,10 @@ class Bond(val other: Int, var kind: BondKind, var strength: Float)
 
 enum class BondKind { PARENT, CHILD, PARTNER, FRIEND, RIVAL }
 
-/** What a living person carries beside the arrays of [Humans]. Kept by human id in [SimState.minds]. */
+/**
+ * What a person carries beside the arrays of [Humans]. Kept by human id in [SimState.minds], for living people, and those who died
+ * since `MemorySystem` last ran.
+ */
 class Mind(val memories: ArrayList<Memory>, val bonds: ArrayList<Bond>, var languages: IntArray)
 
 class PastLife(val name: String, val bornTick: Tick, val diedTick: Tick, val tile: TileIndex, val cause: DeathCause)

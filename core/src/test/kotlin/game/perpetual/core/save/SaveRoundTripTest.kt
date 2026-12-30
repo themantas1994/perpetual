@@ -1,5 +1,7 @@
 package game.perpetual.core.save
 
+import game.perpetual.core.contracts.Limits
+import game.perpetual.core.contracts.Mind
 import game.perpetual.core.contracts.Stream
 import game.perpetual.core.fixtures.makeFullState
 import game.perpetual.core.fixtures.makeHuman
@@ -44,6 +46,19 @@ class SaveRoundTripTest {
         assertEquals(stateHash(state), stateHash(back))
         for (id in ids) assertEquals(state.humans.slotOf(id), back.humans.slotOf(id), "person $id")
         for (id in 900..904) assertEquals(state.animals.slotOf(id), back.animals.slotOf(id), "animal $id")
+    }
+
+    @Test
+    fun `10,000 living people and the mind of one who has just died save and load equal`() {
+        // A player who is paused at the cap can kill one person and place another: `kill` leaves the mind until the next tick
+        val state = makeState()
+        repeat(Limits.MAX_HUMANS) { state.makeHuman() }
+        state.minds[state.nextId++] = Mind(ArrayList(), ArrayList(), IntArray(0))
+        assertEquals(Limits.MAX_HUMANS + 1, state.minds.size)
+
+        val back = loaded(save(state), state.tree).state
+
+        assertEquals(stateHash(state), stateHash(back))
     }
 
     @Test

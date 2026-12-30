@@ -74,9 +74,9 @@ private fun humanColumns(h: Humans): List<Any> = listOf(
     h.bestSeen, h.bestHandled, h.experience, h.purpose, h.target, h.workLeft, h.home, h.foodDebt, h.met,
 )
 
-/** `MIND`: the memories, bonds and languages of living people, in the order of their ids. */
+/** `MIND`: the memories, bonds and languages of living people and of the dead not yet read by `MemorySystem`, in id order. */
 internal fun ByteSink.writeMinds(s: SimState) {
-    count(s.minds.size, Limits.MAX_HUMANS)
+    count(s.minds.size)
     for (id in s.minds.keys.sorted()) {
         val mind = s.minds.getValue(id)
         int(id)
@@ -87,7 +87,7 @@ internal fun ByteSink.writeMinds(s: SimState) {
 }
 
 internal fun ChunkSource.readMinds(s: SimState) {
-    repeat(count(Limits.MAX_HUMANS, atLeast = 16)) {
+    repeat(count(atLeast = 16)) {
         val id = int()
         if (s.minds.put(id, Mind(memories(), bonds(), idList())) != null) damaged()
     }
