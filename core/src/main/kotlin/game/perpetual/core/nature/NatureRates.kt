@@ -107,9 +107,6 @@ object NatureRates {
     /** With this many prey for each of them hunters no longer breed, and with twice as many they breed freely. */
     const val PREY_PER_HUNTER = 50f
 
-    /** The same in the water, where prey breeds faster and hunters have to be many to meet at all. */
-    const val PREY_PER_HUNTER_IN_WATER = 10f
-
     /** How far the young of animals that cannot move settle from their mother. */
     const val DRIFT_OF_YOUNG = 4
     const val INHERITED_SPREAD = 0.05f
