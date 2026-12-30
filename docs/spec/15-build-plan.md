@@ -86,7 +86,7 @@ Signatures are in [13](13-contracts.md). Paths: `C/` = `core/src/main/kotlin/gam
 | B5 | `C/humans/life/` (needs, birth, ageing, death) | `LifecycleSystem`, `createHuman`, `kill`, `PopulationCap`, `conceptionFactor`, `placeFounders` | T-HUM-3, 4 (with B6 stub), 5; its part of T-KNO-7 |
 | B6 | `C/humans/disease/`, `C/behaviour/violence/` | `DiseaseSystem`, `startStrain`, `infect`, `ViolenceSystem` (disputes and raids) | Epidemic starts and ends; immunity holds; violence falls with order; its part of T-KNO-7 |
 | B7 | `C/humans/genes/`, `assets/data/names.json` | Gene, name and look functions | T-HUM-1, 2 |
-| B8 | `C/humans/memory/` | `MemorySystem`, `remember`, `feelingAt`, `changeBond`, `bondBetween` | 100 kept, lightest dropped; a soul keeps 1,000; each kind has its weight |
+| B8 | `C/humans/memory/` | `MemorySystem`, `remember`, `feelingAt`, `changeBond`, `bondBetween` | 100 kept for ordinary people, lightest dropped; a Perpetual, living or as a soul, keeps every memory with its weight; each kind has its weight; bonds are always equal on both sides; nobody has two partners; at most 1.5 ms a tick on average on the JVM with 10,000 people |
 | B9 | `C/knowledge/tree/`, `tools/.../treecheck` | `TreeLoader` | T-KNO-2; reach counts equal the table in 6.2 |
 | B10 | `C/knowledge/phenomena/`, `C/knowledge/discovery/` | `Signs`, `DiscoverySystem`, `meetsNeeds`, `lookAround`, `handle`, `meet` | T-KNO-3 to 6; its part of T-KNO-7; 10,000 people within 5 ms |
 | B11 | `C/knowledge/transfer/` | `TransferSystem`, `teach`, `grant`, `forget`, `practise`, `nextLesson`, `learn` | T-KNO-8; no speech → visible nodes only; skills stay in 0–100 |

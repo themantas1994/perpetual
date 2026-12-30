@@ -96,6 +96,7 @@ class NewWorldScreenTest {
     @Test
     fun creatingShowsProgressAndThenOpensTheWorld() {
         show()
+        compose.waitForPreview()
         compose.onNode(button(R.string.newworld_create)).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.newworld_creating)).assertIsDisplayed()
         made.complete(Unit)
@@ -114,6 +115,7 @@ class NewWorldScreenTest {
         val refused = NewWorldState(full, maker, MainScope(), NewWorldForm(name = "Home", seed = "1"))
         made.complete(Unit)
         compose.setContent { NewWorldContent(refused, lowMemory = false, { did += "created" }, {}) }
+        compose.waitForPreview()
         compose.onNode(button(R.string.newworld_create)).performScrollTo().performClick()
         compose.waitForIdle()
         val why = text(R.string.world_save_error_io) + "\n" + text(R.string.world_space_needed, 3)

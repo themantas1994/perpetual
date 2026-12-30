@@ -2,6 +2,7 @@
 # Searches the simulation for calls that would make the same world come out differently (spec 11.1) and for Android code (9.2).
 # Usage: scripts/check-banned-calls.sh [folder]     Default: core/src/main. Exit code 1 if anything is found.
 # It reads comments too: put it in other words there.
+# A line may walk minds or trust unsorted if the result cannot depend on the order: end it with `// order-free: <reason>`.
 set -uo pipefail
 
 folder=${1:-"$(cd "$(dirname "$0")/.." && pwd)/core/src/main"}
@@ -40,7 +41,7 @@ ban "Use StrictMath, which gives the same result on every device." \
 ban "The order of a hash table is not fixed: use a list, an array, or mutableMapOf, which keeps the order of adding." \
   '\b(HashMap|HashSet|hashMapOf|hashSetOf|toHashSet|Hashtable|IdentityHashMap|WeakHashMap)\b' '/contracts/(SimState|Settlement)\.kt:'
 ban "Go through minds and trust in the order of the sorted ids." \
-  '\b(minds|trust)\.(keys|values|entries|iterator|(all|any|as|count|each|filter|find|first|flat|fold|forEach|map|max|min|none|on|partition|reduce|sum|to)[A-Za-z]*[ ({])|\bin ([a-zA-Z]+\.)*(minds|trust)\b *[){]' '[sS]orted'
+  '\b(minds|trust)\.(keys|values|entries|iterator|(all|any|as|count|each|filter|find|first|flat|fold|forEach|map|max|min|none|on|partition|reduce|sum|to)[A-Za-z]*[ ({])|\bin ([a-zA-Z]+\.)*(minds|trust)\b *[){]' '\.(sorted|toSorted)[A-Za-z]* ?[({]|// order-free: [^ ]'
 ban ":core has no Android code." \
   '^[[:space:]]*import (android|androidx|com\.google\.android|dalvik)\.|[^A-Za-z.](android|androidx)\.[a-z]+\.'
 
