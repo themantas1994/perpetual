@@ -82,25 +82,29 @@ class DisputeTest {
 
     @Test
     fun `it is three times as likely between settlements when one lacks food`() {
-        fun chance(hungry: Float): Float {
+        /** The first chance asked: the first of 20 and one stranger beside them, with the average hunger of each settlement. */
+        fun chance(own: Float, theirs: Float): Float {
             val s = makeState(tree = violenceTree)
             val a = s.addTown()
             val b = s.addTown(901)
             a.order = 25f
             s.addMembers(a, 20)
-            val others = s.addMembers(b, 1)
-            s.humans.settlement[others[0]] = b.id
+            val stranger = s.addMembers(b, 1).single()
             s.trait(0, Trait.TEMPER.ordinal, 0.8f)
             s.hunger(0, 25f)
-            s.hunger(others[0], hungry)
-            // Only the stranger is beside the first
-            for (slot in 1 until 20) s.humans.tile[slot] = 0
+            s.hunger(stranger, theirs)
+            // The other 19 make the average of their own settlement, out of the block
+            for (slot in 1 until 20) {
+                s.hunger(slot, (own * 20 - 25f) / 19)
+                s.humans.tile[slot] = 0
+            }
             val rng = ScriptRng()
             s.run(rng)
             return rng.asked.first()
         }
-        assertEquals(p, chance(60f), 1e-7f)
-        assertEquals(3 * p, chance(61f), 1e-7f)
+        assertEquals(p, chance(own = 59f, theirs = 60f), 1e-7f)
+        assertEquals(3 * p, chance(own = 59f, theirs = 61f), 1e-7f)
+        assertEquals(3 * p, chance(own = 61f, theirs = 0f), 1e-7f)
     }
 
     @Test
@@ -253,6 +257,8 @@ class DisputeTest {
         assertTrue(none > half && half > full, "$none, $half, $full")
         // The chance is 0.2 of what it was at 100
         assertTrue(full < none * 0.35f, "$none, $full")
+        // The second of a pair is drawn from the block without the first
+        assertTrue(parts.changes.isNotEmpty() && parts.changes.none { it.first == it.second })
     }
 
     @Test

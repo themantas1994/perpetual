@@ -13,13 +13,15 @@ import game.perpetual.core.contracts.SimEvent
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SimSystem
 import game.perpetual.core.contracts.Stream
+import game.perpetual.core.contracts.TechTree
 import game.perpetual.core.contracts.Trait
 import game.perpetual.core.world.waterHarm
 
 /**
  * A day of disease (spec 4.13): lung illness from bad air, the course of each illness, who catches what, new strains in the
  * settlements, strains that have died out, and epidemics. It never kills: death is a harm, and `LifecycleSystem` ends the life.
- * The arrays are only room to work in and are filled anew each day.
+ * The arrays are only room to work in and are filled anew each day, so that a day allocates next to nothing (spec 9.8). That is why
+ * the loops run over positions.
  */
 class DiseaseSystem : SimSystem {
     override val name: String get() = "disease"
@@ -28,6 +30,16 @@ class DiseaseSystem : SimSystem {
     private val first = IntArray(Limits.MAX_SETTLEMENTS + 1)
     private val members = IntArray(Limits.MAX_HUMANS)
     private val townOf = IntArray(Limits.MAX_HUMANS)
+    private val next = IntArray(Limits.MAX_SETTLEMENTS)
+
+    /** The tame animals of each settlement, and the sick of each strain in one. */
+    private val tame = IntArray(Limits.MAX_SETTLEMENTS)
+    private val sick = IntArray(STRAINS)
+
+    /** The index of the action `milk` and the node that gives `drain` in [tree], -1 without one. */
+    private var tree: TechTree? = null
+    private var milk = -1
+    private var drain = -1
 
     /** The people in each block, and the sick of each strain in each block. */
     private var crowd = IntArray(0)
@@ -37,6 +49,7 @@ class DiseaseSystem : SimSystem {
     private var rats = IntArray(0)
 
     override fun update(state: SimState, ctx: SimContext) {
+        if (tree !== state.tree) readTree(state.tree)
         val rng = ctx.rng(Stream.DISEASE)
         lungIllness(state, rng)
         course(state, rng)
@@ -46,6 +59,12 @@ class DiseaseSystem : SimSystem {
         newStrains(state, rng)
         dropDeadStrains(state)
         epidemics(state, ctx)
+    }
+
+    private fun readTree(of: TechTree) {
+        tree = of
+        milk = of.actions.firstOrNull { it.id == "milk" }?.index ?: -1
+        drain = of.actions.firstOrNull { it.id == "drain" }?.givenBy ?: -1
     }
 
     private fun lungIllness(s: SimState, rng: Rng) {
@@ -101,7 +120,7 @@ class DiseaseSystem : SimSystem {
             if (town >= 0) first[town + 1]++
         }
         for (g in 1..Limits.MAX_SETTLEMENTS) first[g] += first[g - 1]
-        val next = first.copyOf()
+        first.copyInto(next, endIndex = Limits.MAX_SETTLEMENTS)
         for (slot in 0 until h.count) if (townOf[slot] >= 0) members[next[townOf[slot]]++] = slot
     }
 
@@ -127,7 +146,6 @@ class DiseaseSystem : SimSystem {
     private fun spread(s: SimState, rng: Rng) {
         if (s.strains.all { it == null }) return
         val h = s.humans
-        val milk = s.tree.actions.firstOrNull { it.id == "milk" }?.index ?: -1
         for (slot in 0 until h.count) {
             if (h.infection[slot] >= 0 || !isHere(s, slot)) continue
             val block = blockOf(s, h.tile[slot])
@@ -155,13 +173,25 @@ class DiseaseSystem : SimSystem {
     }
 
     private fun newStrains(s: SimState, rng: Rng) {
-        val h = s.humans
         if (s.settlements.isEmpty()) return
-        val drain = s.tree.actions.firstOrNull { it.id == "drain" }?.givenBy ?: -1
+        countAnimals(s)
+        for (g in s.settlements.indices) {
+            val count = first[g + 1] - first[g]
+            if (count == 0) continue
+            val base = DiseaseRates.NEW_STRAIN * count
+            for (r in Route.entries.indices) {
+                val route = Route.entries[r]
+                if (rng.chance(base * factor(s, route, g))) begin(s, rng, route, g)
+            }
+        }
+    }
+
+    /** The tame animals of each settlement, and the wild rats on each tile. */
+    private fun countAnimals(s: SimState) {
         val animals = s.animals
-        val tame = IntArray(s.settlements.size)
         if (rats.size != s.world.tiles) rats = IntArray(s.world.tiles)
         rats.fill(0)
+        tame.fill(0)
         for (a in 0 until animals.count) {
             val owner = animals.owner[a]
             if (owner >= 0) {
@@ -171,37 +201,47 @@ class DiseaseSystem : SimSystem {
                 rats[animals.tile[a]]++
             }
         }
-        for ((g, town) in s.settlements.withIndex()) {
-            val count = first[g + 1] - first[g]
-            if (count == 0) continue
-            val base = DiseaseRates.NEW_STRAIN * count
-            for (route in Route.entries) {
-                val factor = when (route) {
-                    Route.CONTACT -> crowd[blockOf(s, town.home)] / DiseaseRates.CROWDING
+    }
 
-                    Route.WATER -> {
-                        val drains = drain >= 0 && (first[g] until first[g + 1]).any { knows(s, members[it], drain) }
-                        (1 + DiseaseRates.WATER_HARM * harmNear(s, town.home)) * (if (drains) 1f else DiseaseRates.NO_DRAIN) *
-                            (1 - cleaned(s, town, g))
-                    }
+    /** What multiplies the chance of a new strain of this [route] in settlement [g]. */
+    private fun factor(s: SimState, route: Route, g: Int): Float {
+        val town = s.settlements[g]
+        return when (route) {
+            Route.CONTACT -> crowd[blockOf(s, town.home)] / DiseaseRates.CROWDING
 
-                    Route.ANIMAL -> (tame[g] + ratsNear(s, town.home)) / DiseaseRates.ANIMALS
+            Route.WATER -> (1 + DiseaseRates.WATER_HARM * harmNear(s, town.home)) *
+                (if (hasDrain(s, g)) 1f else DiseaseRates.NO_DRAIN) * (1 - cleaned(s, town, g))
 
-                    Route.FOOD -> town.spoiledFood / (count * DiseaseRates.SPOILED_PER_MEMBER)
-                }
-                if (rng.chance(base * factor)) begin(s, rng, route, g)
-            }
+            Route.ANIMAL -> (tame[g] + ratsNear(s, town.home)) / DiseaseRates.ANIMALS
+
+            Route.FOOD -> town.spoiledFood / ((first[g + 1] - first[g]) * DiseaseRates.SPOILED_PER_MEMBER)
         }
+    }
+
+    private fun hasDrain(s: SimState, g: Int): Boolean {
+        if (drain < 0) return false
+        for (i in first[g] until first[g + 1]) if (knows(s, members[i], drain)) return true
+        return false
     }
 
     /** A new strain begins with one member who can catch it. With nobody to catch it there is no strain. */
     private fun begin(s: SimState, rng: Rng, route: Route, g: Int) {
-        val h = s.humans
-        val free = (first[g] until first[g + 1]).map { members[it] }.filter { h.infection[it] < 0 && isHere(s, it) }
-        if (free.isEmpty()) return
+        if (s.strains.all { it != null }) return
+        var free = 0
+        for (i in first[g] until first[g + 1]) if (canBegin(s, members[i])) free++
+        if (free == 0) return
         val strain = startStrain(s, rng, route)
-        if (strain >= 0) infect(s, free[rng.int(free.size)], strain)
+        var pick = rng.int(free)
+        for (i in first[g] until first[g + 1]) {
+            val slot = members[i]
+            if (canBegin(s, slot) && pick-- == 0) {
+                infect(s, slot, strain)
+                return
+            }
+        }
     }
+
+    private fun canBegin(s: SimState, slot: Int): Boolean = s.humans.infection[slot] < 0 && isHere(s, slot)
 
     private fun dropDeadStrains(s: SimState) {
         var carried = 0
@@ -218,8 +258,8 @@ class DiseaseSystem : SimSystem {
 
     private fun epidemics(s: SimState, ctx: SimContext) {
         val h = s.humans
-        val sick = IntArray(STRAINS)
-        for ((g, town) in s.settlements.withIndex()) {
+        for (g in s.settlements.indices) {
+            val town = s.settlements[g]
             sick.fill(0)
             var all = 0
             for (i in first[g] until first[g + 1]) {
@@ -302,8 +342,15 @@ class DiseaseSystem : SimSystem {
 
     /** The position of the settlement [id] in the list, which is in id order, or -1. */
     private fun position(towns: List<Settlement>, id: Int): Int {
-        val found = towns.binarySearchBy(id) { it.id }
-        return if (found < 0) -1 else found
+        var low = 0
+        var high = towns.size - 1
+        while (low <= high) {
+            val middle = (low + high) / 2
+            val found = towns[middle].id
+            if (found == id) return middle
+            if (found < id) low = middle + 1 else high = middle - 1
+        }
+        return -1
     }
 
     private fun blocksAcross(s: SimState): Int = (s.world.side + Limits.BLOCK - 1) / Limits.BLOCK

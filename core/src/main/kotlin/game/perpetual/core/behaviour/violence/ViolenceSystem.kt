@@ -18,11 +18,13 @@ import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SimSystem
 import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.Stream
+import game.perpetual.core.contracts.TechTree
 import game.perpetual.core.contracts.Trait
 
 /**
  * Disputes and raids (spec 4.14). It never kills: the hurt are left to `LifecycleSystem`, and `MemorySystem` makes the memories
- * from the INJURY events. The arrays are only room to work in and are filled anew each day.
+ * from the INJURY events. The arrays are only room to work in and are filled anew each day, so that a day allocates next to nothing
+ * beyond its events (spec 9.8). That is why the loops run over positions.
  */
 class ViolenceSystem internal constructor(private val parts: ViolenceParts) : SimSystem {
     constructor() : this(BuiltViolenceParts)
@@ -33,22 +35,47 @@ class ViolenceSystem internal constructor(private val parts: ViolenceParts) : Si
     private val first = IntArray(Limits.MAX_SETTLEMENTS + 1)
     private val members = IntArray(Limits.MAX_HUMANS)
     private val townOf = IntArray(Limits.MAX_HUMANS)
+    private val next = IntArray(Limits.MAX_SETTLEMENTS)
 
     /** The adults who are here, by block: those of block `b` are [neighbours] from `blockFirst[b]` until `blockFirst[b + 1]`. */
     private var blockFirst = IntArray(0)
     private val neighbours = IntArray(Limits.MAX_HUMANS)
+    private var blockNext = IntArray(0)
     private var blocksDone = false
 
+    /** Where each of those is in [neighbours], by slot. */
+    private val place = IntArray(Limits.MAX_HUMANS)
+
+    /** Those of one settlement who may start a dispute. */
+    private val starters = IntArray(Limits.MAX_HUMANS)
+
+    /** The two sides of a raid, the strongest first. */
+    private val attackers = IntArray(ViolenceRates.FIGHTERS)
+    private val attackPower = FloatArray(ViolenceRates.FIGHTERS)
+    private val defenders = IntArray(ViolenceRates.FIGHTERS)
+    private val defencePower = FloatArray(ViolenceRates.FIGHTERS)
+
+    /** The nodes of [tree] that give an ARM action. */
+    private var tree: TechTree? = null
+    private var armNodes = IntArray(0)
+
     override fun update(state: SimState, ctx: SimContext) {
-        for (town in state.settlements) town.violenceRate -= town.violenceRate * ViolenceRates.FADE
-        if (state.settlements.isEmpty()) return
+        val towns = state.settlements
+        for (g in towns.indices) towns[g].violenceRate -= towns[g].violenceRate * ViolenceRates.FADE
+        if (towns.isEmpty()) return
+        if (tree !== state.tree) readTree(state.tree)
         val rng = ctx.rng(Stream.BEHAVIOUR)
         groupPeople(state)
         blocksDone = false
-        for ((g, town) in state.settlements.withIndex()) {
-            if ((state.tick + town.id) % ViolenceRates.CHECK_EVERY == 0) disputes(state, ctx, rng, g)
+        for (g in towns.indices) {
+            if ((state.tick + towns[g].id) % ViolenceRates.CHECK_EVERY == 0) disputes(state, ctx, rng, g)
         }
-        for (g in state.settlements.indices) raid(state, ctx, rng, g)
+        for (g in towns.indices) raid(state, ctx, rng, g)
+    }
+
+    private fun readTree(of: TechTree) {
+        tree = of
+        armNodes = of.actions.filter { it.mode == Mode.ARM }.map { it.givenBy }.toIntArray()
     }
 
     private fun disputes(s: SimState, ctx: SimContext, rng: Rng, g: Int) {
@@ -57,31 +84,26 @@ class ViolenceSystem internal constructor(private val parts: ViolenceParts) : Si
         val rest = count % ViolenceRates.MEMBERS_PER_PAIR
         if (rest > 0 && rng.chance(rest.toFloat() / ViolenceRates.MEMBERS_PER_PAIR)) pairs++
         if (pairs == 0) return
-        val starters = (first[g] until first[g + 1]).map { members[it] }.filter { canFight(s, it) }
-        if (starters.isEmpty()) return
+        var able = 0
+        for (i in first[g] until first[g + 1]) if (canFight(s, members[i])) starters[able++] = members[i]
+        if (able == 0) return
         if (!blocksDone) countBlocks(s)
         repeat(pairs) {
-            val a = starters[rng.int(starters.size)]
+            val a = starters[rng.int(able)]
             val b = neighbourOf(s, rng, a)
             if (b >= 0 && canFight(s, a)) dispute(s, ctx, rng, g, a, b)
         }
     }
 
-    /** Someone else in the block of [a] who can fight, -1 for nobody. */
+    /** Someone else in the block of [a], -1 for nobody, or if the one drawn has fallen in a fight today. */
     private fun neighbourOf(s: SimState, rng: Rng, a: Int): Int {
         val block = blockOf(s, s.humans.tile[a])
-        val from = blockFirst[block]
-        val to = blockFirst[block + 1]
-        var others = 0
-        for (i in from until to) if (neighbours[i] != a && canFight(s, neighbours[i])) others++
-        if (others == 0) return -1
-        var pick = rng.int(others)
-        for (i in from until to) {
-            val other = neighbours[i]
-            if (other == a || !canFight(s, other)) continue
-            if (pick-- == 0) return other
-        }
-        return -1
+        val others = blockFirst[block + 1] - blockFirst[block] - 1
+        if (others <= 0) return -1
+        var pick = blockFirst[block] + rng.int(others)
+        if (pick >= place[a]) pick++
+        val other = neighbours[pick]
+        return if (canFight(s, other)) other else -1
     }
 
     /** [a], of settlement [g], starts it: their temper and hunger count, and the order of [g]. */
@@ -117,13 +139,16 @@ class ViolenceSystem internal constructor(private val parts: ViolenceParts) : Si
         val guard = 1 / (1 + ViolenceRates.GUARDING * guardOf(s, s.settlements[target]))
         if (!rng.chance(ViolenceRates.RAID * temper / count * guard)) return
 
-        val attackers = fighters(s, ctx, g)
-        if (attackers.isEmpty()) return
-        val defenders = fighters(s, ctx, target)
-        val won = attackers.sumOf { powerOf(s, ctx, it).toDouble() } > defenders.sumOf { powerOf(s, ctx, it).toDouble() }
+        val ours = fighters(s, ctx, g, attackers, attackPower)
+        if (ours == 0) return
+        val theirs = fighters(s, ctx, target, defenders, defencePower)
+        var attack = 0.0
+        for (i in 0 until ours) attack += attackPower[i]
+        var defence = 0.0
+        for (i in 0 until theirs) defence += defencePower[i]
         val home = s.settlements[target].home
-        for (i in 0 until minOf(attackers.size, defenders.size)) fight(s, ctx, rng, attackers[i], defenders[i], home)
-        if (won) loot(s.settlements[target], town)
+        for (i in 0 until minOf(ours, theirs)) fight(s, ctx, rng, attackers[i], defenders[i], home)
+        if (attack > defence) loot(s.settlements[target], town)
     }
 
     /** The nearest settlement in range that has food and is not trusted, -1 for none. */
@@ -131,26 +156,39 @@ class ViolenceSystem internal constructor(private val parts: ViolenceParts) : Si
         val town = s.settlements[g]
         var best = -1
         var nearest = ViolenceRates.RAID_RANGE + 1
-        for ((i, other) in s.settlements.withIndex()) {
+        for (i in s.settlements.indices) {
+            val other = s.settlements[i]
             if (i == g || other.stock[Good.FOOD.ordinal] < ViolenceRates.WORTH_RAIDING) continue
-            if ((town.trust[other.id] ?: 0f) >= ViolenceRates.FRIENDS) continue
             val away = distance(s, town.home, other.home)
-            if (away < nearest) {
-                best = i
-                nearest = away
-            }
+            // Trust is looked up last: a look-up by id allocates
+            if (away >= nearest || (town.trust[other.id] ?: 0f) >= ViolenceRates.FRIENDS) continue
+            best = i
+            nearest = away
         }
         return best
     }
 
-    /** The strongest of a settlement's adults, at most [ViolenceRates.FIGHTERS] of them. */
-    private fun fighters(s: SimState, ctx: SimContext, g: Int): List<Int> = (first[g] until first[g + 1])
-        .map { members[it] }
-        .filter { canFight(s, it) }
-        .map { it to powerOf(s, ctx, it) }
-        .sortedByDescending { it.second }
-        .take(ViolenceRates.FIGHTERS)
-        .map { it.first }
+    /**
+     * Writes the strongest adults of settlement [g] and their power into [slots] and [powers], the strongest first and in slot order
+     * where they are equal, and returns how many there are.
+     */
+    private fun fighters(s: SimState, ctx: SimContext, g: Int, slots: IntArray, powers: FloatArray): Int {
+        var count = 0
+        for (i in first[g] until first[g + 1]) {
+            val slot = members[i]
+            if (!canFight(s, slot)) continue
+            val power = powerOf(s, ctx, slot)
+            var at = count
+            while (at > 0 && powers[at - 1] < power) at--
+            if (at == slots.size) continue
+            if (count < slots.size) count++
+            slots.copyInto(slots, at + 1, at, count - 1)
+            powers.copyInto(powers, at + 1, at, count - 1)
+            slots[at] = slot
+            powers[at] = power
+        }
+        return count
+    }
 
     private fun loot(from: Settlement, to: Settlement) {
         val food = Good.FOOD.ordinal
@@ -220,9 +258,11 @@ class ViolenceSystem internal constructor(private val parts: ViolenceParts) : Si
         return maxOf(ViolenceRates.LEAST_POWER, strength * bodyFactor(s, slot) * (1 + arms))
     }
 
-    private fun knowsArms(s: SimState, slot: Int): Boolean = s.tree.actions.any {
-        it.mode == Mode.ARM &&
-            s.humans.known[slot * KNOWN_WORDS + it.givenBy / Long.SIZE_BITS] and (1L shl (it.givenBy % Long.SIZE_BITS)) != 0L
+    private fun knowsArms(s: SimState, slot: Int): Boolean {
+        for (node in armNodes) {
+            if (s.humans.known[slot * KNOWN_WORDS + node / Long.SIZE_BITS] and (1L shl (node % Long.SIZE_BITS)) != 0L) return true
+        }
+        return false
     }
 
     private fun bodyFactor(s: SimState, slot: Int): Float {
@@ -278,31 +318,45 @@ class ViolenceSystem internal constructor(private val parts: ViolenceParts) : Si
         val h = s.humans
         first.fill(0)
         for (slot in 0 until h.count) {
-            val found = if (h.settlement[slot] < 0 ||
-                h.health[slot] <= 0f
-            ) {
-                -1
-            } else {
-                s.settlements.binarySearchBy(h.settlement[slot]) { it.id }
-            }
-            val town = maxOf(-1, found)
+            val town = if (h.settlement[slot] < 0 || h.health[slot] <= 0f) -1 else position(s.settlements, h.settlement[slot])
             townOf[slot] = town
             if (town >= 0) first[town + 1]++
         }
         for (g in 1..Limits.MAX_SETTLEMENTS) first[g] += first[g - 1]
-        val next = first.copyOf()
+        first.copyInto(next, endIndex = Limits.MAX_SETTLEMENTS)
         for (slot in 0 until h.count) if (townOf[slot] >= 0) members[next[townOf[slot]]++] = slot
+    }
+
+    /** The position of the settlement [id] in the list, which is in id order, or -1. */
+    private fun position(towns: List<Settlement>, id: Int): Int {
+        var low = 0
+        var high = towns.size - 1
+        while (low <= high) {
+            val middle = (low + high) / 2
+            val found = towns[middle].id
+            if (found == id) return middle
+            if (found < id) low = middle + 1 else high = middle - 1
+        }
+        return -1
     }
 
     private fun countBlocks(s: SimState) {
         val h = s.humans
         val blocks = blocksAcross(s) * blocksAcross(s)
-        if (blockFirst.size != blocks + 1) blockFirst = IntArray(blocks + 1)
+        if (blockNext.size != blocks) {
+            blockFirst = IntArray(blocks + 1)
+            blockNext = IntArray(blocks)
+        }
         blockFirst.fill(0)
         for (slot in 0 until h.count) if (canFight(s, slot)) blockFirst[blockOf(s, h.tile[slot]) + 1]++
         for (b in 1..blocks) blockFirst[b] += blockFirst[b - 1]
-        val next = blockFirst.copyOf()
-        for (slot in 0 until h.count) if (canFight(s, slot)) neighbours[next[blockOf(s, h.tile[slot])]++] = slot
+        blockFirst.copyInto(blockNext, endIndex = blocks)
+        for (slot in 0 until h.count) {
+            if (!canFight(s, slot)) continue
+            val at = blockNext[blockOf(s, h.tile[slot])]++
+            neighbours[at] = slot
+            place[slot] = at
+        }
         blocksDone = true
     }
 
