@@ -83,7 +83,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
                 }
 
                 isInWater(s, from) && !walker.canSail(s, slot, ctx) -> {
-                    walker.swim(s, slot)
+                    swim(s, slot)
                     h.purpose[slot] = -1
                     finish(s, slot, Instinct.MOVE)
                 }

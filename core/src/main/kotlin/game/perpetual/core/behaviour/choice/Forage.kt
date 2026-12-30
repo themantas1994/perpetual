@@ -76,23 +76,15 @@ internal class Forage {
     }
 
     /**
-     * The nearest tile to [from] that is within 3 of the [food] and within 5 of [home], or the food itself if there is none to stand on.
-     * Whoever strays further from home than that is out of reach of its water.
+     * Where somebody at [from] goes to gather [food] and be within 5 tiles of [home]: nowhere if they can from where they are. Whoever
+     * strays further from home than that is out of reach of its water. It is the food itself if home has no place for it.
      */
     fun standFor(s: SimState, food: TileIndex, from: TileIndex, home: TileIndex): TileIndex {
         val side = s.world.side
-        val x = nearest(from % side, food % side, home % side, side)
-        val y = nearest(from / side, food / side, home / side, side)
-        if (x < 0 || y < 0) return food
-        val t = y * side + x
-        return if (isInWater(s, t) || s.world.fireDays[t] > 0 || s.world.floodDays[t] > 0) food else t
-    }
-
-    /** The place nearest to [from] on a line that is within 3 of [food] and 5 of [home], -1 if there is none. */
-    private fun nearest(from: Int, food: Int, home: Int, side: Int): Int {
-        val low = maxOf(0, food - BehaviourRates.FORAGE_RANGE, home - BehaviourRates.HOME_RANGE)
-        val high = minOf(side - 1, food + BehaviourRates.FORAGE_RANGE, home + BehaviourRates.HOME_RANGE)
-        return if (low > high) -1 else from.coerceIn(low, high)
+        val isPlace = distance(side, from, food) <= BehaviourRates.FORAGE_RANGE && distance(side, from, home) <= BehaviourRates.HOME_RANGE
+        if (isPlace && !isInWater(s, from)) return from
+        val place = ground.standFor(s, home, food)
+        return if (place < 0) food else place
     }
 
     /** Whether a day of gathering here gives this person clearly more than the day costs them. */

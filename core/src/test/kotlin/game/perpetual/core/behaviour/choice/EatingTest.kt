@@ -12,6 +12,8 @@ import game.perpetual.core.contracts.Purpose
 import game.perpetual.core.contracts.Settlement
 import game.perpetual.core.contracts.Sex
 import game.perpetual.core.contracts.SimState
+import game.perpetual.core.contracts.Stream
+import game.perpetual.core.engine.createRng
 import game.perpetual.core.world.addBody
 import game.perpetual.core.world.addPlant
 import game.perpetual.core.world.biomass
@@ -234,6 +236,51 @@ class EatingTest {
         s.humans.busy(0, Purpose.FOOD, target = s.tile(24, 16))
         Village(s).days(1)
         assertTrue(apart(s, s.humans.tile[0], town.home) <= 5)
+    }
+
+    @Test
+    fun `whatever water is about, those at home come to the food that can be gathered from there`() {
+        var tried = 0
+        for (seed in 1L..600L) {
+            val rng = createRng(seed, Stream.WORLD_GEN)
+            val s = peopleState()
+            val home = s.tile(16, 16)
+            // Rivers that wind about the home
+            val river = s.addBody()
+            repeat(4) {
+                var x = 7 + rng.int(19)
+                var y = 7 + rng.int(19)
+                repeat(12) {
+                    if (s.tile(x, y) != home) s.flow(river, s.tile(x, y))
+                    if (rng.chance(0.5f)) x = (x + rng.int(3) - 1).coerceIn(1, 30) else y = (y + rng.int(3) - 1).coerceIn(1, 30)
+                }
+            }
+            val ground = HomeGround().also { it.walkAround(s, home) }
+            val food = s.tile(8 + rng.int(17), 8 + rng.int(17))
+            if (s.world.water[food].toInt() != 0 || !ground.canGather(food)) continue
+            tried++
+            s.grow(s.addPlant(edible = 8f), food, 90)
+            val town = s.contentTown(home, food = 0f)
+            val walker = Walker(FakeParts()).also { it.beginDay(s) }
+            val slot = s.person(home, town)
+            val v = Village(s)
+            for (start in 0 until s.world.tiles step 7) {
+                if (apart(s, start, home) > 5 || isInWater(s, start) || !walker.leadsOnFoot(s, start, home, v.ctx, 99)) continue
+                s.humans.tile[slot] = start
+                s.humans.purpose[slot] = -1
+                s.humans.need(slot, Need.HUNGER, 60f)
+                s.humans.need(slot, Need.FATIGUE, 0f)
+                town.stock[Good.FOOD.ordinal] = 0f
+                s.plants[food * 24] = 90
+                v.days(8)
+                val at = s.humans.tile[slot]
+                assertTrue(
+                    s.hunger(slot) < 60f,
+                    "map $seed: food at ${food % 32}, ${food / 32}, from ${start % 32}, ${start / 32} to ${at % 32}, ${at / 32}",
+                )
+            }
+        }
+        assertTrue(tried > 100, "$tried")
     }
 
     @Test

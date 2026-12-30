@@ -12,6 +12,10 @@ internal class HomeGround {
     private var walked = IntArray(0)
     private var gathered = IntArray(0)
     private var walk = 0
+
+    /** The same for the walk that looks for a place to stand. */
+    private var stoodOn = IntArray(0)
+    private var stand = 0
     private val queue = IntArray((2 * BehaviourRates.HOME_RANGE + 1) * (2 * BehaviourRates.HOME_RANGE + 1))
 
     fun walkAround(s: SimState, home: TileIndex) {
@@ -37,6 +41,34 @@ internal class HomeGround {
             }
         }
     }
+
+    /**
+     * Where to stand to gather [food] from [home]: the first dry tile within 3 of it on a walk outwards from home, -1 if there is none.
+     * It does not depend on who asks. A place that was the nearest to each one's own would be another one on each day of a way round
+     * water, and they would walk to and fro until they starve.
+     */
+    fun standFor(s: SimState, home: TileIndex, food: TileIndex): TileIndex {
+        val side = s.world.side
+        if (stoodOn.size != s.world.tiles) stoodOn = IntArray(s.world.tiles)
+        stand++
+        stoodOn[home] = stand
+        queue[0] = home
+        var next = 0
+        var met = 1
+        while (next < met) {
+            val here = queue[next++]
+            if (distance(side, here, food) <= BehaviourRates.FORAGE_RANGE && isSafe(s, here)) return here
+            forTilesNear(side, here, 1) { t ->
+                if (stoodOn[t] != stand && distance(side, t, home) <= BehaviourRates.HOME_RANGE && isStepOnFoot(s, here, t)) {
+                    stoodOn[t] = stand
+                    queue[met++] = t
+                }
+            }
+        }
+        return -1
+    }
+
+    private fun isSafe(s: SimState, t: TileIndex): Boolean = !isInWater(s, t) && s.world.fireDays[t] <= 0 && s.world.floodDays[t] <= 0
 
     /** Whether [tile] can be gathered from the home that was walked around last. */
     fun canGather(tile: TileIndex): Boolean = gathered[tile] == walk

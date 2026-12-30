@@ -1,6 +1,5 @@
 package game.perpetual.core.behaviour
 
-import game.perpetual.core.contracts.DeathCause
 import game.perpetual.core.contracts.Mode
 import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.SimContext
@@ -209,16 +208,6 @@ internal class Walker(private val parts: OtherParts) {
         seek(s, s.humans.tile[slot], -1, 0)
         if (steps > 0) follow(s, slot)
         escaping = false
-    }
-
-    /** Brings someone who is in the water with nothing to cross it to land within 3 tiles, or drowns them (spec 2.12). */
-    fun swim(s: SimState, slot: Int) {
-        val land = nearestLand(s, s.humans.tile[slot], BehaviourRates.SWIM_RANGE)
-        if (land < 0) {
-            s.humans.hurt(slot, DeathCause.ACCIDENT, BehaviourRates.SUDDEN_DEATH)
-        } else {
-            s.humans.tile[slot] = land
-        }
     }
 
     fun canSail(s: SimState, slot: Int, ctx: SimContext): Boolean = prepare(s, slot, ctx).let { waterSpeed > 0f }
