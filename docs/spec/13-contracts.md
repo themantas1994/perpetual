@@ -383,6 +383,9 @@ fun describe(s: SimState, ref: Ref): InspectView
 - `EnvironmentSystem` deletes a water body when its `emptyDays` reaches 1. `UndoPaint` puts a deleted body back.
 - `:core` packages `assets/data/*.json` as main resources; all data files are read from there.
 - `context.events` is `state.events`. At the end of `step()`, `Simulation` adds the events with `keep` to the chronicle, counts every BIRTH and DEATH in `years`, then clears the list.
+- **Minds of the dead.** `kill` does not remove `minds[id]`. `MemorySystem` reads the dead person's own bonds, ends each one on the other side, gives the memories, and then removes the minds of everyone with a DEATH event in `state.events`. So `minds` holds the living and, until `MemorySystem` has next run, those who died since it last ran; a save made after a `Kill` command holds them too. To ask whether someone is alive, use `humans.slotOf(id) ≥ 0`, never `minds`.
+- `onDeath` copies the memories, bonds and languages into new lists; a soul never shares a list with a mind.
+- On rebirth, bonds return through `changeBond(s, child, other, strength / 2)` for each `other` who is alive, so both sides have them.
 - **During a tick only `LifecycleSystem` calls `kill`**, because `kill` moves slots while other systems loop over them. Everyone else calls `Humans.hurt`; a sudden death is `hurt(slot, cause, 1000f)`. `LifecycleSystem` kills those at health 0, with the cause of the largest `harm`, or `GOD` if there is none. Commands may call `kill`.
 - Code outside `NatureSystem` sets a dead animal's health to 0, and `NatureSystem` removes it. `HARVEST_ANIMAL` is the exception: it takes the food, calls `animals.remove` and raises `DEAD_ANIMAL`.
 - `tryReserve(count)` adds `count` to `unborn` if living + unborn + count ≤ 10,000. `createHuman` always uses up one reservation, so every caller reserves first.
@@ -452,11 +455,13 @@ A save slot is a file name of `a`–`z`, `0`–`9` and `-`, chosen by the screen
 | JOURNEY | B2 | person | | | no |
 | DISASTER | A3 (drought, natural flood), B13 | −1 | radius; −1 = whole world | `DisasterKind` name | yes |
 | PARTNERED | B8 | one | the other | | no |
-| RECORD_LOST | B11 | −1 | record id | node id | yes |
-| KNOWLEDGE_LOST, KNOWLEDGE_DORMANT | B11 | −1 | | node id | yes |
+| RECORD_LOST | B11; tile = the record's tile, or −1 | −1 | record id | node id | yes |
+| KNOWLEDGE_LOST, KNOWLEDGE_DORMANT | B11; tile = the record's tile, or −1 | −1 | | node id | yes |
 | SETTLEMENT_FOUNDED, SETTLEMENT_ENDED | B2 | a founder / −1 | settlement id | | yes |
 | EPIDEMIC | B6 | −1 | settlement id | strain name | yes |
 | EXTINCTION | B1 | −1 | species id | species name | yes |
 | WORLD_EMPTY | B5, when the last living person dies | −1 | | | yes |
 
 Natural storms raise no event (about 18 a year). `MemorySystem` alone turns events into memories, so nobody else calls `remember` for an event in this table. Witnesses are people in the same block; for DISASTER, people within the radius.
+
+The memory of a witnessed death has the `DeathCause` name as its tag ("I saw Ona die of hunger"). The memory of a bonded person's death has `<BondKind>:<DeathCause>`, for example `CHILD:HUNGER` ("My child Ona died of hunger"); the bond kind says what the dead person was to the one who remembers. The DEATH event itself keeps the plain cause. In `Row.Story` for a memory the tag is passed on unchanged.

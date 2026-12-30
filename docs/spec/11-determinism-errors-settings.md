@@ -2,7 +2,7 @@
 
 ## 11.1 Randomness
 - Generator: xoshiro256**, seeded through SplitMix64 from `worldSeed xor (stream.ordinal × 0x9E3779B97F4A7C15)`. One per `Stream` (13).
-- `:core` never uses `kotlin.random`, `java.util.Random`, `Math.random`, clocks, thread order or hash-map order. Maps that are iterated use sorted keys. CI searches for these.
+- `:core` never uses `kotlin.random`, `java.util.Random`, `Math.random`, clocks, thread order or hash-map order. Maps that are iterated use sorted keys; a map may be walked unsorted only where the result cannot depend on the order, marked `order-free:` with the reason. CI searches for these.
 - `sin`, `exp`, `ln`, `pow` come only from `StrictMath`.
 - **Promise:** the same app version, seed and commands at the same ticks give the same world. Saving and loading in the middle does not change it. This is tested on the JVM and on one device. Being identical between different devices is expected but **unverified**, so it is not promised to players.
 - Speed, heat limits and what is on screen never affect results.
