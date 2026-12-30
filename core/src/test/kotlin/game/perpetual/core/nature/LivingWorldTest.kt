@@ -16,6 +16,7 @@ import game.perpetual.core.save.SaveMeta
 import game.perpetual.core.world.DistanceResourceIndex
 import game.perpetual.core.world.EnvironmentSystem
 import game.perpetual.core.world.PaintHandler
+import game.perpetual.core.world.effectiveWarmth
 import game.perpetual.core.world.generateWorld
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -64,7 +65,7 @@ class LivingWorldTest {
     @Test
     fun `the animals of the table are placed, grown and in places where they can live`() {
         val s = seeded()
-        val start = listOf(500, 350, 300, 200, 250, 700, 500, 300, 80, 40, 30, 900, 150, 100)
+        val start = listOf(500, 350, 300, 200, 250, 700, 500, 300, 50, 30, 40, 900, 150, 300)
         // The table is for a side of 192; a world of 128 has four ninths of its tiles
         assertEquals(start.map { Math.round(it * 4 / 9f) }, List(14) { s.alive(it) })
         val a = s.animals
@@ -73,6 +74,42 @@ class LivingWorldTest {
             assertEquals(kind.habitat == Habitat.WATER, s.world.water[a.tile[slot]] != 0.toByte())
             assertTrue(-a.bornTick[slot] >= kind.matureDays)
         }
+    }
+
+    @Test
+    fun `animals begin where no season harms them, or where the worst one harms them least`() {
+        /** For each animal of the species its stress in the worse of the two extreme seasons. */
+        fun harm(s: SimState, species: Int): List<Float> {
+            val a = s.animals
+            val of = (0 until a.count).filter { a.species[it].toInt() == species }
+            val seasons = listOf(171, 354).map { day ->
+                s.tick = day
+                of.map { stress(a.tolerance, it * 5, effectiveWarmth(s, a.tile[it]), s.world.air.oxygen, 0f) }
+            }
+            return of.indices.map { maxOf(seasons[0][it], seasons[1][it]) }
+        }
+        val s = seeded()
+        for (kind in s.animalSpecies) assertEquals(0f, harm(s, kind.id).max(), 0.11f, kind.name)
+
+        // At a warmth of 9 the edges have 9.5 in their summer, 1 more than a bear bears, and everywhere else is worse
+        val hot = world().also { it.world.air = it.world.air.copy(warmth = 9f) }
+        seedLife(hot, createRng(7, Stream.NATURE))
+        val bears = harm(hot, BEAR)
+        assertTrue(bears.min() in 1f..1.3f, "${bears.min()}")
+        assertTrue(bears.max() <= bears.min() + 0.11f, "${bears.max()}")
+    }
+
+    @Test
+    fun `hunters begin in fours of both sexes, beside prey`() {
+        val s = seeded()
+        val a = s.animals
+        val wolves = (0 until a.count).filter { a.species[it].toInt() == WOLF }
+        for (four in wolves.chunked(4)) {
+            assertTrue(four.maxOf { x -> four.maxOf { distance(128, a.tile[x], a.tile[it]) } } <= 6)
+            assertEquals((four.size + 1) / 2, four.count { a.female[it] })
+        }
+        val prey = (0 until a.count).filter { a.species[it].toInt() in s.animalSpecies[WOLF].eatsAnimals }
+        assertTrue(wolves.all { w -> prey.any { distance(128, a.tile[w], a.tile[it]) <= 3 } })
     }
 
     @Test
@@ -121,6 +158,8 @@ class LivingWorldTest {
             assertTrue(animals >= 10, "$animals animal species left")
             assertTrue(plants >= 10, "$plants plant species left")
             assertTrue(s.animals.count in 1000..15_000)
+            for (id in listOf(LARGE_FISH, BEAR)) assertTrue(s.alive(id) > 0, "seed $seed: ${s.animalSpecies[id].name}")
+            assertTrue(s.plantSpecies[SAP_TREE].alive, "seed $seed: sap tree")
         }
     }
 }

@@ -24,6 +24,7 @@ const val GRAIN = 1
 const val BERRY = 3
 const val BROADLEAF = 5
 const val PALM = 7
+const val SAP_TREE = 8
 const val REED = 10
 const val SCRUB = 11
 const val WEED = 12

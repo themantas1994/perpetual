@@ -13,7 +13,7 @@ class SpeciesFileTest {
     private val s = makeState { addDefaultSpecies(this) }
 
     @Test
-    fun `the thirteen plants are those of spec 3-3`() {
+    fun `the thirteen plants are those of spec 3-3, with sap trees from warmth 7`() {
         val rows = s.plantSpecies.map { p ->
             listOf(p.growth, p.woody, p.fibre, p.edible, p.sap, p.tolerance[0], p.tolerance[1], p.tolerance[3])
         }
@@ -26,7 +26,7 @@ class SpeciesFileTest {
             listOf(0.04f, 9f, 2f, 3f, 1f, 4f, 8f, 4f),
             listOf(0.04f, 9f, 2f, 1f, 1f, 1.5f, 6.5f, 4f),
             listOf(0.05f, 7f, 6f, 6f, 0f, 7f, 10f, 3f),
-            listOf(0.04f, 8f, 1f, 0f, 8f, 7.5f, 10f, 3f),
+            listOf(0.04f, 8f, 1f, 0f, 8f, 7f, 10f, 3f),
             listOf(0.18f, 1f, 9f, 3f, 0f, 4f, 8f, 2f),
             listOf(0.20f, 2f, 8f, 1f, 0f, 3f, 9.5f, 4f),
             listOf(0.06f, 6f, 3f, 1f, 0f, 5f, 10f, 5f),
@@ -44,12 +44,12 @@ class SpeciesFileTest {
     }
 
     @Test
-    fun `the fourteen animals are those of spec 3-4`() {
+    fun `the fourteen animals are those of spec 3-4, as tuned for survival`() {
         val rows = s.animalSpecies.map { a ->
             listOf(a.size, a.temper, a.speed, a.litter, a.gestationDays, a.matureDays, a.lifespanDays / 365) + a.tolerance.take(3)
         }
         val table = listOf(
-            listOf(5f, 5f, 6, 1, 200, 500, 14, 2f, 8f, 3f),
+            listOf(5f, 5f, 6, 2, 200, 500, 14, 2f, 9f, 3f),
             listOf(4f, 3f, 5, 2, 150, 400, 14, 2f, 9f, 2.5f),
             listOf(8f, 3f, 4, 1, 280, 700, 18, 2f, 9f, 3f),
             listOf(7f, 3f, 9, 1, 335, 900, 24, 2f, 8.5f, 3f),
@@ -58,8 +58,8 @@ class SpeciesFileTest {
             listOf(1f, 3f, 8, 6, 28, 180, 7, 2f, 9.5f, 3f),
             listOf(0.5f, 6f, 2, 6, 22, 60, 2, 3f, 10f, 2.5f),
             listOf(4f, 3f, 8, 4, 63, 600, 11, 1f, 8f, 3f),
-            listOf(6f, 9f, 7, 3, 110, 1000, 14, 4f, 10f, 3f),
-            listOf(7f, 8f, 5, 2, 220, 1500, 24, 1f, 7.5f, 3f),
+            listOf(6f, 9f, 7, 5, 110, 1000, 14, 4f, 10f, 3f),
+            listOf(7f, 8f, 5, 2, 220, 1500, 24, 1f, 8.5f, 3f),
             listOf(1f, 5f, 3, 8, 10, 200, 4, 1.5f, 9.5f, 2f),
             listOf(4f, 5f, 5, 4, 20, 700, 10, 1.5f, 9f, 2.5f),
             listOf(1f, 1f, 0, 6, 15, 300, 6, 1f, 9f, 1.5f),
@@ -75,17 +75,18 @@ class SpeciesFileTest {
     }
 
     /**
-     * Four diets are wider than the table of spec 3.4: deer also eat conifers, cattle flax and reed, horses flax and scrub, and rabbits
+     * Six diets differ from the first table of spec 3.4. Bears do not hunt deer, which otherwise die out within twenty years. Large fish
+     * also eat water weed: small fish starve by the thousand now and then, and pure hunters do not outlast that. Four are wider: deer also eat conifers, cattle flax and reed, horses flax and scrub, and rabbits
      * flax. With the table's diets nobody eats those plants, they take the room of the rest, and the grazers starve within years.
      */
     @Test
-    fun `each eats what the table says, and four of them more`() {
+    fun `each eats what the table says`() {
         val plants = mapOf(
             0 to listOf(0, 3, 5, 6), 1 to listOf(0, 3, 11), 2 to listOf(0, 1, 9, 10), 3 to listOf(0, 9, 11), 4 to listOf(3, 4, 5),
             5 to listOf(0, 2, 9),
-            6 to listOf(0, 1, 2), 7 to listOf(1, 4), 10 to listOf(3), 11 to listOf(12), 13 to listOf(12),
+            6 to listOf(0, 1, 2), 7 to listOf(1, 4), 10 to listOf(3), 11 to listOf(12), 12 to listOf(12), 13 to listOf(12),
         )
-        val animals = mapOf(8 to listOf(0, 1, 4, 5), 9 to listOf(0, 2, 3, 4), 10 to listOf(0, 11, 12), 12 to listOf(11))
+        val animals = mapOf(8 to listOf(0, 1, 4, 5), 9 to listOf(0, 2, 3, 4), 10 to listOf(11, 12), 12 to listOf(11))
         for (a in s.animalSpecies) {
             assertArrayEquals((plants[a.id] ?: emptyList()).toIntArray(), a.eatsPlants.sortedArray(), a.name)
             assertArrayEquals((animals[a.id] ?: emptyList()).toIntArray(), a.eatsAnimals.sortedArray(), a.name)

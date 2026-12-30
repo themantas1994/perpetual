@@ -191,7 +191,12 @@ internal fun poisonFor(s: SimState, t: TileIndex): Float {
 }
 
 /** Salt of the water, and 0 on land: it matters only to what lives in the water (spec 3.1). */
-internal fun saltOf(s: SimState, t: TileIndex): Float = if (isLand(s, t)) 0f else s.world.body(s.world.water[t].toInt() and 0xFF)?.salt ?: 0f
+internal fun saltOf(s: SimState, t: TileIndex): Float = if (isLand(s, t)) {
+    0f
+} else {
+    s.world.body(s.world.water[t].toInt() and 0xFF)?.salt
+        ?: 0f
+}
 
 /** Whether the ground, or the water, feeds plants at all. */
 internal fun isFertile(s: SimState, t: TileIndex): Boolean = if (isLand(s, t)) {

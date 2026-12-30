@@ -15,6 +15,7 @@ import game.perpetual.core.world.setAir
 import game.perpetual.core.world.tile
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.math.abs
@@ -132,8 +133,8 @@ class AnimalLifeTest {
             return if (s.animals.count == 0) 100f else 100f - s.animals.health[0]
         }
         assertEquals(0f, loss {})
-        // Row 7 is 0.75 warmer than the air, so 10 there: 2 points above 8, 4 health a point and day
-        assertEquals(24f, loss { setAir { copy(warmth = 9.25f) } }, 0.01f)
+        // Row 7 is 0.75 warmer than the air, so 10 there: 1 point above 9, 4 health a day
+        assertEquals(12f, loss { setAir { copy(warmth = 9.25f) } }, 0.01f)
         // Half a point of oxygen too little: stress 1 and breathing 10 + 5
         assertEquals(57f, loss { setAir { copy(oxygen = 2.5f) } }, 0.01f)
         assertEquals(12f, loss { setAir { copy(poison = 4f) } }, 0.01f)

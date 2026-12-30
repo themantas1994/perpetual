@@ -218,7 +218,7 @@ class NatureHandlerTest {
         no(Refusal.VALUE_OUT_OF_RANGE, AnimalPatch(health = 5f, ageDays = -1))
         no(Refusal.VALUE_OUT_OF_RANGE, AnimalPatch(ageDays = 200 * 365))
         no(Refusal.VALUE_OUT_OF_RANGE, AnimalPatch(tolerance = mapOf(Tol.SALT_MAX to 10.5f)))
-        no(Refusal.VALUE_OUT_OF_RANGE, AnimalPatch(tolerance = mapOf(Tol.WARMTH_MIN to 9f)))
+        no(Refusal.VALUE_OUT_OF_RANGE, AnimalPatch(tolerance = mapOf(Tol.WARMTH_MIN to 9.5f)))
         no(Refusal.VALUE_OUT_OF_RANGE, AnimalPatch(tile = 5000))
         no(Refusal.WRONG_HABITAT, AnimalPatch(health = 5f, tile = s.tile(5, 8)))
         no(Refusal.NOT_FOUND, AnimalPatch(tameOwner = 77))
