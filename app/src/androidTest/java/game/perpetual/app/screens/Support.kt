@@ -13,11 +13,14 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
+import game.perpetual.app.R
 
 typealias ScreenRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
 
@@ -35,6 +38,17 @@ fun ScreenRule.back() {
     waitForIdle()
     runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
     waitForIdle()
+}
+
+private const val PREVIEW_WAIT_MS = 30_000L
+
+/**
+ * Waits for the New World screen's preview; call it before a tap on anything under the map. The preview starts after a delay that
+ * the test's own waiting does not see, and the lines that come with it push the rows below down, so that a tap meant for Create
+ * can land on the row above it.
+ */
+fun ComposeTestRule.waitForPreview() = waitUntil("the preview is drawn", PREVIEW_WAIT_MS) {
+    onAllNodesWithContentDescription(text(R.string.newworld_preview)).fetchSemanticsNodes().isNotEmpty()
 }
 
 /** Answers every system picker with [answer], and keeps what was asked for. */
