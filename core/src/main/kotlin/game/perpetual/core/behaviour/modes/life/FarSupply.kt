@@ -18,6 +18,10 @@ internal class FarSupply(private val tally: Tally) {
     var homes = IntArray(0)
         private set
 
+    /** The supply of all blocks together: a tag that is not in it is nowhere. */
+    var anywhere = 0
+        private set
+
     fun read(s: SimState) {
         if (stamp == tally.stamp) return
         stamp = tally.stamp
@@ -27,12 +31,15 @@ internal class FarSupply(private val tally: Tally) {
         if (homes.size < s.world.tiles) homes = IntArray(s.world.tiles)
         for (g in 0 until s.settlements.size) homes[s.settlements[g].home] = stamp
         blocks.fill(0)
+        var all = 0
         for (t in 0 until s.world.tiles) {
             if (homes[t] != stamp) {
                 val b = t / side / Limits.BLOCK * across + t % side / Limits.BLOCK
                 blocks[b] = blocks[b] or s.supply[t]
+                all = all or s.supply[t]
             }
         }
+        anywhere = all
     }
 
     fun across(side: Int): Int = (side + Limits.BLOCK - 1) / Limits.BLOCK
@@ -49,6 +56,7 @@ internal class FarSupply(private val tally: Tally) {
         val y = home / side / Limits.BLOCK
         var tries = 0
         val bit = 1 shl tag.ordinal
+        if (anywhere and bit == 0) return -1
         for (ring in 0 until across) {
             // The nearest tile of a block this many blocks off
             if (ring > 0 && (ring - 1) * Limits.BLOCK + 1 > reach) break

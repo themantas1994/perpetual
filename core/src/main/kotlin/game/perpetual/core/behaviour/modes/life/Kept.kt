@@ -63,7 +63,7 @@ internal class DayCount(private val tally: Tally) {
     private var days = IntArray(0)
     private var ids = IntArray(0)
 
-    fun get(s: SimState, g: Int): Int = if (g < days.size && days[g] == tally.day && ids[g] == s.settlements[g].id) values[g] else 0
+    fun get(s: SimState, g: Int): Int = if (g < days.size && days[g] == tally.day && ids[g] == tally.townId(s, g)) values[g] else 0
 
     fun set(s: SimState, g: Int, value: Int) {
         if (g >= days.size) {
@@ -74,7 +74,7 @@ internal class DayCount(private val tally: Tally) {
         }
         values[g] = value
         days[g] = tally.day
-        ids[g] = s.settlements[g].id
+        ids[g] = tally.townId(s, g)
     }
 }
 

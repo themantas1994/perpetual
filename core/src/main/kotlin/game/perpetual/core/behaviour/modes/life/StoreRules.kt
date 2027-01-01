@@ -247,15 +247,14 @@ internal class CarryRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally
 internal class TrackRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally) {
     private val trackers = DayCount(tally)
 
-    /** By settlement and range, the game that was found. */
-    private val game = Kept(tally, Tally.RANGE_SLOTS)
+    /** By settlement and range, the game that was found: the lowest ids first, so that the next is at hand when one is caught. */
+    private val game = Kept(tally, Tally.RANGE_SLOTS * GAME_KEPT)
+    private val lowest = IntArray(GAME_KEPT)
 
     override fun find(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, ctx: SimContext): TileIndex {
         if (town.aidToday[Aid.TRACKING.ordinal] >= LifeModeRates.MOST_TRACKING) return -1
         if (trackers.get(s, g) >= maxOf(1, tally.members(s, g) / LifeModeRates.PEOPLE_PER_TRACKER)) return -1
-        val range = range(s, slot)
-        val animals = tally.animals
-        val found = game.find(g, tally.rangeSlot(range), { animals.isWild(s, it) }) { animals.lowestLand(s, town.home, range) }
+        val found = gameFor(s, g, town, range(s, slot))
         if (found < 0) return -1
         val t = s.animals.tile[s.animals.slotOf(found)]
         return if (isLand(s, t)) t else town.home
@@ -264,5 +263,24 @@ internal class TrackRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally
     override fun work(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
         town.raise(Aid.TRACKING, LifeModeRates.TRACKING_PER_E * e)
         trackers.set(s, g, trackers.get(s, g) + 1)
+    }
+
+    /** The wild land animal of the lowest id within [range] of home, -1 for none. */
+    private fun gameFor(s: SimState, g: Int, town: Settlement, range: Int): Int {
+        val first = tally.rangeSlot(range) * GAME_KEPT
+        for (k in 0 until GAME_KEPT) {
+            val id = game.get(g, first + k)
+            if (id == UNKNOWN) break
+            // -1 says that there were no more
+            if (id < 0) return -1
+            if (tally.animals.isWild(s, id)) return id
+        }
+        tally.animals.lowestLand(s, town.home, range, lowest)
+        for (k in 0 until GAME_KEPT) game.put(g, first + k, lowest[k])
+        return lowest[0]
+    }
+
+    private companion object {
+        const val GAME_KEPT = 8
     }
 }

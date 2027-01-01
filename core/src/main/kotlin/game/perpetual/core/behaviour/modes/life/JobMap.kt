@@ -29,6 +29,9 @@ internal class JobMap {
     private var builderAt = IntArray(0)
     private var reading = 0
 
+    /** How many actions the tree had at that reading. */
+    private var actions = 0
+
     fun sync(s: SimState, tally: Tally) {
         val count = s.jobs.size
         val tail = if (count == 0) null else s.jobs[count - 1]
@@ -41,7 +44,7 @@ internal class JobMap {
 
     private fun read(s: SimState, tally: Tally) {
         reading++
-        val actions = s.tree.actions.size
+        actions = s.tree.actions.size
         val towns = s.settlements.size
         if (onTile.size < s.world.tiles) onTile = IntArray(s.world.tiles)
         if (first.size < towns * actions) {
@@ -75,7 +78,7 @@ internal class JobMap {
 
     /** The unfinished work of this action in the settlement at [g]. There is one at a time, which everyone builds at. */
     fun of(s: SimState, g: Int, action: ActionDef): Job? {
-        val at = g * s.tree.actions.size + action.index
+        val at = g * actions + action.index
         return if (firstAt[at] == reading) s.jobs[first[at]] else null
     }
 

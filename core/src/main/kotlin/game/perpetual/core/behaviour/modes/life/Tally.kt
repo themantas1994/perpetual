@@ -89,6 +89,10 @@ internal class Tally(private val keeps: Boolean = true) {
     private var slots = IntArray(0)
     private var townOfSlot = IntArray(0)
 
+    /** The settlement id of each slot, and of each settlement position, when the members were read. */
+    private var idOfSlot = IntArray(0)
+    private var townIds = IntArray(0)
+
     /** The position in `SimState.settlements` of the settlement [id], -1 for none. */
     fun position(s: SimState, id: Int): Int {
         var low = 0
@@ -108,8 +112,13 @@ internal class Tally(private val keeps: Boolean = true) {
         if (id < 0) return -1
         // Most are where they were when the members were read, which saves the search
         readMembers(s)
-        val g = townOfSlot[slot]
-        return if (g >= 0 && g < s.settlements.size && s.settlements[g].id == id) g else position(s, id)
+        return if (idOfSlot[slot] == id) townOfSlot[slot] else position(s, id)
+    }
+
+    /** The id of the settlement at [g]. */
+    fun townId(s: SimState, g: Int): Int {
+        readMembers(s)
+        return townIds[g]
     }
 
     /** How many live in the settlement at [g]. */
@@ -139,17 +148,21 @@ internal class Tally(private val keeps: Boolean = true) {
         if (start.size < count + 1) {
             start = IntArray(count * 2 + 1)
             next = IntArray(count * 2 + 1)
+            townIds = IntArray(count * 2 + 1)
         }
+        for (g in 0 until count) townIds[g] = s.settlements[g].id
         if (slots.size < h.count) {
             val room = maxOf(h.count, minOf(Limits.MAX_HUMANS, h.count * 2))
             slots = IntArray(room)
             townOfSlot = IntArray(room)
+            idOfSlot = IntArray(room)
         }
         start.fill(0, 0, count + 1)
         for (slot in 0 until h.count) {
             val id = h.settlement[slot]
             val g = if (id < 0) -1 else position(s, id)
             townOfSlot[slot] = g
+            idOfSlot[slot] = id
             if (g >= 0) start[g + 1]++
         }
         for (g in 0 until count) start[g + 1] += start[g]
@@ -163,19 +176,19 @@ internal class Tally(private val keeps: Boolean = true) {
     private var doneBy = IntArray(0)
 
     fun isDone(s: SimState, g: Int, action: Int): Boolean {
-        val i = g * s.tree.actions.size + action
-        return i < doneDay.size && doneDay[i] == day && doneBy[i] == s.settlements[g].id
+        val i = g * tree.actionCount + action
+        return i < doneDay.size && doneDay[i] == day && doneBy[i] == townId(s, g)
     }
 
     fun setDone(s: SimState, g: Int, action: Int) {
-        val i = g * s.tree.actions.size + action
+        val i = g * tree.actionCount + action
         if (i >= doneDay.size) {
-            val room = s.settlements.size * s.tree.actions.size * 2
+            val room = s.settlements.size * tree.actionCount * 2
             doneDay = doneDay.copyOf(room)
             doneBy = doneBy.copyOf(room)
         }
         doneDay[i] = day
-        doneBy[i] = s.settlements[g].id
+        doneBy[i] = townId(s, g)
     }
 
     // ---- Distances that people fetch from, of which there are only a few, numbered to index what is kept by them
@@ -185,8 +198,16 @@ internal class Tally(private val keeps: Boolean = true) {
     var rangeCount = 0
         private set
 
+    private var lastSlot = 0
+
     fun rangeSlot(range: Int): Int {
-        for (i in 0 until rangeCount) if (ranges[i] == range) return i
+        if (lastSlot < rangeCount && ranges[lastSlot] == range) return lastSlot
+        for (i in 0 until rangeCount) {
+            if (ranges[i] == range) {
+                lastSlot = i
+                return i
+            }
+        }
         if (rangeCount == RANGE_SLOTS) {
             rangeCount = 0
             stamp++
@@ -210,6 +231,8 @@ internal class TreeFacts(tree: TechTree) {
 
     /** By action index, what sets an action apart from the others of its mode. 0 for most. */
     val variant = IntArray(tree.actions.size) { Variant.of(tree.actions[it].id) }
+
+    val actionCount = tree.actions.size
 
     private fun nodeOf(tree: TechTree, action: String): Int = tree.actions.firstOrNull { it.id == action }?.givenBy ?: -1
 }
