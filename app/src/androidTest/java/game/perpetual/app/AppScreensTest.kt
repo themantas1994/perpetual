@@ -16,7 +16,6 @@ import game.perpetual.app.screens.back
 import game.perpetual.app.screens.button
 import game.perpetual.app.screens.newworld.WorldMaker
 import game.perpetual.app.screens.text
-import game.perpetual.app.screens.waitForPreview
 import game.perpetual.app.session.SaveSlot
 import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.SimEvent
@@ -30,7 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The ways between the screens (spec 10.1), and that stage 1 offers nothing that has nothing behind it. */
+/** The ways between the screens (spec 10.1), and that stage 2 offers nothing that has nothing behind it. */
 @RunWith(AndroidJUnit4::class)
 class AppScreensTest {
     @get:Rule
@@ -103,7 +102,6 @@ class AppScreensTest {
         compose.setContent { Screens() }
         click(R.string.home_new_world)
         compose.onNodeWithText(text(R.string.newworld_people), substring = true).assertDoesNotExist()
-        compose.waitForPreview()
         click(R.string.newworld_create)
         compose.waitForIdle()
         assertEquals(0, asked?.founders)
@@ -113,7 +111,7 @@ class AppScreensTest {
     }
 
     @Test
-    fun whatStageOneDoesNotHaveIsNotOffered() {
+    fun whatStageTwoDoesNotHaveIsNotOffered() {
         compose.setContent { Screens() }
         compose.onNode(button(R.string.home_help)).assertDoesNotExist()
         continueWorld()
@@ -135,13 +133,16 @@ class AppScreensTest {
         compose.onNodeWithText(text(R.string.settings_news_line)).assertDoesNotExist()
         compose.back()
         menu(R.string.laws_title)
-        compose.onNode(button(R.string.laws_tab_land)).assertIsDisplayed()
-        compose.onNode(button(R.string.laws_tab_plants)).assertDoesNotExist()
-        compose.onNode(button(R.string.laws_tab_animals)).assertDoesNotExist()
+        for (id in listOf(R.string.laws_tab_land, R.string.laws_tab_plants, R.string.laws_tab_animals)) {
+            compose.onNode(button(id)).assertIsDisplayed()
+        }
         compose.back()
         compose.onNode(button(R.string.world_tool_paint)).performClick()
         compose.onNode(button(R.string.world_paint_water)).assertExists()
-        compose.onNode(button(R.string.world_paint_plants)).assertDoesNotExist()
+        compose.onNode(button(R.string.world_paint_plants)).assertExists()
+        compose.onNode(button(R.string.world_tool_life)).performClick()
+        compose.onNode(button(R.string.laws_new_animal)).assertExists()
+        compose.onNode(button(R.string.world_menu_people)).assertDoesNotExist()
     }
 
     @Test

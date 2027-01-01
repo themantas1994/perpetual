@@ -26,14 +26,18 @@ import game.perpetual.app.map.MapTool
 import game.perpetual.app.screens.world.ExtraTool
 import game.perpetual.app.screens.world.WorldMenuItem
 import game.perpetual.app.screens.world.WorldScreen
+import game.perpetual.app.screens.world.tools.LifeState
+import game.perpetual.app.screens.world.tools.lifeTool
 import game.perpetual.app.session.Heat
 import game.perpetual.app.session.SaveOutcome
 import game.perpetual.app.session.SaveSlot
 import game.perpetual.app.session.SessionStatus
 import game.perpetual.app.session.Speed
+import game.perpetual.core.contracts.AnimalSpecies
 import game.perpetual.core.contracts.Command
 import game.perpetual.core.contracts.CommandResult
 import game.perpetual.core.contracts.EventKind
+import game.perpetual.core.contracts.Habitat
 import game.perpetual.core.contracts.InspectView
 import game.perpetual.core.contracts.Ref
 import game.perpetual.core.contracts.Refusal
@@ -161,6 +165,39 @@ class WorldScreenTest {
         map.performCustomAccessibilityActionWithLabel(text(R.string.world_what_is_here))
         assertEquals(List(2) { "select ${Ref.Tile(camera.centre)}" }, session.calls)
         assertEquals(1, session.sent.size)
+    }
+
+    @Test
+    fun theLifeToolPlacesTheChosenAnimalsWhereTheMapIsTapped() {
+        session.latest.set(snapshot())
+        for ((id, name) in listOf("Deer", "Wolf").withIndex()) {
+            session.state.animalSpecies += AnimalSpecies(
+                id, name, -1, IntArray(0), IntArray(0), 5f, 5f, 6, 1, 200, 500, 5_000, Habitat.LAND, false, 0.1f, FloatArray(5),
+            )
+        }
+        val state = LifeState()
+        compose.setContent { WorldScreen(session, FakeSettings(), "w-a", {}, {}, extraTools = listOf(lifeTool(state)), camera = camera) }
+        compose.waitUntil(10_000) { camera.view != null }
+        val map = compose.onNodeWithContentDescription(text(R.string.world_map))
+        compose.onNode(button(R.string.world_tool_life)).performClick()
+        compose.onNodeWithText("Wolf").performScrollTo().performClick().assertIsSelected()
+        compose.slide(text(R.string.world_life_count), 25f)
+        compose.waitForIdle()
+        map.performTouchInput { click(center) }
+        compose.waitUntil(10_000) { session.sent.isNotEmpty() }
+        val c = session.sent.single() as Command.SpawnAnimals
+        assertEquals(listOf(1, camera.centre, 25), listOf(c.species, c.tile, c.count))
+
+        // A new one is made on the spot and chosen
+        session.result = CommandResult.Ok(0)
+        compose.onNode(button(R.string.laws_new_animal)).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.laws_name)).fill("Elk")
+        compose.onNode(button(R.string.laws_apply)).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("Elk", (session.sent.last() as Command.DefineAnimal).species.name)
+        assertEquals(0, state.species)
+        compose.onNode(button(R.string.world_done)).performScrollTo().performClick()
+        compose.onNode(button(R.string.laws_new_animal)).assertDoesNotExist()
     }
 
     @Test
