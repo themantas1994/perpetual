@@ -131,6 +131,9 @@ class NewWorldStateTest {
         assertEquals(listOf(false, false, false), listOf(state.creating, state.canCancel, state.failed))
         assertEquals(emptyList<String>(), session.calls)
         assertEquals(null, state.createdSlot)
+        assertEquals(null, state.preview)
+        advanceTimeBy(400)
+        assertNotNull(state.preview, "the form is drawn again, also if it was left before its first preview")
 
         maker.gate = null
         state.create()

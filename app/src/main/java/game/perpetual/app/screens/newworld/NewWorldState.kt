@@ -109,7 +109,7 @@ class NewWorldState(
     private var drawing: Job? = null
     private var making: Job? = null
 
-    /** Draws the first preview. */
+    /** Draws the first preview, if it is not there or on its way. */
     fun start() {
         if (preview == null && drawing == null) draw()
     }
@@ -155,6 +155,8 @@ class NewWorldState(
             } finally {
                 creating = false
                 canCancel = false
+                // Back at the form, which may not have had its preview yet
+                if (createdSlot == null) start()
             }
         }
     }
