@@ -14,23 +14,14 @@ import game.perpetual.core.contracts.Stream
 import game.perpetual.core.contracts.TileIndex
 import game.perpetual.core.contracts.Tol
 
-/** What the player does to plants and animals (spec 8.1). */
+/** What the player does to species and animals (spec 8.1). Painting plants is for `PaintHandler`, which can undo it. */
 class NatureHandler : CommandHandler {
     override fun handle(state: SimState, command: Command, ctx: SimContext): CommandResult? = when (command) {
         is Command.DefinePlant -> definePlant(state, command.species)
-
         is Command.DefineAnimal -> defineAnimal(state, command.species)
-
         is Command.SpawnAnimals -> spawn(state, command, ctx)
-
         is Command.EditAnimal -> edit(state, command.id, command.patch)
-
         is Command.RemoveAnimal -> remove(state, command.id)
-
-        is Command.SetPlants -> setPlants(state, command).also {
-            if (it is CommandResult.Ok) ctx.resources.rebuildNear(state, command.tiles)
-        }
-
         else -> null
     }
 

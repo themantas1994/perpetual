@@ -11,7 +11,8 @@ private const val EVERY_PLANT = -1
 
 /**
  * Sets the biomass of a species on those of the tiles that suit it and skips the others; 0 clears it, also where it no longer
- * belongs. Species -1 with biomass 0 clears every plant. The caller has the resource index look at the tiles again.
+ * belongs. Species -1 with biomass 0 clears every plant. `PaintHandler` calls it, keeps what
+ * undo needs and has the resource index look at the tiles again.
  */
 internal fun setPlants(s: SimState, c: Command.SetPlants): CommandResult {
     val species = s.plantSpecies.firstOrNull { it.id == c.species }
