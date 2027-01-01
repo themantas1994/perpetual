@@ -319,6 +319,7 @@ class DistanceResourceIndex : ResourceIndex {
             Good.STONE to ResourceTag.STONE,
             Good.FIBRE to ResourceTag.FIBRE,
             Good.CLAY to ResourceTag.CLAY,
+            Good.SAND to ResourceTag.SAND,
             Good.COPPER to ResourceTag.COPPER,
             Good.TIN to ResourceTag.TIN,
             Good.LEAD to ResourceTag.LEAD,
