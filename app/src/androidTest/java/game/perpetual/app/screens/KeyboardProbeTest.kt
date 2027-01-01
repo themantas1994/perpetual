@@ -46,68 +46,42 @@ class KeyboardProbeTest {
         return "apply ${node.boundsInRoot.top.toInt()}-${node.boundsInRoot.bottom.toInt()} of ${node.root?.semanticsOwner?.rootSemanticsNode?.size?.height}"
     }
 
-    private fun tries(settle: Long): String {
-        val lines = ArrayList<String>()
-        var missed = 0
-        repeat(12) { i ->
-            session.sent.clear()
-            compose.onNode(button(R.string.laws_new_material)).performScrollTo().performClick()
-            compose.onNodeWithText(text(R.string.laws_name)).performTextReplacement("Ash")
-            if (settle > 0) {
-                SystemClock.sleep(settle)
-                compose.waitForIdle()
-            }
-            compose.onNode(button(R.string.laws_apply)).performScrollTo()
-            val before = place()
-            compose.onNode(button(R.string.laws_apply)).performClick()
-            compose.waitForIdle()
-            if (session.sent.isEmpty()) {
-                missed++
-                val after = place()
-                SystemClock.sleep(1000)
-                compose.waitForIdle()
-                if (lines.size < 3) lines += "try $i: $before, then $after, a second later ${place()}"
-                compose.onNode(button(R.string.home_cancel)).performScrollTo().performClick()
-                compose.waitForIdle()
-            }
-            SystemClock.sleep(300)
-        }
-        return "missed $missed of 12 after $settle ms\n" + lines.joinToString("\n")
-    }
-
-    @Test
-    fun a_asItIs() {
-        compose.setContent { Sheet() }
-        fail(tries(0))
-    }
-
-    @Test
-    fun b_settled() {
-        compose.setContent { Sheet() }
-        fail(tries(1500))
-    }
-
-    @OptIn(ExperimentalComposeUiApi::class)
-    @Test
-    fun c_withoutKeyboard() {
-        compose.setContent { InterceptPlatformTextInput({ _, _ -> awaitCancellation() }) { Sheet() } }
-        fail(tries(0))
-    }
-
-    @Test
-    fun d_howTheScreenChanges() {
-        compose.setContent { Sheet() }
+    private fun watch(): String {
         compose.onNode(button(R.string.laws_new_material)).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.laws_name)).performTextReplacement("Ash")
         val seen = ArrayList<String>()
         val start = SystemClock.uptimeMillis()
         compose.onNode(button(R.string.laws_apply)).performScrollTo()
         while (SystemClock.uptimeMillis() - start < 4000) {
-            val r = Rect()
-            compose.activity.window.decorView.getWindowVisibleDisplayFrame(r)
-            val now = "${place()}, visible ${r.bottom}"
+            val now = place()
             if (seen.lastOrNull()?.substringAfter("ms: ") != now) seen += "${SystemClock.uptimeMillis() - start} ms: $now"
         }
-        fail(seen.take(11).joinToString("\n"))
+        compose.onNode(button(R.string.laws_apply)).performClick()
+        compose.waitForIdle()
+        return (seen + "sent ${session.sent.size}").takeLast(11).joinToString("\n")
+    }
+
+    @Test
+    fun a_withKeyboardTheTapComesLate() {
+        compose.setContent { Sheet() }
+        fail(watch())
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun b_withoutKeyboardTheTapComesLate() {
+        compose.setContent { InterceptPlatformTextInput({ _, _ -> awaitCancellation() }) { Sheet() } }
+        fail(watch())
+    }
+
+    @Test
+    fun c_windowWithoutKeyboard() {
+        compose.runOnUiThread { compose.activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM) }
+        compose.setContent { androidx.compose.material3.OutlinedTextField("a", {}, label = { androidx.compose.material3.Text("field") }) }
+        compose.onNodeWithText("field").performClick()
+        SystemClock.sleep(3000)
+        val r = Rect()
+        compose.activity.window.decorView.getWindowVisibleDisplayFrame(r)
+        fail("visible to ${r.bottom} of ${compose.activity.window.decorView.height}")
     }
 }
