@@ -289,7 +289,7 @@ class WorldStats(val people: Int, val unborn: Int, val perpetuals: Int, val wait
 sealed interface Ref { data class Tile(val index: TileIndex) : Ref; data class Animal(val id: Int) : Ref; data class Human(val id: Int) : Ref
     data class Settlement(val id: Int) : Ref; data class Record(val id: Int) : Ref; data class Soul(val id: Int) : Ref }
 sealed interface Row { data class Value(val label: String, val value: String) : Row; data class Bar(val label: String, val value: Float, val max: Float) : Row
-    data class Link(val label: String, val ref: Ref) : Row      // labels are string keys, resolved by the app
+    data class Link(val label: String, val ref: Ref, val name: String? = null) : Row   // `label` is a string key; `name` is shown as it is
     data class Story(val event: SimEvent, val index: Int = -1) : Row }   // a memory or event; `index` is the one EditMemory takes
 class InspectView(val ref: Ref, val title: String, val sections: List<Pair<String, List<Row>>>, val gone: Boolean)
 ```
@@ -381,6 +381,7 @@ fun describe(s: SimState, ref: Ref): InspectView
 - `apply` throws if no handler takes the command.
 - In `CreateWater`, `DefineMaterial`, `DefinePlant` and `DefineAnimal`, `id = -1` means new; the new id comes back in `Ok.newId`.
 - `EnvironmentSystem` deletes a water body when its `emptyDays` reaches 1. `UndoPaint` puts a deleted body back.
+- A `Row.Link` with a `name` shows the label and the name ("Mother: Ireka"); without one, only the label. A name comes from the world and is never looked up as a key.
 - `:core` packages `assets/data/*.json` as main resources; all data files are read from there.
 - `context.events` is `state.events`. At the end of `step()`, `Simulation` adds the events with `keep` to the chronicle, counts every BIRTH and DEATH in `years`, then clears the list.
 - **Minds of the dead.** `kill` does not remove `minds[id]`. `MemorySystem` reads the dead person's own bonds, ends each one on the other side, gives the memories, and then removes the minds of everyone with a DEATH event in `state.events`. So `minds` holds the living and, until `MemorySystem` has next run, those who died since it last ran; a save made after a `Kill` command holds them too. To ask whether someone is alive, use `humans.slotOf(id) ≥ 0`, never `minds`.
@@ -430,7 +431,8 @@ interface SettingsStore { val current: StateFlow<Settings>; suspend fun update(c
 enum class MapTool { LOOK, PAINT, PLACE }
 class MapCamera { val centre: TileIndex; fun zoomBy(factor: Float); fun goTo(tile: TileIndex) }
 @Composable fun MapView(session: SimSession, camera: MapCamera, tool: MapTool, brush: Int, reduceMotion: Boolean,
-    onTap: (TileIndex) -> Unit, onLongPress: (TileIndex) -> Unit, onStroke: (IntArray) -> Unit, modifier: Modifier = Modifier)
+    onTap: (TileIndex) -> Unit, onLongPress: (TileIndex) -> Unit, onStroke: (IntArray) -> Unit, modifier: Modifier = Modifier,
+    palette: Palette = Palette.DEFAULT)   // `palette` comes with C5
     // onStroke: once, when the finger lifts: every tile covered with the brush applied, each once
 // app.screens.inspector (A9 fills in; A7's World screen hosts it)
 @Composable fun InspectorSheet(session: SimSession, onClose: () -> Unit)
@@ -453,7 +455,7 @@ A save slot is a file name of `a`–`z`, `0`–`9` and `-`, chosen by the screen
 | LESSON | B11 | learner | teacher, −1 for a record or watching | node id | no |
 | FIRST_SIGHT | B10 | person | | phenomenon id | no |
 | JOURNEY | B2 | person | | | no |
-| DISASTER | A3 (drought, natural flood), B13 | −1 | radius; −1 = whole world | `DisasterKind` name | yes |
+| DISASTER | A3 (drought, natural flood), B13 | −1 | radius; −1 = whole world | `DisasterKind` name | yes; a natural flood only the first of its body in a year (2.6) |
 | PARTNERED | B8 | one | the other | | no |
 | RECORD_LOST | B11; tile = the record's tile, or −1 | −1 | record id | node id | yes |
 | KNOWLEDGE_LOST, KNOWLEDGE_DORMANT | B11; tile = the record's tile, or −1 | −1 | | node id | yes |
