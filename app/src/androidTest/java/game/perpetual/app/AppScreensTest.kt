@@ -16,6 +16,7 @@ import game.perpetual.app.screens.back
 import game.perpetual.app.screens.button
 import game.perpetual.app.screens.newworld.WorldMaker
 import game.perpetual.app.screens.text
+import game.perpetual.app.screens.waitForPreview
 import game.perpetual.app.session.SaveSlot
 import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.SimEvent
@@ -36,10 +37,11 @@ class AppScreensTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val session = FakeSession().apply { saved = listOf(SaveSlot("w-a", SaveHeader("Ireka", 0, 7, 128, 0, "0.1.0", 1, 0))) }
+    private var asked: WorldSpec? = null
     private val maker = object : WorldMaker {
         override suspend fun preview(spec: WorldSpec): SimState = makeState()
 
-        override suspend fun create(spec: WorldSpec, onProgress: (Float) -> Unit): SimState = makeState()
+        override suspend fun create(spec: WorldSpec, onProgress: (Float) -> Unit): SimState = makeState().also { asked = spec }
     }
     private var newProcess = true
     private var debugFiles = 0
@@ -101,9 +103,10 @@ class AppScreensTest {
         compose.setContent { Screens() }
         click(R.string.home_new_world)
         compose.onNodeWithText(text(R.string.newworld_people), substring = true).assertDoesNotExist()
+        compose.waitForPreview()
         click(R.string.newworld_create)
         compose.waitForIdle()
-        assertEquals(0, session.state.spec.founders)
+        assertEquals(0, asked?.founders)
         compose.onNodeWithContentDescription(text(R.string.world_map)).assertIsDisplayed()
         compose.back()
         assertHome()

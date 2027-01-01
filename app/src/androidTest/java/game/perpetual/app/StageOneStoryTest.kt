@@ -26,6 +26,7 @@ import game.perpetual.app.screens.button
 import game.perpetual.app.screens.inspector.INSPECTOR_LIST
 import game.perpetual.app.screens.laws.AirValue
 import game.perpetual.app.screens.text
+import game.perpetual.app.screens.waitForPreview
 import game.perpetual.app.session.Speed
 import game.perpetual.app.session.ThreadedSimSession
 import game.perpetual.app.ui.yearOf
@@ -118,6 +119,7 @@ class StageOneStoryTest {
             compose.onNodeWithText(text(R.string.newworld_name)).performTextReplacement(NAME)
             compose.onNodeWithText(text(R.string.newworld_seed)).performTextReplacement("20260101")
             compose.onNodeWithText("128").performScrollTo().performClick()
+            compose.waitForPreview()
             click(R.string.newworld_create)
             waitForTheMap(game)
             assertEquals(128, session.read { it.world.side })
