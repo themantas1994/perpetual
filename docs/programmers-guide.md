@@ -27,7 +27,7 @@ The package names follow [spec 13](spec/13-contracts.md). Each package folder un
 | `nature` | Plants and animals | Built |
 | `humans` | Genes, names, needs, birth, death, disease, memory | Built, not joined (J3) |
 | `behaviour` | Choosing, modes, settlements, violence | `violence/` built, not joined. The rest is stubs |
-| `knowledge` | Tech tree, phenomena, discovery, teaching | `tree/` built (the loader). The rest is stubs |
+| `knowledge` | Tech tree, phenomena, discovery, teaching | `tree/` (the loader), `phenomena/` and `discovery/` built; the last two are not joined (J3). `transfer/` is stubs |
 | `perpetual` | Souls and rebirth | Stub |
 | `god` | Player commands | Stub |
 | `inspect` | Descriptions for the inspector | Built for tiles; every other thing is "Gone" (B14) |

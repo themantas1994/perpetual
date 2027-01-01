@@ -68,7 +68,7 @@ fun growLife(state: SimState, log: Log? = null, strict: Boolean = false, onProgr
     }
 }
 
-/** Until B10 nothing that happens leaves a sign. */
+/** Until J3 joins `PhenomenonSigns` nothing that happens leaves a sign: there is nobody to see it. */
 internal object NoSigns : Signs {
     override fun raise(tile: TileIndex, phenomenon: Int) = Unit
 
