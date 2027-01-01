@@ -74,7 +74,8 @@ class NatureAllocationTest {
         var total = 0L
         repeat(30) { total += day() }
         assertEquals(12_000, s.animals.count)
-        return Days(total / 30, asked / 30, attacks).also { println("Nature: ${it.bytes} bytes and ${it.asked} questions about arms a day") }
+        println("Nature: ${total / 30} bytes and ${asked / 30} questions about arms a day")
+        return Days(total / 30, asked / 30, attacks)
     }
 
     @Test
