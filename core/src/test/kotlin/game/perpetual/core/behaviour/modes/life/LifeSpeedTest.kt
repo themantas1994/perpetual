@@ -30,7 +30,8 @@ import java.lang.management.ManagementFactory
 /**
  * The time and the bytes of these rules alone with 10,000 people and 20,000 animals on the largest map: every day each person asks
  * `canStart` of one action and works at it, and a third of them ask `canStart` and `target` of everything they know for food, water
- * and health, as `BehaviourSystem` does when they plan. The parts that others build are cheap stand-ins.
+ * and health. That is the worst case, 10 to 30 times as often as `BehaviourSystem` asks, so that a question which costs more in a
+ * larger settlement shows. The parts that others build are cheap stand-ins.
  */
 class LifeSpeedTest {
     private class Quiet : Signs {
@@ -235,6 +236,7 @@ class LifeSpeedTest {
     fun `the rules of a day of 10,000 people take little time and hardly allocate`() {
         val bean = ManagementFactory.getThreadMXBean() as ThreadMXBean
         val thread = Thread.currentThread().id
+        val faults = ArrayList<String>()
         for (nodes in intArrayOf(100, 323)) {
             for (towns in intArrayOf(170, 5)) {
                 val crowd = Crowd(towns, nodes)
@@ -273,16 +275,20 @@ class LifeSpeedTest {
                     ),
                 )
                 println("  ms a tick by mode, with the cost of the timer: $modes")
-                // A guard against a fault of another order. A phone is slower, and this computer may be busy
-                assertTrue(median < 20, "$nodes nodes, $towns towns: $median ms")
-                assertTrue(perDay < 10_000, "$nodes nodes, $towns towns: $perDay bytes")
+                if (median >= MOST_MS) faults += "$nodes nodes, $towns towns: $median ms"
+                if (perDay >= MOST_BYTES) faults += "$nodes nodes, $towns towns: $perDay bytes"
             }
         }
+        assertTrue(faults.isEmpty(), faults.joinToString())
     }
 
     private companion object {
         const val WARM = 40
         const val MEASURED = 40
         const val TIMED = 10
+
+        /** As in `PeopleSpeedTest`: a guard against a fault of another order, not an aim. A busy computer takes up to 30 ms. */
+        const val MOST_MS = 60.0
+        const val MOST_BYTES = 10_000
     }
 }
