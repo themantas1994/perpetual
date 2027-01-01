@@ -168,6 +168,25 @@ class KnowledgeGoalsTest {
     }
 
     @Test
+    fun `T-KNO-5 a sign seen 50 years before the other still counts`() {
+        // airflow-theory asks for two signs and no needs, so it is found only if the first sign has lasted
+        val s = world {
+            humans.bornTick[0] = -10 * 365
+            humans.maxAgeYears[0] = 130f
+            teach(0, "mechanics-laws")
+        }
+        val ctx = RealContext(s)
+        ctx.signs.raise(s.humans.tile[0], Phenomenon.WIND_PUSH.ordinal)
+        s.check(DiscoverySystem(answers), ctx)
+        ctx.signs.roll(s.tick)
+        ctx.signs.roll(s.tick)
+        assertFalse(s.finds("airflow-theory", checks = 50 * 365 / 30))
+        assertTrue(s.tick >= 50 * 365)
+        ctx.signs.raise(s.humans.tile[0], Phenomenon.BIRD_FLIGHT.ordinal)
+        assertTrue(s.finds("airflow-theory"))
+    }
+
+    @Test
     fun `T-KNO-5 two exposures of one node may be 50 years apart`() {
         // deep-mining asks for something seen and something done
         val node = gameTree.nodes.first { n ->
