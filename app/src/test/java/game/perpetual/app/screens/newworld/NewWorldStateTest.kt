@@ -120,6 +120,44 @@ class NewWorldStateTest {
     }
 
     @Test
+    fun `giving up leaves the form and the open world, and another one can be made`() = runTest {
+        maker.gate = CompletableDeferred()
+        val state = state()
+        state.create()
+        runCurrent()
+        assertTrue(state.canCancel)
+        state.cancel()
+        runCurrent()
+        assertEquals(listOf(false, false, false), listOf(state.creating, state.canCancel, state.failed))
+        assertEquals(emptyList<String>(), session.calls)
+        assertEquals(null, state.createdSlot)
+
+        maker.gate = null
+        state.create()
+        runCurrent()
+        assertEquals("start", session.calls.first())
+    }
+
+    @Test
+    fun `once the new world has taken its place it is too late to give up`() = runTest {
+        val saving = CompletableDeferred<Unit>()
+        val slow = object : FakeSession() {
+            override suspend fun save(slot: String): SaveOutcome {
+                saving.await()
+                return super.save(slot)
+            }
+        }
+        val state = NewWorldState(slow, maker, backgroundScope, NewWorldForm(name = "Home", seed = "1"))
+        state.create()
+        runCurrent()
+        assertEquals(true to false, state.creating to state.canCancel)
+        state.cancel()
+        saving.complete(Unit)
+        runCurrent()
+        assertNotNull(state.createdSlot)
+    }
+
+    @Test
     fun `a world with a taken name and seed gets another name`() = runTest {
         // The fixture world that the fake maker returns has seed 1
         session.saved = listOf(SaveSlot(slotFor("Home", 1), SaveHeader("Home", 0, 1, 128, 0, "0", 1, 0)))

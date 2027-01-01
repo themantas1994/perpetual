@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,10 +35,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -111,20 +116,31 @@ internal fun NewWorldContent(
             onCreated(it)
         }
     }
-    // Leaving now would leave the new world running behind the start screen
-    BackHandler(state.creating) {}
+    // At the very end it is too late: leaving would leave the new world running behind the start screen
+    BackHandler(state.creating, state::cancel)
+    val view = LocalView.current
+    DisposableEffect(state.creating) {
+        // Nobody touches the screen meanwhile, and a phone that goes to sleep would stop the work
+        view.keepScreenOn = state.creating
+        onDispose { view.keepScreenOn = false }
+    }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ScreenTitle(stringResource(R.string.newworld_title), { if (!state.creating) onBack() })
+        ScreenTitle(stringResource(R.string.newworld_title), { if (state.creating) state.cancel() else onBack() })
         if (state.creating) {
-            Text(stringResource(R.string.newworld_creating))
+            Text(stringResource(R.string.newworld_creating), style = MaterialTheme.typography.titleMedium)
+            if (!form.blank) Text(stringResource(R.string.newworld_growing))
             val progress = state.progress
             if (progress == null) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             } else {
                 LinearProgressIndicator({ progress }, Modifier.fillMaxWidth())
+                Text(stringResource(R.string.newworld_percent, (progress * 100).toInt()))
+            }
+            OutlinedButton(state::cancel, Modifier.heightIn(min = TouchSize), enabled = state.canCancel) {
+                Text(stringResource(R.string.home_cancel))
             }
             return@Column
         }
@@ -162,7 +178,7 @@ internal fun NewWorldContent(
             { blank -> state.change { it.copy(blank = blank) } },
         )
         PreviewMap(state.preview)
-        state.preview?.let { Deposits(it.deposits) }
+        Deposits(state.preview?.deposits)
         TextButton({ more = !more }, Modifier.heightIn(min = TouchSize)) {
             Text(stringResource(if (more) R.string.newworld_less else R.string.newworld_more))
         }
@@ -210,12 +226,23 @@ private fun PreviewMap(preview: Preview?) {
     }
 }
 
+/** What the land holds and lacks. It takes its full height before [present] is known, so that nothing below it moves under a finger. */
 @Composable
-private fun Deposits(present: Set<Deposit>) {
+private fun Deposits(present: Set<Deposit>?) {
     val names = Deposit.entries.associateWith { stringResource(depositName(it)) }
-    val (there, missing) = Deposit.entries.partition { it in present }
-    if (there.isNotEmpty()) Text(stringResource(R.string.newworld_deposits, there.joinToString { names.getValue(it) }))
-    if (missing.isNotEmpty()) Text(stringResource(R.string.newworld_deposits_none, missing.joinToString { names.getValue(it) }))
+    Box {
+        // All the words of both lists in a row, and one line for the break between them, are the most that they can take
+        val all =
+            stringResource(R.string.newworld_deposits, names.values.joinToString()) + " " +
+                stringResource(R.string.newworld_deposits_none, "")
+        Text(all + "\n ", Modifier.alpha(0f).clearAndSetSemantics {})
+        if (present == null) return@Box
+        val (there, missing) = Deposit.entries.partition { it in present }
+        Column {
+            if (there.isNotEmpty()) Text(stringResource(R.string.newworld_deposits, there.joinToString { names.getValue(it) }))
+            if (missing.isNotEmpty()) Text(stringResource(R.string.newworld_deposits_none, missing.joinToString { names.getValue(it) }))
+        }
+    }
 }
 
 @Composable
