@@ -3,6 +3,7 @@ package game.perpetual.core.perpetual
 import game.perpetual.core.contracts.BondKind
 import game.perpetual.core.contracts.DeathCause
 import game.perpetual.core.contracts.EventKind
+import game.perpetual.core.contracts.Instinct
 import game.perpetual.core.contracts.Sex
 import game.perpetual.core.contracts.TechTree
 import game.perpetual.core.humans.RealCalls
@@ -60,6 +61,10 @@ class RebirthTest {
         }
         h.phenomena[before] = 77L
         h.experience[before * 10] = 900
+        h.bestSeen[before * 18 + 2] = 3
+        h.bestHandled[before * 18 + 17] = 4
+        val deeds = Instinct.entries.size + shipped.actions.size
+        h.did[before * deeds + deeds - 1] = 5
         val known = h.known.copyOfRange(before * 6, before * 6 + 6)
         val traits = h.traits.copyOfRange(before * 8, before * 8 + 8)
         val oldName = h.name[before]
@@ -79,6 +84,11 @@ class RebirthTest {
         assertEquals(80, h.skill[slot * shipped.nodes.size + spear.index].toInt())
         assertEquals(77L, h.phenomena[slot])
         assertEquals(900, h.experience[slot * 10].toInt())
+        assertEquals(3, h.bestSeen[slot * 18 + 2].toInt())
+        assertEquals(4, h.bestHandled[slot * 18 + 17].toInt())
+        assertEquals(5, h.did[slot * deeds + deeds - 1].toInt())
+        // The skills count as used on the day of birth, in units of 30 days
+        assertEquals(h.bornTick[slot] / 30, h.lastUsed[slot * shipped.nodes.size + spear.index].toInt())
         val memories = s.minds.getValue(child).memories
         assertTrue(memories.any { it === remembered || (it.tick == 3 && it.tile == 40 && it.weight == 12f) })
         assertEquals(soul.id, h.soul[slot])

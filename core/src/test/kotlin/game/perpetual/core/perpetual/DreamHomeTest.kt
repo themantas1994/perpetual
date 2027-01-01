@@ -38,6 +38,31 @@ class DreamHomeTest {
     }
 
     @Test
+    fun `one dreamer's feelings do not reach the next one's dream`() {
+        val a = dreamer()
+        val b = dreamer()
+        remember(a, tile(5, 5), 90)
+        remember(b, tile(7, 7), 20)
+        remember(b, tile(5, 5), 5)
+
+        assertEquals(tile(5, 5), dreamHome(s, a))
+        assertEquals(tile(7, 7), dreamHome(s, b))
+    }
+
+    @Test
+    fun `between equal tiles, the one remembered first`() {
+        val a = dreamer()
+        val b = dreamer()
+        remember(a, tile(9, 9), 40)
+        remember(a, tile(3, 3), 40)
+        remember(b, tile(3, 3), 40)
+        remember(b, tile(9, 9), 40)
+
+        assertEquals(tile(9, 9), dreamHome(s, a))
+        assertEquals(tile(3, 3), dreamHome(s, b))
+    }
+
+    @Test
     fun `no dream without a good memory`() {
         val id = dreamer()
         assertEquals(-1, dreamHome(s, id))

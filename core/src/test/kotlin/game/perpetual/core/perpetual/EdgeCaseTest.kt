@@ -6,6 +6,7 @@ import game.perpetual.core.contracts.Sex
 import game.perpetual.core.contracts.Stream
 import game.perpetual.core.humans.RealCalls
 import game.perpetual.core.humans.addSettlement
+import game.perpetual.core.humans.bond
 import game.perpetual.core.humans.conceive
 import game.perpetual.core.humans.person
 import game.perpetual.core.humans.pregnant
@@ -105,8 +106,10 @@ class EdgeCaseTest {
         val s = town.s
         val soul = town.waitingSoul(s.person())
         val settlement = s.addSettlement()
-        s.person(Sex.F, 60, settlement.id)
-        s.person(Sex.M, 60, settlement.id)
+        val woman = s.person(Sex.F, 60, settlement.id)
+        val man = s.person(Sex.M, 60, settlement.id)
+        // Partners, so that only her age stands between them and a child
+        s.bond(woman, man)
 
         town.days(2 * 365)
 
@@ -167,9 +170,18 @@ class EdgeCaseTest {
     fun `T-PER-1 a Perpetual who dies off the world follows the same rules`() {
         val town = Town()
         val s = town.s
-        val soul = town.waitingSoul(s.person(tile = 0))
+        val away = s.person()
+        val soul = town.perpetual(away)
+        s.humans.awayUntil[s.slot(away)] = s.tick + 1_000
+
+        town.die(away)
 
         assertEquals(listOf(soul.id), s.soulQueue.toList())
+        val (mother, father) = town.couple()
+        town.bear(mother, father)
+        val child = s.slot(town.reborn())
+        assertEquals(soul.id, s.humans.soul[child])
+        assertEquals(0, s.humans.awayUntil[child], "reborn on the ground")
     }
 
     @Test

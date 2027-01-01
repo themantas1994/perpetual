@@ -125,6 +125,19 @@ class StatusTest {
     }
 
     @Test
+    fun `T-PER-1 at exactly the maximum age, removing the status gives more time`() {
+        val town = Town()
+        val s = town.s
+        val id = s.person(age = 100)
+        town.perpetual(id)
+        s.humans.maxAgeYears[s.slot(id)] = 100f
+
+        setPerpetual(s, id, false, town.ctx)
+
+        assertTrue(s.humans.maxAgeYears[s.slot(id)] > 100f)
+    }
+
+    @Test
     fun `T-PER-1 the new maximum age is capped at 132`() {
         for (seed in 1L..40L) {
             val town = Town(seed = seed)
