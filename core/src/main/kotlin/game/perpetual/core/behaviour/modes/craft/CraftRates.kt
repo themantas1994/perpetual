@@ -92,9 +92,11 @@ object CraftRates {
     const val PUPIL_RANGE = 3
     const val ADULT_YEARS = 18
 
-    /** People near a teacher who are looked at for a lesson, and tried with one. (T) */
+    /** No node of the tree may be learned before this age. */
+    const val PUPIL_AGE = 2
+
+    /** People near a teacher who are looked at in one day: for company, and for a lesson beside those they have a bond with. (T) */
     const val LOOKED_AT = 24
-    const val TRIED = 4
 
     /** Listeners whom a day of talk keeps company. (T) */
     const val LISTENERS = 10

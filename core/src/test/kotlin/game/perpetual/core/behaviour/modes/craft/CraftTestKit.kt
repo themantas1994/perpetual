@@ -6,6 +6,7 @@ import game.perpetual.core.contracts.Deposit
 import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Material
 import game.perpetual.core.contracts.Mode
+import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.Settlement
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
@@ -49,9 +50,6 @@ internal class FakeCraftParts : CraftParts {
 
     override fun canDo(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): Boolean = able && s.knowsNode(slot, a.givenBy)
 
-    override fun bestEffect(s: SimState, slot: Int, mode: Mode, ctx: SimContext): Float =
-        s.tree.actions.filter { it.mode == mode && canDo(s, slot, it, ctx) }.maxOfOrNull { effect(s, slot, it) } ?: 0f
-
     override fun learn(s: SimState, learner: Int, node: Int, ctx: SimContext): Boolean {
         learned += learner to node
         s.learnNode(learner, node)
@@ -85,6 +83,15 @@ internal class CraftKit(side: Int = 32, seed: Long = 1, keeps: Boolean = true) {
     val town: Settlement = town(home)
 
     fun tile(x: Int, y: Int): TileIndex = y * s.world.side + x
+
+    /** Every resource beside every tile. */
+    fun everythingInReach() = ResourceTag.entries.forEach { ctx.resources.distances[it] = 0 }
+
+    /** No resource anywhere, so that nothing that needs one can be done. */
+    fun nothingInReach() {
+        parts.able = false
+        ctx.resources.distances.clear()
+    }
 
     fun town(at: TileIndex): Settlement {
         val town = Settlement(s.nextId++, "Ford", at, 0, -1, 0, 0, FloatArray(Good.entries.size), false, 0f, 0f)

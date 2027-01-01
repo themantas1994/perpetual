@@ -2,40 +2,77 @@ package game.perpetual.core.behaviour.craft
 
 import game.perpetual.core.contracts.ActionDef
 import game.perpetual.core.contracts.DeathCause
-import game.perpetual.core.contracts.Mode
+import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.Purpose
 import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
+import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.Stream
 import game.perpetual.core.contracts.TileIndex
+import game.perpetual.core.knowledge.hasEach
+import game.perpetual.core.knowledge.tagsInReach
 
 /** `1 + E/2` with the best vehicle that they can use now, 1 without one. */
 internal fun landSpeedFactor(s: SimState, slot: Int, ctx: SimContext, parts: CraftParts): Float {
-    val vehicles = craftFacts(s.tree).vehicles
-    var best = 0f
-    for (i in vehicles.indices) {
-        val a = s.tree.actions[vehicles[i]]
-        if (!knows(s, slot, a.givenBy)) continue
-        val e = parts.effect(s, slot, a)
-        if (e > best && parts.canDo(s, slot, a, ctx)) best = e
-    }
+    val best = bestOfUsable(s, slot, ctx, parts, craftFacts(s.tree).vehicles, afloat = false) { a -> parts.effect(s, slot, a) }
     return 1 + CraftRates.SPEED_GAIN * best
 }
 
 /** `6 x E^0.5` tiles a day with the best vessel, 0 without one. */
-internal fun waterSpeed(s: SimState, slot: Int, ctx: SimContext, parts: CraftParts): Float =
-    CraftRates.WATER_SPEED * StrictMath.sqrt(parts.bestEffect(s, slot, Mode.CROSS_WATER, ctx).toDouble()).toFloat()
+internal fun waterSpeed(s: SimState, slot: Int, ctx: SimContext, parts: CraftParts): Float {
+    val vessels = craftFacts(s.tree).vessels
+    val best = bestOfUsable(s, slot, ctx, parts, vessels, isAfloat(s, slot)) { a -> parts.effect(s, slot, a) }
+    return CraftRates.WATER_SPEED * StrictMath.sqrt(best.toDouble()).toFloat()
+}
 
 /** The furthest that any vessel they can use now goes from land, the side of the map for no limit, 0 without one. */
 internal fun waterRange(s: SimState, slot: Int, ctx: SimContext, parts: CraftParts): Int {
     val facts = craftFacts(s.tree)
-    var best = 0
-    for (i in facts.vessels.indices) {
-        val a = s.tree.actions[facts.vessels[i]]
+    return bestOfUsable(s, slot, ctx, parts, facts.vessels, isAfloat(s, slot)) { a ->
         val own = facts.range[a.index]
-        val range = if (own == Int.MAX_VALUE) s.world.side else own
-        if (range > best && knows(s, slot, a.givenBy) && parts.canDo(s, slot, a, ctx)) best = range
+        if (own == Int.MAX_VALUE) s.world.side.toFloat() else own.toFloat()
+    }.toInt()
+}
+
+/** On the water and not on a bridge over it. */
+private fun isAfloat(s: SimState, slot: Int): Boolean {
+    val t = s.humans.tile[slot]
+    return !isLand(s, t) && !isSite(s, t, SiteType.BRIDGE)
+}
+
+/**
+ * The greatest [value] among those of [actions] that the person can use now, 0 if there is none. It answers as `canDo` would for
+ * each, but looks up what is within reach once for all of them, and not at all for one who knows none: the walker asks about
+ * many people every day. What a vessel is made of is needed to set out: whoever is [afloat] goes on with what they know.
+ */
+private inline fun bestOfUsable(
+    s: SimState,
+    slot: Int,
+    ctx: SimContext,
+    parts: CraftParts,
+    actions: IntArray,
+    afloat: Boolean,
+    value: (ActionDef) -> Float,
+): Float {
+    val h = s.humans
+    var best = 0f
+    var tags = 0
+    var looked = false
+    for (i in actions.indices) {
+        val a = s.tree.actions[actions[i]]
+        if (!knows(s, slot, a.givenBy)) continue
+        val node = s.tree.nodes[a.givenBy]
+        if (s.tick - h.bornTick[slot] < node.minAge * Limits.DAYS_PER_YEAR) continue
+        if (!afloat) {
+            if (h.health[slot] <= 0f || h.awayUntil[slot] > s.tick) break
+            if (node.needs.isNotEmpty()) {
+                if (!looked) tags = tagsInReach(s, slot, parts.reachOf(s, slot), ctx)
+                looked = true
+                if (!hasEach(node.needs, tags)) continue
+            }
+        }
+        best = maxOf(best, value(a))
     }
     return best
 }

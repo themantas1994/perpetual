@@ -4,6 +4,7 @@ import game.perpetual.core.contracts.ActionDef
 import game.perpetual.core.contracts.Aid
 import game.perpetual.core.contracts.Record
 import game.perpetual.core.contracts.RecordMaterial
+import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.Settlement
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
@@ -37,14 +38,14 @@ internal class RecordRule(parts: CraftParts, day: CraftDay) : TownRule(parts, da
         if (renews(a)) {
             day.records.mostWorn(s, town)?.condition = WHOLE
         } else {
-            write(s, slot, home, placeIn(s, slot, town, a, ctx), a)
+            write(s, slot, home, placeIn(s, slot, town, a, ctx), a, ctx)
         }
     }
 
-    private fun write(s: SimState, slot: Int, home: Settlement, t: TileIndex, a: ActionDef) {
+    private fun write(s: SimState, slot: Int, home: Settlement, t: TileIndex, a: ActionDef, ctx: SimContext) {
         val node = bestNode(s, slot, a.id == "draw")
         if (node < 0) return
-        val material = materialFor(s, slot, a)
+        val material = materialFor(s, slot, home.home, a, ctx)
         repeat(if (a.id == "print") CraftRates.COPIES else 1) {
             day.records.makeRoom(s)
             val record = Record(s.nextId++, node, t, home.language, material, s.humans.id[slot], s.tick, WHOLE)
@@ -74,16 +75,30 @@ internal class RecordRule(parts: CraftParts, day: CraftDay) : TownRule(parts, da
         return best
     }
 
-    /** Spec 5.10 names the materials but not who uses which: the best that the writer knows for the way they write. */
-    private fun materialFor(s: SimState, slot: Int, a: ActionDef): RecordMaterial {
-        val computing = day.facts.computing
-        for (i in computing.indices) if (knows(s, slot, computing[i])) return RecordMaterial.DIGITAL
-        return when (a.id) {
-            "draw" -> RecordMaterial.STONE
-            "stamp", "typeset", "print", "photograph" -> RecordMaterial.PRINT
-            "makePaper" -> RecordMaterial.PAPER
-            else -> if (knows(s, slot, day.facts.paper)) RecordMaterial.PAPER else RecordMaterial.CLAY
+    /**
+     * Spec 5.10 names the materials but not who uses which. Only what is written goes into a computer, and only where there is
+     * power: a digital record wears fast and cannot be read without it.
+     */
+    private fun materialFor(s: SimState, slot: Int, home: TileIndex, a: ActionDef, ctx: SimContext): RecordMaterial = when (a.id) {
+        "draw" -> RecordMaterial.STONE
+
+        "makePaper" -> RecordMaterial.PAPER
+
+        "stamp", "typeset", "print", "photograph" -> RecordMaterial.PRINT
+
+        else -> if (computes(s, slot) && isInReach(s, slot, home, ResourceTag.POWER, ctx)) {
+            RecordMaterial.DIGITAL
+        } else if (knows(s, slot, day.facts.paper)) {
+            RecordMaterial.PAPER
+        } else {
+            RecordMaterial.CLAY
         }
+    }
+
+    private fun computes(s: SimState, slot: Int): Boolean {
+        val computing = day.facts.computing
+        for (i in computing.indices) if (knows(s, slot, computing[i])) return true
+        return false
     }
 
     private companion object {

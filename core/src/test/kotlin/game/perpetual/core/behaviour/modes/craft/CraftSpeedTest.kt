@@ -29,7 +29,12 @@ import java.lang.management.ManagementFactory
  * What the craft rules cost in a tick with 10,000 people on a map of 256 x 256, called as the behaviour system would: each person
  * asks about one action and works at it, and a third of them ask about all that they know before they plan.
  *
- * The limits are ten times the aim or so, a guard against a fault of another order on a slow or busy machine.
+ * The walker asks the three travel functions too, which are timed apart: once a tick for half of all people.
+ *
+ * The limit of time is that of `PeopleSpeedTest`, far above what is measured: thread time rises on a loaded or slower machine, so
+ * it guards against a fault of another order and nothing else. The limit of bytes leaves the objects of new records out, as the
+ * rule fixes their number. They do count in the 200 KB a tick of spec 9.8, which exempts only memories and events, and the whole
+ * has been 13.5 KB at most.
  */
 class CraftSpeedTest {
     private val names = arrayOf("100 nodes, 170 towns", "100 nodes, 5 towns", "323 nodes, 170 towns", "323 nodes, 5 towns")
@@ -54,8 +59,6 @@ class CraftSpeedTest {
 
         override fun canDo(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): Boolean = s.knowsNode(slot, a.givenBy)
 
-        override fun bestEffect(s: SimState, slot: Int, mode: Mode, ctx: SimContext): Float = 2f
-
         override fun learn(s: SimState, learner: Int, node: Int, ctx: SimContext): Boolean = false
 
         override fun handle(s: SimState, slot: Int, tile: Int) = Unit
@@ -69,7 +72,8 @@ class CraftSpeedTest {
         val side = 256
         val s: SimState = makeState(side = side, tree = craftTree)
         val ctx: SimContext
-        val rules = craftRules(Plain(side))
+        val parts = Plain(side)
+        val rules = craftRules(parts)
         val actions: Array<ActionDef>
         val rule: Array<ModeRule>
 
@@ -189,6 +193,8 @@ class CraftSpeedTest {
             crowd.nextDay()
             seen += crowd.dayByMode(byMode, bytesByMode, counter, thread)
         }
+        val travel = travel(crowd, counter, thread)
+        println(travel.report(name))
         nanos.sort()
         busy.sort()
         val wall = nanos[nanos.size / 2] / 1e6
@@ -209,10 +215,42 @@ class CraftSpeedTest {
             },
         )
         assertTrue(rest < 10_000) { "$rest bytes a tick beside the records" }
-        assertTrue(ms < 20) { "$ms ms a tick" }
+        assertTrue(ms < MOST_MS) { "$ms ms a tick" }
+        assertTrue(travel.bytes < 10_000) { "${travel.bytes} bytes a tick in the travel functions" }
+    }
+
+    private class Travel(val ms: Double, val bytes: Long, val faster: Int, val afloat: Int) {
+        fun report(name: String) = "$name, travel: ${"%.2f".format(ms)} ms of the thread a tick, $bytes bytes, " +
+            "$faster faster than on foot and $afloat able to cross water"
+    }
+
+    /** The median over 20 ticks of asking all three for every second person, as the walker does for those who set out. */
+    private fun travel(crowd: Crowd, counter: ThreadMXBean, thread: Long): Travel {
+        val s = crowd.s
+        val busy = LongArray(20)
+        var bytes = 0L
+        var faster = 0
+        var afloat = 0
+        for (i in busy.indices) {
+            crowd.nextDay()
+            faster = 0
+            afloat = 0
+            val before = counter.getThreadAllocatedBytes(thread)
+            val cpu = counter.currentThreadCpuTime
+            for (slot in 0 until s.humans.count step 2) {
+                if (landSpeedFactor(s, slot, crowd.ctx, crowd.parts) > 1f) faster++
+                if (waterSpeed(s, slot, crowd.ctx, crowd.parts) > 0f && waterRange(s, slot, crowd.ctx, crowd.parts) > 0) afloat++
+            }
+            busy[i] = counter.currentThreadCpuTime - cpu
+            bytes += counter.getThreadAllocatedBytes(thread) - before
+        }
+        busy.sort()
+        return Travel(busy[busy.size / 2] / 1e6, bytes / busy.size, faster, afloat)
     }
 
     private companion object {
+        const val MOST_MS = 60
+
         /** A [Record] on a 64-bit JVM with compressed pointers: a header of 12 and 8 fields of 4. */
         const val RECORD_BYTES = 48
 

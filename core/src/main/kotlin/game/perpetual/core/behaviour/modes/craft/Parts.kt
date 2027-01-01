@@ -14,8 +14,6 @@ internal interface CraftParts {
 
     fun canDo(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): Boolean
 
-    fun bestEffect(s: SimState, slot: Int, mode: Mode, ctx: SimContext): Float
-
     fun learn(s: SimState, learner: Int, node: Int, ctx: SimContext): Boolean
 
     fun handle(s: SimState, slot: Int, tile: Int)
@@ -33,9 +31,6 @@ internal object BuiltCraftParts : CraftParts {
 
     override fun canDo(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): Boolean =
         game.perpetual.core.behaviour.canDo(s, slot, a, ctx)
-
-    override fun bestEffect(s: SimState, slot: Int, mode: Mode, ctx: SimContext): Float =
-        game.perpetual.core.behaviour.bestEffect(s, slot, mode, ctx)
 
     override fun learn(s: SimState, learner: Int, node: Int, ctx: SimContext): Boolean =
         game.perpetual.core.knowledge.learn(s, learner, node, ctx)

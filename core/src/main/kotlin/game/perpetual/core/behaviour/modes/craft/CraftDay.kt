@@ -67,10 +67,16 @@ internal class CraftDay(val keeps: Boolean = true) {
     private val next = IntArray(Limits.MAX_HUMANS)
     private val cellOf = IntArray(Limits.MAX_HUMANS)
 
-    // Those of each cell who have had no lesson today
-    private var freeHead = IntArray(0)
-    private val freeNext = IntArray(Limits.MAX_HUMANS)
-    private val freePrevious = IntArray(Limits.MAX_HUMANS)
+    // Who can still have a lesson today, cell by cell: `pupilSlots` from `pupilStart[c]`, `pupilCount[c]` of them
+    private var pupilStart = IntArray(0)
+    private var pupilCount = IntArray(0)
+    private val pupilSlots = IntArray(Limits.MAX_HUMANS)
+
+    /** By slot where they stand in `pupilSlots`, -1 if they are not there. */
+    private val pupilPlace = IntArray(Limits.MAX_HUMANS)
+
+    /** Room to note who was looked at, before any lesson changes the lists. */
+    val gathered = IntArray(Limits.MAX_HUMANS)
 
     /** By slot the day after their last lesson. */
     private val lessonDay = IntArray(Limits.MAX_HUMANS)
@@ -204,6 +210,11 @@ internal class CraftDay(val keeps: Boolean = true) {
         return taken[t] == dayNumber
     }
 
+    /** For work that somebody else began after the day's reading. */
+    fun take(t: TileIndex) {
+        taken[t] = dayNumber
+    }
+
     private fun readJobs(s: SimState) {
         jobsKnown = true
         val kinds = facts.jobKinds
@@ -287,24 +298,38 @@ internal class CraftDay(val keeps: Boolean = true) {
         cellsAcross = (side + CELL - 1) / CELL
         if (head.size != cellsAcross * cellsAcross) {
             head = IntArray(cellsAcross * cellsAcross)
-            freeHead = IntArray(cellsAcross * cellsAcross)
+            pupilStart = IntArray(cellsAcross * cellsAcross)
+            pupilCount = IntArray(cellsAcross * cellsAcross)
         }
         head.fill(-1)
-        freeHead.fill(-1)
+        pupilCount.fill(0)
         for (slot in h.count - 1 downTo 0) {
             cellOf[slot] = -1
+            pupilPlace[slot] = -1
             if (h.health[slot] <= 0f || h.awayUntil[slot] > s.tick) continue
             val cell = h.tile[slot] / side / CELL * cellsAcross + h.tile[slot] % side / CELL
             cellOf[slot] = cell
             next[slot] = head[cell]
             head[cell] = slot
-            if (hadLesson(slot)) continue
-            freeNext[slot] = freeHead[cell]
-            freePrevious[slot] = -1
-            if (freeHead[cell] >= 0) freePrevious[freeHead[cell]] = slot
-            freeHead[cell] = slot
+            if (canBeTaught(s, slot)) pupilCount[cell]++
+        }
+        var start = 0
+        for (cell in head.indices) {
+            pupilStart[cell] = start
+            start += pupilCount[cell]
+            pupilCount[cell] = 0
+        }
+        for (slot in 0 until h.count) {
+            val cell = cellOf[slot]
+            if (cell < 0 || !canBeTaught(s, slot)) continue
+            pupilPlace[slot] = pupilStart[cell] + pupilCount[cell]++
+            pupilSlots[pupilPlace[slot]] = slot
         }
     }
+
+    /** Old enough for any node at all, and without a lesson today. */
+    private fun canBeTaught(s: SimState, slot: Int): Boolean =
+        !hadLesson(slot) && s.tick - s.humans.bornTick[slot] >= CraftRates.PUPIL_AGE * Limits.DAYS_PER_YEAR
 
     /**
      * Calls [with] for up to [most] others near the person in [slot], until it returns false. They begin with those who come after
@@ -340,28 +365,33 @@ internal class CraftDay(val keeps: Boolean = true) {
         }
     }
 
-    /** As [forPeopleNear], but only those who have had no lesson today, so that a crowd of pupils is not searched in vain. */
-    inline fun forPupilsNear(s: SimState, slot: Int, most: Int, with: (Int) -> Boolean) {
+    /**
+     * As [forPeopleNear], but only those who can have a lesson today, so that a crowd of pupils is not searched in vain. All who
+     * are near stand in one row, the own cell first, and the looks begin at the place [turn] of it and go round, so that a teacher
+     * who moves [turn] on each day comes to everyone. [with] must not give a lesson: that changes the row.
+     */
+    inline fun forPupilsNear(s: SimState, slot: Int, most: Int, turn: Long, with: (Int) -> Boolean) {
         grid(s)
         val side = s.world.side
         val tile = s.humans.tile[slot]
         val x = tile % side / CELL
         val y = tile / side / CELL
+        var size = 0
+        for (i in 0 until NEAR_CELLS) size += pupilsIn(nearCell(x, y, i))
+        if (size == 0 || most <= 0) return
+        var part = 0
+        var place = (turn % size).toInt()
         var looks = most
-        for (i in 0 until NEAR_CELLS) {
-            val cell = nearCell(x, y, i)
-            if (cell < 0) continue
-            var other = firstPupil(cell)
-            while (other >= 0 && looks > 0) {
-                // Read first: a lesson takes the pupil off the list
-                val after = pupilAfter(other)
-                if (other != slot) {
-                    looks--
-                    if (!with(other)) return
-                }
-                other = after
+        repeat(size) {
+            while (place >= pupilsIn(nearCell(x, y, part))) {
+                place -= pupilsIn(nearCell(x, y, part))
+                part = (part + 1) % NEAR_CELLS
             }
-            if (looks <= 0) return
+            val other = pupilAt(nearCell(x, y, part), place++)
+            if (other != slot) {
+                if (!with(other)) return
+                if (--looks == 0) return
+            }
         }
     }
 
@@ -390,20 +420,29 @@ internal class CraftDay(val keeps: Boolean = true) {
 
     fun cellOfSlot(slot: Int): Int = cellOf[slot]
 
-    fun firstPupil(cell: Int): Int = freeHead[cell]
+    /** How many can have a lesson in [cell], which may be -1 for one off the map. */
+    fun pupilsIn(cell: Int): Int = if (cell < 0) 0 else pupilCount[cell]
 
-    fun pupilAfter(slot: Int): Int = freeNext[slot]
+    fun pupilAt(cell: Int, place: Int): Int = pupilSlots[pupilStart[cell] + place]
+
+    /** Whether the person in [slot] can have a lesson today. */
+    fun isPupil(s: SimState, slot: Int): Boolean {
+        grid(s)
+        return pupilPlace[slot] >= 0
+    }
 
     fun hadLesson(slot: Int): Boolean = lessonDay[slot] == tick + 1
 
     fun setLesson(slot: Int) {
         if (hadLesson(slot)) return
         lessonDay[slot] = tick + 1
-        if (!gridKnown || cellOf[slot] < 0) return
-        val before = freePrevious[slot]
-        val after = freeNext[slot]
-        if (before < 0) freeHead[cellOf[slot]] = after else freeNext[before] = after
-        if (after >= 0) freePrevious[after] = before
+        if (!gridKnown || pupilPlace[slot] < 0) return
+        // The last of the cell takes their place
+        val cell = cellOf[slot]
+        val last = pupilSlots[pupilStart[cell] + --pupilCount[cell]]
+        pupilSlots[pupilPlace[slot]] = last
+        pupilPlace[last] = pupilPlace[slot]
+        pupilPlace[slot] = -1
     }
 
     fun mind(s: SimState, slot: Int): Mind? {

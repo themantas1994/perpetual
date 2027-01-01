@@ -6,6 +6,7 @@ import game.perpetual.core.behaviour.waterSpeed
 import game.perpetual.core.contracts.DeathCause
 import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.Good
+import game.perpetual.core.contracts.Job
 import game.perpetual.core.contracts.Mode
 import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.SiteType
@@ -23,6 +24,7 @@ class TravelModesTest {
     @Test
     fun `CROSS_WATER goes 6 times the root of E tiles a day`() {
         val kit = CraftKit()
+        kit.everythingInReach()
         val walker = kit.person()
         val sailor = kit.person("raft")
         kit.parts.effect = 4f
@@ -33,6 +35,7 @@ class TravelModesTest {
     @Test
     fun `CROSS_WATER reaches as far from land as the best vessel that they can have now`() {
         val kit = CraftKit()
+        kit.everythingInReach()
         val expected = mapOf(
             "raft" to 3, "paddle" to 3, "sail" to 15, "buildBoat" to 15, "buildShip" to 60, "crossOcean" to 32,
             "steamShip" to 32, "sound" to 32, "shipContainers" to 32,
@@ -44,7 +47,7 @@ class TravelModesTest {
         val both = kit.person("raft", "sail")
         assertEquals(15, waterRange(kit.s, both, kit.ctx, kit.parts))
         assertEquals(0, waterRange(kit.s, kit.person(), kit.ctx, kit.parts))
-        kit.parts.able = false
+        kit.nothingInReach()
         assertEquals(0, waterRange(kit.s, both, kit.ctx, kit.parts))
         assertEquals(0f, waterSpeed(kit.s, both, kit.ctx, kit.parts))
     }
@@ -86,6 +89,7 @@ class TravelModesTest {
     @Test
     fun `MOVE_FAST makes travel 1 plus half of E times as fast`() {
         val kit = CraftKit()
+        kit.everythingInReach()
         val walker = kit.person()
         val rider = kit.person("ride")
         kit.parts.effect = 3f
@@ -95,13 +99,14 @@ class TravelModesTest {
         val driver = kit.person("ride", "driveCart")
         kit.parts.effects["driveCart"] = 5f
         assertEquals(3.5f, landSpeedFactor(kit.s, driver, kit.ctx, kit.parts), 1e-5f)
-        kit.parts.able = false
+        kit.nothingInReach()
         assertEquals(1f, landSpeedFactor(kit.s, driver, kit.ctx, kit.parts))
     }
 
     @Test
     fun `MOVE_FAST with a compass or a map is no faster`() {
         val kit = CraftKit()
+        kit.everythingInReach()
         val guide = kit.person("navigate", "map")
         kit.parts.effect = 8f
         assertEquals(1f, landSpeedFactor(kit.s, guide, kit.ctx, kit.parts))
@@ -195,6 +200,74 @@ class TravelModesTest {
         kit.days(3, builder, "boreTunnel", 10f)
         assertEquals(SiteType.BRIDGE.ordinal, kit.s.world.siteType[at].toInt())
         assertFalse(kit.canStart(builder, "boreTunnel"))
+    }
+
+    @Test
+    fun `CROSS_WATER needs its materials to set out, not to go on`() {
+        val kit = CraftKit()
+        val sailor = kit.person("sail")
+        val walker = kit.person()
+        val sea = kit.tile(25, 16)
+        kit.water(sea)
+        kit.parts.effect = 4f
+        kit.nothingInReach()
+        fun at(tile: Int) = listOf(sailor, walker).forEach { kit.s.humans.tile[it] = tile }
+        fun speed(slot: Int) = waterSpeed(kit.s, slot, kit.ctx, kit.parts)
+        fun range(slot: Int) = waterRange(kit.s, slot, kit.ctx, kit.parts)
+
+        at(sea)
+        assertEquals(12f, speed(sailor), 1e-5f)
+        assertEquals(15, range(sailor))
+        assertEquals(0f, speed(walker))
+        assertEquals(0, range(walker))
+        // On a bridge they stand on dry ground
+        kit.s.world.siteType[sea] = SiteType.BRIDGE.ordinal.toByte()
+        assertEquals(0f, speed(sailor))
+        assertEquals(0, range(sailor))
+        at(kit.home)
+        assertEquals(0f, speed(sailor))
+        assertEquals(0, range(sailor))
+    }
+
+    @Test
+    fun `CROSS_WATER goes no further with one who is too young for the vessel`() {
+        val kit = CraftKit()
+        val child = kit.person("sail")
+        kit.s.humans.bornTick[child] = kit.s.tick - 5 * 365
+        kit.everythingInReach()
+        assertEquals(0, waterRange(kit.s, child, kit.ctx, kit.parts))
+        kit.water(kit.home)
+        assertEquals(0, waterRange(kit.s, child, kit.ctx, kit.parts))
+        assertEquals(0f, waterSpeed(kit.s, child, kit.ctx, kit.parts))
+    }
+
+    @Test
+    fun `BUILD_WAY passes over a tile where somebody else has just begun to build`() {
+        val kit = CraftKit()
+        kit.town(kit.tile(26, 16))
+        val builder = kit.person("buildRoad")
+        val first = kit.target(builder, "buildRoad")
+        assertEquals(kit.tile(17, 16), first)
+        val hut = Job(first, kit.action("buildHut").index, kit.town.id, 10f)
+        kit.s.jobs += hut
+        kit.work(builder, "buildRoad", 1f)
+        assertEquals(listOf(hut), kit.s.jobs.filter { it.tile == first })
+        assertEquals(kit.tile(18, 16), kit.s.jobs.single { it !== hut }.tile)
+    }
+
+    @Test
+    fun `BUILD_WAY gives up for the day if the next tile is taken as well`() {
+        val kit = CraftKit()
+        kit.town(kit.tile(26, 16))
+        val builder = kit.person("buildRoad")
+        kit.target(builder, "buildRoad")
+        val hut = kit.action("buildHut").index
+        val others = listOf(Job(kit.tile(17, 16), hut, kit.town.id, 10f), Job(kit.tile(18, 16), hut, kit.town.id, 10f))
+        kit.s.jobs += others
+        kit.work(builder, "buildRoad", 1f)
+        assertEquals(others, kit.s.jobs.toList())
+        kit.nextDay()
+        assertEquals(kit.tile(19, 16), kit.target(builder, "buildRoad"))
     }
 
     @Test

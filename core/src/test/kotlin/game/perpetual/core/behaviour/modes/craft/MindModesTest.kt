@@ -5,6 +5,7 @@ import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Need
 import game.perpetual.core.contracts.Record
 import game.perpetual.core.contracts.RecordMaterial
+import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.SiteType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -262,6 +263,120 @@ class MindModesTest {
         kit.work(programmer, "compute", 3f)
         assertEquals(6f, kit.s.humans.studyDays[programmer], 1e-5f)
         assertEquals(3f, kit.town.aidToday[Aid.MACHINES.ordinal], 1e-5f)
+    }
+
+    /** The day of [action] on which [pupil] is taught, from 1 to [most], or 0 if they never are. */
+    private fun CraftKit.dayReached(teacher: Int, pupil: Int, action: String, most: Int = 5): Int {
+        for (day in 1..most) {
+            nextDay()
+            work(teacher, action)
+            if (parts.taught.any { it.second == pupil }) return day
+        }
+        return 0
+    }
+
+    private fun CraftKit.age(slot: Int, years: Int) {
+        s.humans.bornTick[slot] = s.tick - years * 365
+    }
+
+    @Test
+    fun `TALK reaches the one who can learn behind 40 who know it all`() {
+        val kit = CraftKit()
+        val teacher = kit.person("talk")
+        repeat(40) { kit.person("talk") }
+        val learner = kit.person()
+        assertTrue(kit.dayReached(teacher, learner, "talk") > 0)
+    }
+
+    @Test
+    fun `TALK reaches a pupil in the next cell behind a full cell of people who know it all`() {
+        val kit = CraftKit()
+        val teacher = kit.person("talk")
+        repeat(40) { kit.person("talk") }
+        val learner = kit.person(at = kit.tile(15, 16))
+        assertTrue(kit.dayReached(teacher, learner, "talk") > 0)
+    }
+
+    @Test
+    fun `CLASS reaches the one who can learn behind 60 who know it all`() {
+        val kit = CraftKit()
+        val teacher = kit.person("school")
+        repeat(60) { kit.person("school") }
+        val learner = kit.person()
+        assertTrue(kit.dayReached(teacher, learner, "school") > 0)
+    }
+
+    @Test
+    fun `TALK passes over infants, who are too young for any node`() {
+        val kit = CraftKit()
+        val teacher = kit.person("talk")
+        repeat(4) { kit.age(kit.person(), 1) }
+        val learner = kit.person()
+        kit.work(teacher, "talk")
+        assertEquals(listOf(learner), kit.parts.taught.map { it.second })
+    }
+
+    @Test
+    fun `TALK goes on past children who can learn nothing more`() {
+        val kit = CraftKit()
+        val teacher = kit.person("talk")
+        repeat(4) { kit.age(kit.person("talk"), 8) }
+        val learner = kit.person()
+        kit.work(teacher, "talk")
+        assertEquals(listOf(learner), kit.parts.taught.map { it.second })
+    }
+
+    @Test
+    fun `TALK finds the bonded pupil in a crowd of 100`() {
+        val kit = CraftKit()
+        val teacher = kit.person("talk")
+        repeat(99) { kit.person() }
+        val friend = kit.person()
+        kit.bond(teacher, friend, 40f)
+        kit.work(teacher, "talk")
+        assertEquals(friend, kit.parts.taught.single().second)
+    }
+
+    @Test
+    fun `CLASS teaches nobody under 2 years`() {
+        val kit = CraftKit()
+        val teacher = kit.person("school")
+        val infant = kit.person()
+        kit.age(infant, 1)
+        assertFalse(kit.canStart(teacher, "school"))
+        kit.work(teacher, "school")
+        assertTrue(kit.parts.taught.isEmpty())
+    }
+
+    @Test
+    fun `RECORD is digital only when written by one who computes, where power is in reach`() {
+        val always = mapOf(
+            "draw" to RecordMaterial.STONE,
+            "makePaper" to RecordMaterial.PAPER,
+            "stamp" to RecordMaterial.PRINT,
+            "typeset" to RecordMaterial.PRINT,
+            "print" to RecordMaterial.PRINT,
+            "photograph" to RecordMaterial.PRINT,
+        )
+        // Reach is 5: power at 6 tiles is out of it
+        for (away in listOf(6, 3)) {
+            val written = if (away == 3) RecordMaterial.DIGITAL else RecordMaterial.CLAY
+            for ((action, material) in always + ("write" to written)) {
+                val kit = CraftKit()
+                kit.ctx.resources.distances[ResourceTag.POWER] = away
+                val scribe = kit.person(action, "compute")
+                kit.work(scribe, action, 10f)
+                assertEquals(setOf(material), kit.s.records.map { it.material }.toSet(), "$action with power $away tiles off")
+            }
+        }
+    }
+
+    @Test
+    fun `RECORD of one who computes but has no power is on paper if they know it`() {
+        val kit = CraftKit()
+        val scribe = kit.person("write", "compute", "makePaper")
+        kit.work(scribe, "write", 10f)
+        assertEquals(RecordMaterial.PAPER, kit.s.records.single().material)
     }
 
     @Test

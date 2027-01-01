@@ -27,8 +27,10 @@ internal class WayRule(parts: CraftParts, day: CraftDay) : TownRule(parts, day) 
             var t = next(s, town, kind)
             // Somebody else may have begun there since it was looked for
             if (t >= 0 && hasJob(s, t)) {
+                day.take(t)
                 forget(town, kind)
                 t = next(s, town, kind)
+                if (t >= 0 && hasJob(s, t)) return
             }
             if (t < 0) return
             job = day.addJob(s, town, number, t, a.index, if (kind == CraftDay.ROAD) CraftRates.ROAD_DAYS else CraftRates.BRIDGE_DAYS)
