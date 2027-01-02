@@ -1,11 +1,5 @@
 package game.perpetual.core.behaviour
 
-import game.perpetual.core.behaviour.craft.BuiltCraftParts
-import game.perpetual.core.behaviour.craft.CraftParts
-import game.perpetual.core.behaviour.craft.craftRules
-import game.perpetual.core.behaviour.life.BuiltLifeParts
-import game.perpetual.core.behaviour.life.LifeParts
-import game.perpetual.core.behaviour.life.lifeRules
 import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Memory
@@ -53,23 +47,6 @@ class PeopleSpeedTest {
         private val streams = Stream.entries.map { createRng(1, it) }
 
         override fun rng(stream: Stream) = streams[stream.ordinal]
-    }
-
-    /** The game's own, but for practising, learning and teaching, which are B11's and not built yet. */
-    private object Untaught : OtherParts by BuiltParts {
-        override fun practise(s: SimState, slot: Int, node: Int, days: Float) = Unit
-    }
-
-    private object UntaughtLife : LifeParts by BuiltLifeParts {
-        override fun learn(s: SimState, slot: Int, node: Int, ctx: SimContext) = false
-    }
-
-    private object UntaughtCraft : CraftParts by BuiltCraftParts {
-        override fun learn(s: SimState, learner: Int, node: Int, ctx: SimContext) = false
-
-        override fun nextLesson(s: SimState, teacher: Int, learner: Int, ctx: SimContext) = -1
-
-        override fun teach(s: SimState, teacher: Int, learner: Int, node: Int, ctx: SimContext) = false
     }
 
     /** [towns] settlements on a grid, with homes, food and work for all; the map is that of the speed gate, with the game's tree. */
@@ -141,8 +118,8 @@ class PeopleSpeedTest {
     private fun measure(s: SimState): Triple<Double, Double, Long> {
         val ctx = Context(s.events)
         ctx.resources.rebuild(s)
-        val behaviour = BehaviourSystem(lifeRules(UntaughtLife) + craftRules(UntaughtCraft), Untaught)
-        val settlements = SettlementSystem(Untaught)
+        val behaviour = BehaviourSystem(lifeModes + craftModes)
+        val settlements = SettlementSystem()
         val times = ArrayList<Double>()
         var bytes = 0L
         repeat(WARM + MEASURED) { day ->
