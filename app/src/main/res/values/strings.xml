@@ -1428,7 +1428,7 @@
     <string name="help_reader_title">Screen reader</string>
     <string name="help_reader">The map has the actions What is here, Nearest person and Nearest settlement. Each opens the description of what it finds. The list of people under ☰ reaches everyone without the map.</string>
     <string name="help_problem_title">Something went wrong?</string>
-    <string name="help_problem">The error report is a text file with the version of the game, the model of the phone, the Android version, the world\'s name and size and the last lines of the log. You choose where it is saved. It is never sent.</string>
+    <string name="help_problem">The error report is a text file with the version of the game, the model of the phone, the Android version, the world\'s name, seed, size, day and number of people, the version of the tech tree, the time of the report and the last lines of the log. You choose where it is saved. It is never sent.</string>
     <string name="help_report">Export error report</string>
     <string name="help_report_saved">The error report is saved.</string>
     <string name="help_report_failed">The error report could not be written.</string>

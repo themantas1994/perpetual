@@ -354,6 +354,21 @@ class WorldScreenTest {
     }
 
     @Test
+    fun afterAFaultTheErrorReportCanBeExported() {
+        session.status.value = SessionStatus(Speed.PAUSED, Heat.NONE, 60, crashedAt = 365)
+        val file = File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "crash-report.txt")
+        val picker = FakePicker(Uri.fromFile(file))
+        compose.setContent {
+            picker.Around { WorldScreen(session, FakeSettings(), "w-a", {}, {}, errorReport = { it.write("the report".toByteArray()) }) }
+        }
+        compose.onNodeWithText(text(R.string.help_report)).performClick()
+        compose.waitUntil(5_000) { file.length() > 0 }
+        assertEquals("the report", file.readText())
+        compose.onNodeWithText(text(R.string.help_report_saved)).assertExists()
+        file.delete()
+    }
+
+    @Test
     fun theInspectorTakesTheToolSheetsPlace() {
         show()
         compose.onNode(button(R.string.world_tool_paint)).performClick()

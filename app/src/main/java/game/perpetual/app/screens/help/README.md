@@ -12,7 +12,7 @@ Help, and the first run (spec 10.12).
 | `HelpScreen` | The help text, the first steps again, the error report |
 | `ErrorExport` | Asks for a file and writes the report of spec 11.4 into it; used after a fault too |
 | `Tour` | The six steps and when each is done. No Android |
-| `TourCard` | The step over the map, and the offer on the start screen |
+| `TourCard` | The step beside the map, and the offer on the start screen |
 | `FirstWorldScreen` | Makes the world of seed 20260101, side 128 |
 
 The steps show in a world of that seed and size while the setting `tutorialDone` is off. What was dragged and zoomed is measured

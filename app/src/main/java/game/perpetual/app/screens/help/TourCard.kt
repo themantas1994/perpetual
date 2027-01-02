@@ -23,7 +23,10 @@ import androidx.compose.ui.unit.dp
 import game.perpetual.app.R
 import game.perpetual.app.ui.TouchSize
 
-/** The present step over the map, with the ways past it. It is read out when it changes. */
+/**
+ * The present step, with the ways past it. It is read out when it changes. It is given a place beside the map, not over it, as most
+ * steps are done on the map. Where [modifier] caps its height, the text scrolls and the two buttons stay in view.
+ */
 @Composable
 fun TourCard(tour: Tour, onSkip: () -> Unit, onEnd: () -> Unit, modifier: Modifier = Modifier) {
     val step = tour.step ?: return
@@ -40,9 +43,9 @@ fun TourCard(tour: Tour, onSkip: () -> Unit, onEnd: () -> Unit, modifier: Modifi
         color = MaterialTheme.colorScheme.tertiaryContainer,
         shape = MaterialTheme.shapes.medium,
     ) {
-        // A third of a phone at most, so that the map stays in reach at large text
-        Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            val told = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).then(told)) {
                 Text(stringResource(R.string.tour_count, step.ordinal + 1, TourStep.entries.size))
                 Text(stringResource(text))
             }

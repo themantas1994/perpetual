@@ -1,13 +1,19 @@
 package game.perpetual.app
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -15,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import game.perpetual.app.fake.FakeSession
 import game.perpetual.app.fake.FakeSettings
@@ -67,8 +74,11 @@ class AccessibilityTest {
             if (name.isBlank()) faults += "$screen: a control without a label at ${node.boundsInRoot}"
             // One that is partly scrolled away is not measured
             val whole = node.boundsInRoot.width >= node.size.width - 1 && node.boundsInRoot.height >= node.size.height - 1
-            val touch = node.touchBoundsInRoot
-            if (whole && (touch.width < least || touch.height < least)) faults += "$screen: '$name' is ${touch.width} x ${touch.height}"
+            // The size as laid out. Not the touch bounds, which Compose pads to 48 dp for anything that takes a click, and not the
+            // node's size, which for a Material chip is the 32 dp that is drawn inside the 48 dp that it takes
+            val width = node.layoutInfo.width
+            val height = node.layoutInfo.height
+            if (whole && (width < least || height < least)) faults += "$screen: '$name' is $width x $height"
         }
     }
 
@@ -78,6 +88,16 @@ class AccessibilityTest {
             config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
             listOfNotNull(config.getOrNull(SemanticsProperties.EditableText)?.text)
         return said.joinToString(" ").trim()
+    }
+
+    /** Without this the check could pass by measuring the touch area, which Compose pads to 48 dp for anything that takes a click. */
+    @Test
+    fun aControlUnder48DpIsReported() {
+        compose.setContent {
+            Box(Modifier.size(8.dp).clickable {}.semantics { contentDescription = "small" })
+        }
+        check("probe")
+        assertEquals(1, faults.size)
     }
 
     private fun click(id: Int) {
