@@ -276,13 +276,11 @@ internal class Founding(private val parts: OtherParts) {
         if (!dry && !bare && !hot && !poor) return false
         prepareWalker(s)
         // Those without water go anywhere. The others want better than they have, and cross much dry land only if they must
-        val least = when {
-            dry -> 0f
-            bare || hot -> search.livelihood(s, ctx, town.home)
-            else -> search.livelihood(s, ctx, town.home) * SettlementRates.WORTH_LEAVING_FOR
-        }
-        var home = search.beyond(s, ctx, town.home, least, SettlementRates.DRY_TILES)
-        if (home < 0 && !dry) home = search.beyond(s, ctx, town.home, least, SettlementRates.MOST_DRY_TILES)
+        val here = if (dry) 0f else search.livelihood(s, ctx, town.home)
+        val better = here * SettlementRates.WORTH_LEAVING_FOR
+        var home = search.beyond(s, ctx, town.home, if (bare || hot) here else better, SettlementRates.DRY_TILES)
+        // The weak do not come through so much dry land, so what is behind it has to be worth it
+        if (home < 0 && !dry) home = search.beyond(s, ctx, town.home, better, SettlementRates.MOST_DRY_TILES)
         if (home >= 0) move(s, day, g, home, ctx)
         return true
     }

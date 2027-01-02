@@ -332,6 +332,13 @@ class FoundingTest {
         assertTrue(leaveBareGround(5) in 21..31)
         assertTrue(leaveBareGround(10) in 26..36, "drier than anyone likes, but they are fed and strong")
         assertEquals(10, leaveBareGround(18), "nobody would arrive")
+        // Where a little still grows at home, the land behind the dry stretch is not worth those who die on the way
+        fun aLittleLeft(dry: Int) = leaveBareGround(dry) { town ->
+            town.edibleAverage = 10_000f
+            for (t in 0 until world.tiles) if (t % 64 < 16 && world.water[t].toInt() == 0) grow(0, t, 32)
+        }
+        assertTrue(aLittleLeft(5) in 21..31)
+        assertEquals(10, aLittleLeft(10))
         assertTrue(leaveBareGround(5, 26) in 21..31)
     }
 

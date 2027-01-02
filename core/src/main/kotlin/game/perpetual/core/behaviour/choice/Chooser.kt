@@ -211,23 +211,39 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         val practises = isSafe && rng.chance(BehaviourRates.PRACTICE)
         if (practises && chooseBest(s, slot, Purpose.FOOD, count, effects, kept, day, ctx, rng)) return true
 
-        val wild = forage.find(s, day, slot, kept)
-        val gathered = if (wild < 0) 0f else forage.expected(s, slot, day, wild)
+        // To look for what could be gathered takes long, and is for nothing where an action brings more than gathering ever does
+        val enough = forage.most() * outputOf(s, slot, day, physical = true)
+        var some = false
+        var plenty = false
         for (c in 0 until count) {
             food[c] = 0f
+            plentiful[c] = 0f
             if (effects[c] <= 0f) continue
             val a = s.tree.actions[candidates[c]]
             val e = effects[c] * outputOf(s, slot, day, isPhysical(a.mode))
             val brings = checkNotNull(rules[a.mode.ordinal]).food(s, slot, a, e, isSafe, ctx)
-            if (brings > gathered) food[c] = brings
+            if (brings > enough) {
+                plentiful[c] = brings
+                plenty = true
+            } else if (brings > 0f) {
+                food[c] = brings
+                some = true
+            }
         }
-        return chooseBest(s, slot, Purpose.FOOD, count, food, kept, day, ctx, rng) ||
+        if (plenty && chooseBest(s, slot, Purpose.FOOD, count, plentiful, kept, day, ctx, rng)) return true
+        if (some) {
+            val wild = forage.find(s, day, slot, kept)
+            val gathered = if (wild < 0) 0f else forage.expected(s, slot, day, wild)
+            for (c in 0 until count) if (food[c] <= gathered) food[c] = 0f
+        }
+        return (some && chooseBest(s, slot, Purpose.FOOD, count, food, kept, day, ctx, rng)) ||
             chooseInstinct(s, slot, Purpose.FOOD, danger, kept, day, ctx, rng) ||
             chooseBest(s, slot, Purpose.FOOD, count, effects, kept, day, ctx, rng)
     }
 
-    /** The food that each of the [candidates] brings, 0 for those that bring less than gathering. */
+    /** The food that each of the [candidates] brings: [plentiful] is more than gathering ever does, [food] more than it does today. */
     private var food = FloatArray(0)
+    private var plentiful = FloatArray(0)
 
     /** Of the first [count] candidates that can be done now, the one with the highest [score]. */
     private fun chooseBest(
@@ -293,6 +309,7 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
             candidates = IntArray(s.tree.actions.size)
             effects = FloatArray(s.tree.actions.size)
             food = FloatArray(s.tree.actions.size)
+            plentiful = FloatArray(s.tree.actions.size)
             order = LongArray(s.tree.actions.size)
         }
         val days = ageDays(s, slot)

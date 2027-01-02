@@ -161,7 +161,7 @@ internal class Forage {
         return dayAt(s, stand, tile) * outputOf(s, slot, day, physical = true)
     }
 
-    /** More than a day of gathering ever gives a grown person in this world. */
+    /** The most that a day of gathering gives a grown person anywhere in this world, before what they manage of a day (4.7). */
     fun most(): Float = maxOf(BehaviourRates.CARRION_A_DAY, if (kinds == 0) 0f else worth[0])
 
     /** The food that a grown person gets in a day around [here], where [best] is the best tile. */
