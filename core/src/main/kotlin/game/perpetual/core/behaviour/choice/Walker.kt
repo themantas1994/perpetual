@@ -9,7 +9,8 @@ import game.perpetual.core.contracts.TileIndex
 
 /**
  * Moves people over the map (spec 4.5): straight towards the target while the way is clear, else round what is in it with a search
- * of 24 steps. The search starts anew each day from where they are, so nobody walks to and fro before an obstacle.
+ * of 24 steps, which the way home does without. The search starts anew each day from where they are, and of ways of the same length
+ * it takes the straightest, so a walk that is looked at beforehand is the walk that is taken.
  *
  * Everything held here is scratch space or belongs to the person who moves at the moment.
  */
@@ -182,7 +183,6 @@ internal class Walker(private val parts: OtherParts) {
         waterSpeed = 0f
         detour = BehaviourRates.DETOUR
         goHome()
-        isHomeward = false
         var here = from
         var dry = 0f
         var wet = 0f
@@ -346,8 +346,7 @@ internal class Walker(private val parts: OtherParts) {
         }
         foundFrom = -1
         steps = 0
-        // Ground that is clear for as far as anyone looks may still end before an obstacle, which does not do for the way home
-        if (goStraight(s, from, target, within) && (complete || !isHomeward)) {
+        if (goStraight(s, from, target, within)) {
             keep(from, target, within)
             return
         }
@@ -364,15 +363,24 @@ internal class Walker(private val parts: OtherParts) {
             if (complete) keep(from, target, within)
             if (complete || !orNearer) return
         }
-        if (isHomeward) {
-            steps = waysHome.find(from, target, route)
-            complete = steps > 0
-            if (complete) {
-                keep(from, target, within)
-                return
-            }
+        if (isHomeward) findWayHome(s, from, target, within) else seek(s, from, target, within)
+    }
+
+    /** With a boat if the search of the day finds such a way, else on foot, however long that is. */
+    private fun findWayHome(s: SimState, from: TileIndex, target: TileIndex, within: Int) {
+        val trySailing = waterSpeed > 0f && distance(side, from, target) <= detour + within
+        if (trySailing) {
+            seek(s, from, target, within)
+            if (complete) return
         }
-        seek(s, from, target, within)
+        val walked = waysHome.find(from, target, route)
+        if (walked > 0) {
+            steps = walked
+            complete = true
+            keep(from, target, within)
+        } else if (!trySailing) {
+            seek(s, from, target, within)
+        }
     }
 
     private fun keep(from: TileIndex, target: TileIndex, within: Int) {
@@ -383,7 +391,10 @@ internal class Walker(private val parts: OtherParts) {
         foundHomeward = isHomeward
     }
 
-    /** Follows the straight way for as far as anyone looks. False if something is in it. */
+    /**
+     * Follows the straight way for as far as anyone looks, and the way home to its end: ground that is clear for a while may still
+     * end before an obstacle. [route] keeps as many steps as it holds. False if something is in the way.
+     */
     private fun goStraight(s: SimState, from: TileIndex, target: TileIndex, within: Int): Boolean {
         val side = side
         val goalX = target % side
@@ -393,7 +404,9 @@ internal class Walker(private val parts: OtherParts) {
         var x = from % side
         var y = from / side
         var here = from
-        while (steps < detour) {
+        val most = if (isHomeward) Int.MAX_VALUE else detour
+        var length = 0
+        while (length++ < most) {
             val dx = Integer.signum(goalX - x)
             val dy = Integer.signum(goalY - y)
             val next = here + dy * side + dx
@@ -404,7 +417,7 @@ internal class Walker(private val parts: OtherParts) {
             x += dx
             y += dy
             here = next
-            route[steps++] = here
+            if (steps < route.size) route[steps++] = here
             if (maxOf(StrictMath.abs(goalX - x), StrictMath.abs(goalY - y)) <= near) {
                 complete = true
                 return true

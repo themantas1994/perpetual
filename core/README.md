@@ -18,5 +18,4 @@ Only calls that Java 8 has compile here, because Android 10 lacks many newer one
 
 The files in `assets/data/` are packed into this module. Read one with `SimState::class.java.getResourceAsStream("/tech-tree.json")`.
 
-**Status:** stages 1 to 3 work, and nothing is a stub any more. `src/test/.../integration` runs them as the app does. `perpetual` is
-built too: its system comes into `newSimulation` with stage 4 (J4).
+**Status:** stages 1 to 4 work, and nothing is a stub any more. `src/test/.../integration` runs them as the app does.
