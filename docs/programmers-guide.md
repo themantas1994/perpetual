@@ -1,13 +1,13 @@
 # Programmer's guide
 
-How the code fits together, and what is built. Stages 1 to 4, the world, its plants and animals, its people with what they know, and the Perpetuals, are joined and can be played.
+How the code fits together, and what is built. Stages 1 to 4, the world, its plants and animals, its people with what they know, and the Perpetuals, are joined and can be played. Of stage 5, help, the first steps and the accessibility work are in.
 
 ## Modules
 
 | Module | What it is | Built now |
 |---|---|---|
 | `core` | The simulation, in plain Kotlin on the JVM. No Android code | Everything of stages 1 to 4 (see below) |
-| `app` | The Android app: one activity, Compose screens, OpenGL map, session | Everything of stages 1 to 4. Not yet: help, tutorial and the colour-blind palette (C5) |
+| `app` | The Android app: one activity, Compose screens, OpenGL map, session | Everything of stages 1 to 4, help, the first steps and the colour-blind palette |
 | `tools` | Command-line runs on a computer | `speed`, `soak` and `treecheck`. `balance` prints that it is not built yet (C3) |
 | `benchmark` | Speed tests on a real phone | `StartBenchmark`, `RandomBenchmark` and `TickBenchmark` (one tick of the first speed gate). Not run on a phone yet. The app's own speed test was: see [benchmarks](benchmarks/README.md) |
 | `assets` | Game data and art, outside the code | `data/tech-tree.json`: 323 nodes and 241 actions, copied unchanged from the specification; `data/materials.json`: the 24 materials; `data/species.json`: 13 plants and 14 animals; `data/names.json`: the parts of names. `sprites/`: the map's pictures, drawn by the scripts beside them |
@@ -54,6 +54,15 @@ The design is in [spec 9.4](spec/09-android.md) (threads) and [9.7](spec/09-andr
 **Following a person** is the camera's business alone: `Follower` holds the id, `FollowCamera` moves the camera with each snapshot, and the star besides pins the person in the world. `VisitModel` keeps both for as long as the world is open, so that the lists can use them too.
 
 **Perpetuals** need nothing of their own from the app but screens: the rules are called where things happen, in `kill`, at conception and birth, and by the commands.
+
+**Help and the first steps** are in `screens/help`. The offer on Home and the button in Help open a route that makes the world of
+seed 20260101 and side 128; `WorldScreen` shows the steps in a world of that seed and size while the setting `tutorialDone` is off,
+and `Tour` decides from what it sees when a step is done. The error report is written by `AppContainer`, which holds the log.
+
+**Accessibility** (spec 10.11): the map's colour-blind palette is one formula, `safeColour`, used by the preview and repeated in
+the ground shader. Space, 1 to 4 and Ctrl+Z are `worldKeys` in `app/map`. The map has three TalkBack actions. A chip shows its choice
+with a tick (`CheckChip`). `AccessibilityTest` checks that every control is labelled and 48 dp, also with large text from right to left.
+Signs that point a way have a copy in `res/values-ldrtl`.
 
 A command that no handler takes makes `Simulation.apply` throw, and the session then stops the world. `AllCommandsTest` checks that every type has one.
 
