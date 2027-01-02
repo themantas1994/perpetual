@@ -22,6 +22,7 @@ import game.perpetual.core.nature.NatureHandler
 import game.perpetual.core.nature.NatureSystem
 import game.perpetual.core.nature.addDefaultSpecies
 import game.perpetual.core.nature.seedLife
+import game.perpetual.core.perpetual.PerpetualSystem
 import game.perpetual.core.world.DistanceResourceIndex
 import game.perpetual.core.world.EnvironmentSystem
 import game.perpetual.core.world.PaintHandler
@@ -48,10 +49,7 @@ fun newSimulation(state: SimState, rng: Map<Stream, LongArray>? = null, log: Log
     return simulation
 }
 
-/**
- * The systems of spec 13.2 in their order, made anew for each world. This is stage 3: `PerpetualSystem` comes with stage 4, between
- * `LifecycleSystem` and `MemorySystem`.
- */
+/** The systems of spec 13.2 in their order, made anew for each world. */
 internal fun gameSystems(): List<SimSystem> = listOf(
     EnvironmentSystem(),
     NatureSystem(),
@@ -62,6 +60,7 @@ internal fun gameSystems(): List<SimSystem> = listOf(
     ViolenceSystem(),
     DiseaseSystem(),
     LifecycleSystem(),
+    PerpetualSystem(),
     MemorySystem(),
 )
 
