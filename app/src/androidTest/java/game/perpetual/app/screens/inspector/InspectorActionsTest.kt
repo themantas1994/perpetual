@@ -32,6 +32,7 @@ import game.perpetual.app.fake.FakeSession
 import game.perpetual.app.fake.FakeSettings
 import game.perpetual.app.screens.fill
 import game.perpetual.app.settings.Settings
+import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.core.contracts.Command
 import game.perpetual.core.contracts.CommandResult
 import game.perpetual.core.contracts.DeathCause
@@ -63,13 +64,19 @@ class InspectorActionsTest {
     private val session = FakeSession()
     private val follower = Follower()
     private var chronicle: SimEvent? = null
+    private var givenTo: Int? = null
+    private var perpetuals = true
 
     private fun show(ref: Ref, settings: Settings = Settings(), fontScale: Float = 1f, width: Int? = null) {
         session.inspect.value = describe(session.state, ref)
-        val hooks = InspectorHooks(FakeSettings(settings), follower, onChronicle = { chronicle = it })
+        val hooks = InspectorHooks(FakeSettings(settings), follower, onGive = { givenTo = it }, onChronicle = { chronicle = it })
         compose.setContent {
             val density = LocalDensity.current.density
-            CompositionLocalProvider(LocalInspectorHooks provides hooks, LocalDensity provides Density(density, fontScale)) {
+            CompositionLocalProvider(
+                LocalInspectorHooks provides hooks,
+                LocalPerpetuals provides perpetuals,
+                LocalDensity provides Density(density, fontScale),
+            ) {
                 MaterialTheme {
                     Box(if (width == null) Modifier else Modifier.width(width.dp)) { InspectorSheet(session) {} }
                 }
@@ -186,19 +193,22 @@ class InspectorActionsTest {
     }
 
     @Test
-    fun knowledgeIsGivenFromAListOfWhatIsNotKnown() {
+    fun givingKnowledgeOpensTheTechTreeForThePerson() {
         val id = session.state.makeHuman()
-        session.state.humans.known[session.state.humans.slotOf(id) * 6] = 1L
         show(Ref.Human(id))
 
         tapInList("Give knowledge")
-        compose.onNodeWithText("Gestures").assertDoesNotExist()
-        compose.onNodeWithTag(NODE_SEARCH).fill("spee")
-        compose.onNodeWithText("Speech").performClick()
 
-        val command = sent<Command.GrantNode>()
-        assertEquals(id, command.human)
-        assertEquals(1, command.node)
+        assertEquals(id, givenTo)
+    }
+
+    @Test
+    fun withoutPerpetualsNothingIsSaidOfThem() {
+        perpetuals = false
+        show(Ref.Human(session.state.makeHuman()))
+
+        scrollTo("End life")
+        compose.onNodeWithText("Make Perpetual").assertDoesNotExist()
     }
 
     @Test

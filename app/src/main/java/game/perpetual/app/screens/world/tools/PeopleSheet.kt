@@ -27,6 +27,7 @@ import game.perpetual.app.map.MapTool
 import game.perpetual.app.screens.world.ExtraTool
 import game.perpetual.app.ui.Choices
 import game.perpetual.app.ui.LabelledSlider
+import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.app.ui.SwitchRow
 import game.perpetual.app.ui.TouchSize
 import game.perpetual.core.contracts.Command
@@ -84,7 +85,7 @@ fun PeopleSheet(state: PlaceState, onDone: () -> Unit, modifier: Modifier = Modi
             valueText = stringResource(R.string.world_value_whole, state.age),
             onChange = { state.age = it.roundToInt() },
         )
-        SwitchRow(stringResource(R.string.tool_perpetual), state.perpetual, { state.perpetual = it })
+        if (LocalPerpetuals.current) SwitchRow(stringResource(R.string.tool_perpetual), state.perpetual, { state.perpetual = it })
         Text(stringResource(R.string.tool_place_hint))
         Button(onDone, Modifier.heightIn(min = TouchSize)) { Text(stringResource(R.string.world_done)) }
     }

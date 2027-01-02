@@ -1,5 +1,7 @@
 package game.perpetual.app.screens.inspector
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -18,6 +20,7 @@ import game.perpetual.core.contracts.Ref
 import game.perpetual.core.contracts.Snapshot
 import game.perpetual.core.contracts.TileIndex
 import game.perpetual.core.inspect.tapped
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 private const val FOLLOW_EVERY_MS = 100L
@@ -66,20 +69,19 @@ fun FollowCamera(session: SimSession, camera: MapCamera, follower: Follower) {
     }
 }
 
-/** For the map: a finger that drags, or an arrow key, ends the following. It takes nothing away from the map. */
+/**
+ * For the map: one finger that drags, or an arrow key, ends the following. A finger that trembles during a long press does not, nor does
+ * a pinch, which only zooms. It takes nothing away from the map.
+ */
 fun Modifier.stopsFollowing(follower: Follower): Modifier = pointerInput(follower) {
-    awaitPointerEventScope {
-        var travelled = 0f
-        while (true) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        do {
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            val pressed = event.changes.filter { it.pressed && it.previousPressed }
-            if (pressed.isEmpty()) {
-                travelled = 0f
-                continue
-            }
-            travelled += pressed.maxOf { (it.position - it.previousPosition).getDistance() }
-            if (travelled > viewConfiguration.touchSlop) follower.stop()
-        }
+            val finger = event.changes.singleOrNull { it.pressed }
+            val away = finger?.takeIf { it.id == down.id }?.let { (it.position - down.position).getDistance() } ?: 0f
+            if (away > viewConfiguration.touchSlop) follower.stop()
+        } while (event.changes.any { it.pressed })
     }
 }.onPreviewKeyEvent {
     if (it.key in listOf(Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown)) follower.stop()
@@ -88,18 +90,21 @@ fun Modifier.stopsFollowing(follower: Follower): Modifier = pointerInput(followe
 
 /** What a tap on the map opens: the only person or animal on the tile, otherwise the tile with everything on it (spec 10.6). */
 suspend fun inspectTap(session: SimSession, tile: TileIndex) {
-    session.select(session.query { s, _ -> tapped(s, tile) })
+    session.select(whatIsAt(session, tile))
 }
 
-/**
- * A long press (spec 10.9): as a tap, and a person is followed and pinned. [onPinsFull] runs if 20 living people are pinned;
- * the camera follows all the same.
- */
-suspend fun inspectLongPress(session: SimSession, follower: Follower, tile: TileIndex, onPinsFull: () -> Unit = {}) {
-    val ref = session.query { s, _ -> tapped(s, tile) }
+/** The tile itself if the world cannot say what is on it: the inspector then tells why. */
+private suspend fun whatIsAt(session: SimSession, tile: TileIndex): Ref = try {
+    session.query { s, _ -> tapped(s, tile) }
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    Ref.Tile(tile)
+}
+
+/** A long press (spec 10.9): as a tap, and the camera stays with a person. The star, which marks them for good, is a step of its own. */
+suspend fun inspectLongPress(session: SimSession, follower: Follower, tile: TileIndex) {
+    val ref = whatIsAt(session, tile)
     session.select(ref)
-    if (ref is Ref.Human) {
-        follower.follow(ref.id)
-        session.pin(ref.id, true) { pinned -> if (!pinned) onPinsFull() }
-    }
+    if (ref is Ref.Human) follower.follow(ref.id)
 }

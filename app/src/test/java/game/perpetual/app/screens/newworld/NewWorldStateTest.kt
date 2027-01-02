@@ -142,6 +142,33 @@ class NewWorldStateTest {
     }
 
     @Test
+    fun `giving up before the preview showed the last change draws it then`() = runTest {
+        val state = state()
+        state.start()
+        advanceTimeBy(301)
+        state.change { it.copy(seed = "7") }
+        maker.gate = CompletableDeferred()
+        state.create()
+        runCurrent()
+        state.cancel()
+        advanceTimeBy(301)
+        assertEquals(listOf(48_213_377L, 7L), maker.previews.map { it.seed })
+
+        // And nothing is drawn twice
+        state.create()
+        runCurrent()
+        state.cancel()
+        advanceTimeBy(301)
+        assertEquals(2, maker.previews.size)
+    }
+
+    @Test
+    fun `nobody starts on a blank world`() {
+        val blank = NewWorldForm(name = "a", seed = "1", blank = true).spec()!!
+        assertEquals(0 to 0, blank.founders to blank.perpetualFounders)
+    }
+
+    @Test
     fun `once the new world has taken its place it is too late to give up`() = runTest {
         val saving = CompletableDeferred<Unit>()
         val slow = object : FakeSession() {

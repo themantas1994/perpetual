@@ -24,6 +24,7 @@ import game.perpetual.app.settings.Settings
 import game.perpetual.app.settings.SettingsStore
 import game.perpetual.app.settings.Theme
 import game.perpetual.app.ui.Choices
+import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.app.ui.ScreenTitle
 import game.perpetual.app.ui.SwitchRow
 import game.perpetual.app.ui.TouchSize
@@ -149,8 +150,10 @@ fun SettingsScreen(
                     Toggle(R.string.settings_pause_discovery, settings.pauseOnDiscovery) { on ->
                         set { it.copy(pauseOnDiscovery = on) }
                     }
-                    Toggle(R.string.settings_pause_perpetual_death, settings.pauseOnPerpetualDeath) { on ->
-                        set { it.copy(pauseOnPerpetualDeath = on) }
+                    if (LocalPerpetuals.current) {
+                        Toggle(R.string.settings_pause_perpetual_death, settings.pauseOnPerpetualDeath) { on ->
+                            set { it.copy(pauseOnPerpetualDeath = on) }
+                        }
                     }
                     Toggle(R.string.settings_pause_last_death, settings.pauseOnLastDeath) { on ->
                         set { it.copy(pauseOnLastDeath = on) }

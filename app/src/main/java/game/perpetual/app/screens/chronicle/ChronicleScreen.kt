@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import game.perpetual.app.R
 import game.perpetual.app.session.SimSession
 import game.perpetual.app.ui.Choices
+import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.app.ui.ScreenTitle
 import game.perpetual.app.ui.TouchSize
 import game.perpetual.app.ui.text.eventText
@@ -89,7 +90,7 @@ fun ChroniclePanel(session: SimSession, onGoTo: (TileIndex) -> Unit, modifier: M
     LazyColumn(modifier.fillMaxWidth().testTag(CHRONICLE_LIST), list) {
         item(key = "filters") {
             Choices(
-                ChronicleFilter.entries,
+                if (LocalPerpetuals.current) ChronicleFilter.entries else ChronicleFilter.entries - ChronicleFilter.PERPETUALS,
                 filter,
                 { stringResource(filterName(it)) },
                 { filter = it },

@@ -37,6 +37,7 @@ import game.perpetual.app.R
 import game.perpetual.app.session.SimSession
 import game.perpetual.app.settings.Settings
 import game.perpetual.app.ui.CommandSender
+import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.app.ui.MessageBar
 import game.perpetual.app.ui.Notice
 import game.perpetual.app.ui.TouchSize
@@ -78,7 +79,6 @@ private fun Inspector(session: SimSession, view: InspectView, onClose: () -> Uni
     var facts by remember { mutableStateOf<Facts?>(null) }
     var pins by remember { mutableIntStateOf(0) }
     var form by remember { mutableStateOf<Form?>(null) }
-    var giving by remember { mutableStateOf(false) }
     var question by remember { mutableStateOf<Question?>(null) }
 
     LaunchedEffect(view, sender.changes, pins) { facts = session.query { s, _ -> factsOf(s, view.ref) } }
@@ -89,15 +89,11 @@ private fun Inspector(session: SimSession, view: InspectView, onClose: () -> Uni
 
     fun open(read: (SimState) -> Form?) {
         scope.launch {
-            giving = false
             form = session.query { s, _ -> read(s) }
         }
     }
 
-    BackHandler(form != null || giving) {
-        form = null
-        giving = false
-    }
+    BackHandler(form != null) { form = null }
 
     Surface(Modifier.fillMaxWidth()) {
         Column {
@@ -136,16 +132,6 @@ private fun Inspector(session: SimSession, view: InspectView, onClose: () -> Uni
             when {
                 open != null -> FormView(open, sender, Modifier.weight(1f, fill = false)) { form = null }
 
-                giving && human != null && known != null -> NodePicker(
-                    title = title,
-                    nodes = known.nodes,
-                    owned = view.sections.flatMap { it.second }.mapNotNull { (it as? Row.Bar)?.label }.toSet(),
-                    names = names,
-                    onPick = { node -> sender.send(Command.GrantNode(human, node)) { giving = false } },
-                    onCancel = { giving = false },
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-
                 else -> Body(
                     view = view,
                     names = names,
@@ -163,7 +149,7 @@ private fun Inspector(session: SimSession, view: InspectView, onClose: () -> Uni
                         settings = options,
                         sender = sender,
                         ask = { question = it },
-                        onGive = { giving = true },
+                        onGive = hooks.onGive,
                         open = ::open,
                     )
                 }
@@ -249,7 +235,7 @@ private fun Actions(
     settings: Settings,
     sender: CommandSender,
     ask: (Question) -> Unit,
-    onGive: () -> Unit,
+    onGive: ((Int) -> Unit)?,
     open: ((SimState) -> Form?) -> Unit,
 ) {
     val askEndLife = stringResource(R.string.inspector_ask_end_life, title)
@@ -258,14 +244,16 @@ private fun Actions(
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
         when (val ref = view.ref) {
             is Ref.Human -> {
-                Action(R.string.inspector_give, onGive)
+                if (onGive != null) Action(R.string.inspector_give) { onGive(ref.id) }
                 Action(R.string.inspector_heal) { sender.send(Command.Heal(ref.id)) }
-                if (facts.perpetual) {
-                    Action(R.string.inspector_remove_perpetual) {
-                        ask(Question(askRemovePerpetual) { sender.send(Command.SetPerpetual(ref.id, false)) })
+                if (LocalPerpetuals.current) {
+                    if (facts.perpetual) {
+                        Action(R.string.inspector_remove_perpetual) {
+                            ask(Question(askRemovePerpetual) { sender.send(Command.SetPerpetual(ref.id, false)) })
+                        }
+                    } else {
+                        Action(R.string.inspector_make_perpetual) { sender.send(Command.SetPerpetual(ref.id, true)) }
                     }
-                } else {
-                    Action(R.string.inspector_make_perpetual) { sender.send(Command.SetPerpetual(ref.id, true)) }
                 }
                 Action(R.string.inspector_end_life) {
                     val kill = { sender.send(Command.Kill(ref.id)) }

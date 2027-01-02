@@ -53,6 +53,7 @@ import game.perpetual.app.R
 import game.perpetual.app.session.SimSession
 import game.perpetual.app.ui.Choices
 import game.perpetual.app.ui.LabelledSlider
+import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.app.ui.ScreenTitle
 import game.perpetual.app.ui.TouchSize
 import game.perpetual.app.ui.saveFailureText
@@ -70,8 +71,7 @@ private class NewWorldModel(session: SimSession, maker: WorldMaker, form: NewWor
 private fun randomSeed(): String = Random().nextInt(SEEDS).toString()
 
 /**
- * The New World screen (spec 10.3). [onCreated] gets the slot of the new world, which is running by then. Without [people] the world
- * gets none and the sliders for them are hidden.
+ * The New World screen (spec 10.3). [onCreated] gets the slot of the new world, which is running by then.
  */
 @Composable
 fun NewWorldScreen(
@@ -80,22 +80,22 @@ fun NewWorldScreen(
     onCreated: (slot: String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    people: Boolean = true,
 ) {
     val context = LocalContext.current
+    val perpetuals = LocalPerpetuals.current
     val defaultName = stringResource(R.string.newworld_default_name)
     val model = viewModel<NewWorldModel>(
         factory = viewModelFactory {
             initializer {
                 val form = NewWorldForm(name = defaultName, seed = randomSeed())
-                NewWorldModel(session, maker, if (people) form else form.copy(founders = 0, perpetuals = 0))
+                NewWorldModel(session, maker, if (perpetuals) form else form.copy(perpetuals = 0))
             }
         },
     )
     val lowMemory = remember {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).memoryClass < MIN_MEMORY_MB_FOR_LARGE
     }
-    NewWorldContent(model.state, lowMemory, onCreated, onBack, modifier, people)
+    NewWorldContent(model.state, lowMemory, onCreated, onBack, modifier)
 }
 
 @Composable
@@ -105,7 +105,6 @@ internal fun NewWorldContent(
     onCreated: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    people: Boolean = true,
 ) {
     val form = state.form
     var more by rememberSaveable { mutableStateOf(false) }
@@ -183,7 +182,7 @@ internal fun NewWorldContent(
             Text(stringResource(if (more) R.string.newworld_less else R.string.newworld_more))
         }
         if (more) MoreSettings(state)
-        if (people) PeopleSettings(state)
+        if (form.blank) Text(stringResource(R.string.newworld_blank_people)) else PeopleSettings(state)
         if (state.failed) Text(stringResource(R.string.newworld_failed))
         state.refused?.let {
             Text(stringResource(R.string.newworld_refused, saveFailureText(it)), color = MaterialTheme.colorScheme.error)
@@ -204,6 +203,7 @@ private fun PeopleSettings(state: NewWorldState) {
         valueText = stringResource(R.string.world_value_whole, form.founders),
         onChange = { v -> state.change { it.copy(founders = v.roundToInt()) } },
     )
+    if (!LocalPerpetuals.current) return
     LabelledSlider(
         label = stringResource(R.string.newworld_perpetuals),
         value = minOf(form.perpetuals, form.founders).toFloat(),
