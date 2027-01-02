@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Plain green ground. A stand-in until C6 -->
+<!-- Made by assets/sprites/source/make_art.py -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#FF2F6B4F" />
+    <gradient
+        android:angle="270"
+        android:startColor="#FF2E6E66"
+        android:endColor="#FF12302F" />
 </shape>
