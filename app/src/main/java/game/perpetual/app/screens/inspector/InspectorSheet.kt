@@ -1,124 +1,363 @@
 package game.perpetual.app.screens.inspector
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import game.perpetual.app.R
 import game.perpetual.app.session.SimSession
-import game.perpetual.app.ui.text.eventText
-import game.perpetual.app.ui.text.memoryText
+import game.perpetual.app.settings.Settings
+import game.perpetual.app.ui.CommandSender
+import game.perpetual.app.ui.MessageBar
+import game.perpetual.app.ui.Notice
+import game.perpetual.app.ui.TouchSize
+import game.perpetual.core.contracts.Command
+import game.perpetual.core.contracts.InspectView
 import game.perpetual.core.contracts.Ref
 import game.perpetual.core.contracts.Row
+import game.perpetual.core.contracts.SimState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Row as Line
 
 /** The tag of the list of rows, for tests. */
 internal const val INSPECTOR_LIST = "inspectorList"
 
 /**
- * What [SimSession.inspect] shows, or nothing if nothing is selected. It only reads. The host places it, as a bottom sheet or a
- * side panel (spec 10.10), and gives it a bounded height; the rows scroll. Closing also takes the selection away.
+ * What [SimSession.inspect] shows, or nothing if nothing is selected, with everything that can be done to it (spec 10.6). The
+ * host places it, as a bottom sheet or a side panel (spec 10.10), and gives it a bounded height; the rows scroll. Closing also
+ * takes the selection away. [LocalInspectorHooks] connects it to the rest of the screen.
  */
 @Composable
 fun InspectorSheet(session: SimSession, onClose: () -> Unit) {
     val inspect by session.inspect.collectAsStateWithLifecycle()
     val view = inspect ?: return
+    // Another thing starts with no form, tab or question left over from the last one
+    key(view.ref) { Inspector(session, view, onClose) }
+}
+
+/** A question that is asked before [action] runs. */
+private class Question(val text: String, val action: () -> Unit)
+
+@Composable
+private fun Inspector(session: SimSession, view: InspectView, onClose: () -> Unit) {
+    val hooks = LocalInspectorHooks.current
+    val options by remember(hooks) { hooks.settings?.current ?: MutableStateFlow(Settings()) }.collectAsStateWithLifecycle()
+    val sender = remember(session) { CommandSender(session) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var facts by remember { mutableStateOf<Facts?>(null) }
+    var pins by remember { mutableIntStateOf(0) }
+    var form by remember { mutableStateOf<Form?>(null) }
+    var giving by remember { mutableStateOf(false) }
+    var question by remember { mutableStateOf<Question?>(null) }
+
+    LaunchedEffect(view, sender.changes, pins) { facts = session.query { s, _ -> factsOf(s, view.ref) } }
+
+    val known = facts?.takeIf { it.ref == view.ref }
+    val names = remember(context, known?.nodes?.ids) { TreeNames(context, known?.nodes ?: Nodes.NONE) }
+    val title = title(view, names)
+
+    fun open(read: (SimState) -> Form?) {
+        scope.launch {
+            giving = false
+            form = session.query { s, _ -> read(s) }
+        }
+    }
+
+    BackHandler(form != null || giving) {
+        form = null
+        giving = false
+    }
+
     Surface(Modifier.fillMaxWidth()) {
         Column {
-            Line(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (view.gone) stringResource(R.string.inspector_gone) else view.title,
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
+            Header(
+                view = view,
+                title = title,
+                facts = known,
+                onStar = { human, on ->
+                    session.pin(human, on) { ok ->
+                        if (!ok) {
+                            sender.say(R.string.inspector_pins_full)
+                        } else {
+                            if (on) {
+                                hooks.follower?.follow(human)
+                            } else if (hooks.follower?.followed == human) {
+                                hooks.follower.stop()
+                            }
+                            pins++
+                        }
+                    }
+                },
+                onEdit = when (val ref = view.ref) {
+                    is Ref.Human -> ({ open { humanForm(it, ref.id) } })
+                    is Ref.Animal -> ({ open { animalForm(it, ref.id) } })
+                    is Ref.Settlement -> ({ open { settlementForm(it, ref.id) } })
+                    else -> null
+                },
+                onClose = {
+                    session.select(null)
+                    onClose()
+                },
+            )
+            MessageBar(sender)
+            val human = (view.ref as? Ref.Human)?.id
+            val open = form
+            when {
+                open != null -> FormView(open, sender, Modifier.weight(1f, fill = false)) { form = null }
+
+                giving && human != null && known != null -> NodePicker(
+                    title = title,
+                    nodes = known.nodes,
+                    owned = view.sections.flatMap { it.second }.mapNotNull { (it as? Row.Bar)?.label }.toSet(),
+                    names = names,
+                    onPick = { node -> sender.send(Command.GrantNode(human, node)) { giving = false } },
+                    onCancel = { giving = false },
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                TextButton(
-                    onClick = {
-                        session.select(null)
-                        onClose()
-                    },
-                ) { Text(stringResource(R.string.inspector_close)) }
-            }
-            LazyColumn(Modifier.fillMaxWidth().testTag(INSPECTOR_LIST)) {
-                for ((key, rows) in view.sections) {
-                    item { Heading(key) }
-                    items(rows) { InspectorRow(it, session::select) }
+
+                else -> Body(
+                    view = view,
+                    names = names,
+                    facts = known,
+                    select = session::select,
+                    onForget = { node -> human?.let { sender.send(Command.ForgetNode(it, node)) } },
+                    onDeleteMemory = { index -> human?.let { sender.send(Command.EditMemory(it, index)) } },
+                    modifier = Modifier.weight(1f, fill = false),
+                ) {
+                    val current = known ?: return@Body
+                    Actions(
+                        view = view,
+                        facts = current,
+                        title = title,
+                        settings = options,
+                        sender = sender,
+                        ask = { question = it },
+                        onGive = { giving = true },
+                        open = ::open,
+                    )
                 }
             }
         }
     }
-}
 
-@Composable
-private fun Heading(key: String) {
-    Text(
-        InspectorText.section(key)?.let { stringResource(it) } ?: key,
-        Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleMedium,
-    )
-}
-
-@Composable
-private fun InspectorRow(row: Row, select: (Ref) -> Unit) {
-    val res = LocalResources.current
-    val locale = LocalConfiguration.current.locales[0]
-    val inset = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-
-    fun label(key: String): String = InspectorText.label(key)?.let(res::getString) ?: key
-
-    when (row) {
-        is Row.Value -> LabelValue(label(row.label), InspectorText.valueText(res, row.label, row.value, locale), inset)
-
-        // The number is written out too, so that the bar is not the only thing that tells it
-        is Row.Bar -> Column(inset.semantics(mergeDescendants = true) {}) {
-            val value = res.getString(
-                R.string.inspector_bar_value,
-                InspectorText.number(row.value, locale),
-                InspectorText.number(row.max, locale),
-            )
-            LabelValue(label(row.label), value, Modifier.fillMaxWidth())
-            LinearProgressIndicator(
-                progress = { if (row.max > 0f) (row.value / row.max).coerceIn(0f, 1f) else 0f },
-                // The value is read out already; the bar would add a percentage with no name
-                modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-                drawStopIndicator = {},
-            )
-        }
-
-        is Row.Link -> TextButton(onClick = { select(row.ref) }, modifier = inset) { Text(label(row.label)) }
-
-        is Row.Story -> Text(if (row.index >= 0) memoryText(res, row.event) else eventText(res, row.event), inset)
+    question?.let { asked ->
+        Notice(
+            text = asked.text,
+            confirm = stringResource(R.string.inspector_yes),
+            onConfirm = {
+                question = null
+                asked.action()
+            },
+            dismiss = stringResource(R.string.inspector_cancel),
+            onDismiss = { question = null },
+        )
     }
 }
 
-/**
- * A name on the left and what it is on the right, read out as one. Where both do not fit, as with large text (spec 10.11), the
- * value goes on a line of its own, so that neither is squeezed.
- */
+/** "Gone" for what is no longer there. A record is named by its node. */
 @Composable
-private fun LabelValue(name: String, value: String, modifier: Modifier) {
-    FlowRow(modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(name, Modifier.padding(end = 16.dp), style = MaterialTheme.typography.bodyMedium)
-        Text(value, style = MaterialTheme.typography.bodyMedium)
+private fun title(view: InspectView, names: Names): String {
+    if (view.gone) return stringResource(R.string.inspector_gone)
+    if (view.ref !is Ref.Record) return view.title
+    val node = view.sections.flatMap { it.second }.filterIsInstance<Row.Value>().firstOrNull { it.label == "record" }?.value
+    return node?.substringAfter(':')?.let(names::node) ?: view.title
+}
+
+@Composable
+private fun Header(
+    view: InspectView,
+    title: String,
+    facts: Facts?,
+    onStar: (human: Int, on: Boolean) -> Unit,
+    onEdit: (() -> Unit)?,
+    onClose: () -> Unit,
+) {
+    // At large text the buttons go on a line of their own rather than squeeze the name
+    FlowRow(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+        horizontalArrangement = Arrangement.End,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Line(Modifier.weight(1f).widthIn(min = 160.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f, fill = false).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            if (facts?.perpetual == true) {
+                val label = stringResource(R.string.inspector_perpetual)
+                Text(
+                    stringResource(R.string.inspector_perpetual_mark),
+                    Modifier.padding(start = 8.dp).semantics { contentDescription = label },
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+        }
+        val human = (view.ref as? Ref.Human)?.id
+        // A dead person stays pinned, so the pin of someone gone can still be taken away
+        if (human != null && facts != null && (!view.gone || facts.pinned)) {
+            val label = stringResource(if (facts.pinned) R.string.inspector_star_off else R.string.inspector_star_on)
+            val sign = if (facts.pinned) R.string.inspector_star_sign_on else R.string.inspector_star_sign_off
+            SignButton(stringResource(sign), label) { onStar(human, !facts.pinned) }
+        }
+        if (onEdit != null && !view.gone) {
+            SignButton(stringResource(R.string.inspector_edit_sign), stringResource(R.string.inspector_edit), onEdit)
+        }
+        TextButton(onClose, Modifier.heightIn(min = TouchSize)) { Text(stringResource(R.string.inspector_close)) }
+    }
+}
+
+@Composable
+private fun SignButton(sign: String, label: String, onClick: () -> Unit) {
+    TextButton(onClick, Modifier.heightIn(min = TouchSize).widthIn(min = TouchSize).semantics { contentDescription = label }) {
+        Text(sign, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+@Composable
+private fun Actions(
+    view: InspectView,
+    facts: Facts,
+    title: String,
+    settings: Settings,
+    sender: CommandSender,
+    ask: (Question) -> Unit,
+    onGive: () -> Unit,
+    open: ((SimState) -> Form?) -> Unit,
+) {
+    val askEndLife = stringResource(R.string.inspector_ask_end_life, title)
+    val askRemoveSoul = stringResource(R.string.inspector_ask_remove_soul, title)
+    val askRemovePerpetual = stringResource(R.string.inspector_ask_remove_perpetual, title)
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
+        when (val ref = view.ref) {
+            is Ref.Human -> {
+                Action(R.string.inspector_give, onGive)
+                Action(R.string.inspector_heal) { sender.send(Command.Heal(ref.id)) }
+                if (facts.perpetual) {
+                    Action(R.string.inspector_remove_perpetual) {
+                        ask(Question(askRemovePerpetual) { sender.send(Command.SetPerpetual(ref.id, false)) })
+                    }
+                } else {
+                    Action(R.string.inspector_make_perpetual) { sender.send(Command.SetPerpetual(ref.id, true)) }
+                }
+                Action(R.string.inspector_end_life) {
+                    val kill = { sender.send(Command.Kill(ref.id)) }
+                    if (settings.confirmEndLife) ask(Question(askEndLife, kill)) else kill()
+                }
+            }
+
+            is Ref.Animal -> Action(R.string.inspector_remove_animal) { sender.send(Command.RemoveAnimal(ref.id)) }
+
+            is Ref.Record -> Action(R.string.inspector_remove_record) { sender.send(Command.RemoveRecord(ref.id)) }
+
+            is Ref.Soul -> if (facts.waiting) {
+                Action(R.string.inspector_remove_soul) {
+                    ask(Question(askRemoveSoul) { sender.send(Command.RemoveSoul(ref.id)) })
+                }
+            }
+
+            is Ref.Tile -> {
+                Action(R.string.inspector_edit_site) { open { siteForm(it, ref.index) } }
+                if (facts.water) Action(R.string.inspector_edit_water) { open { waterForm(it, ref.index) } }
+                if (settings.tileEditing && !facts.water) Action(R.string.inspector_edit_ground) { open { groundForm(it, ref.index) } }
+            }
+
+            is Ref.Settlement -> Unit
+        }
+    }
+}
+
+@Composable
+private fun Action(text: Int, onClick: () -> Unit) {
+    androidx.compose.material3.OutlinedButton(onClick, Modifier.heightIn(min = TouchSize)) { Text(stringResource(text)) }
+}
+
+/** The tabs of a person and the sections each holds (spec 10.6). */
+private enum class PersonTab(val title: Int, val sections: Set<String>) {
+    ABOUT(R.string.inspector_tab_about, setOf("about", "needs", "work", "traits", "appearance", "limits", "inspect_error")),
+    MIND(R.string.inspector_tab_mind, setOf("memories", "experience", "seen")),
+    SKILLS(R.string.inspector_tab_skills, setOf("skills")),
+    FAMILY(R.string.inspector_tab_family, setOf("family", "bonds")),
+    LIVES(R.string.inspector_tab_lives, setOf("lives")),
+}
+
+/** The rows, with the tabs of a person above them and [actions] and the link to the chronicle below. */
+@Composable
+private fun Body(
+    view: InspectView,
+    names: Names,
+    facts: Facts?,
+    select: (Ref) -> Unit,
+    onForget: (Int) -> Unit,
+    onDeleteMemory: (Int) -> Unit,
+    modifier: Modifier,
+    actions: @Composable () -> Unit,
+) {
+    val hooks = LocalInspectorHooks.current
+    val person = view.ref is Ref.Human
+    var chosen by rememberSaveable { mutableStateOf(PersonTab.ABOUT) }
+    // Only a Perpetual has lives
+    val tabs = PersonTab.entries.filter { tab -> tab != PersonTab.LIVES || view.sections.any { it.first == "lives" } }
+    val tab = if (chosen in tabs) chosen else PersonTab.ABOUT
+    val sections = if (person) view.sections.filter { it.first in tab.sections } else view.sections
+    val alive = person && !view.gone
+
+    Column(modifier) {
+        if (person) {
+            PrimaryScrollableTabRow(selectedTabIndex = tabs.indexOf(tab), edgePadding = 0.dp) {
+                for (t in tabs) Tab(t == tab, { chosen = t }, text = { Text(stringResource(t.title)) })
+            }
+        }
+        RowList(
+            sections = sections,
+            names = names,
+            select = select,
+            onNode = hooks.onNode?.let { open -> { id: String -> facts?.nodes?.index(id)?.takeIf { it >= 0 }?.let(open) } },
+            onForget = if (alive) ({ id -> facts?.nodes?.index(id)?.takeIf { it >= 0 }?.let(onForget) }) else null,
+            onDeleteMemory = onDeleteMemory.takeIf { alive },
+            empty = R.string.inspector_no_skills.takeIf { person && tab == PersonTab.SKILLS },
+            modifier = Modifier.weight(1f, fill = false),
+        ) {
+            if (!view.gone) {
+                if (!person || tab == PersonTab.ABOUT) item { actions() }
+            } else {
+                val end = facts?.end
+                val open = hooks.onChronicle
+                if (end != null && open != null) {
+                    item {
+                        TextButton({ open(end) }, Modifier.fillMaxWidth().heightIn(min = TouchSize).padding(horizontal = 16.dp)) {
+                            Text(stringResource(R.string.inspector_chronicle))
+                        }
+                    }
+                }
+            }
+        }
     }
 }

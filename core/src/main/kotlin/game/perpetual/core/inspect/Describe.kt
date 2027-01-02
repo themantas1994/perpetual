@@ -15,20 +15,37 @@ import game.perpetual.core.world.poisonAt
 
 /**
  * What the inspector shows of [ref]. It changes nothing and draws no random numbers, so a session may call it at any time.
+ * Anything that is not there, or an id that nothing has, gives a view that is `gone` and has no sections.
  *
- * No sentences are made here. Section names and row labels are string keys. A value is a key too where the label is `flow`,
- * `site` or `writtenOn`; everywhere else it is a name from the world or a number, to be shown as it is.
+ * No sentences are made here. Section names and row labels are string keys. A value is a key or a number where its label says so
+ * (the app's `InspectorText` knows which); everywhere else it is a name from the world. A value or a bar's label that starts
+ * with `node:`, `action:`, `instinct:` or `phenomenon:` names one of those by its id.
  */
-fun describe(s: SimState, ref: Ref): InspectView = when {
-    ref is Ref.Tile && ref.index in 0 until s.world.tiles -> describeTile(s, ref)
-    else -> InspectView(ref, "", emptyList(), gone = true)
+fun describe(s: SimState, ref: Ref): InspectView = when (ref) {
+    is Ref.Tile -> if (ref.index in 0 until s.world.tiles) describeTile(s, ref) else null
+    is Ref.Human -> describeHuman(s, ref)
+    is Ref.Animal -> describeAnimal(s, ref)
+    is Ref.Settlement -> describeSettlement(s, ref)
+    is Ref.Record -> describeRecord(s, ref)
+    is Ref.Soul -> describeSoul(s, ref)
+} ?: InspectView(ref, "", emptyList(), gone = true)
+
+/** What a tap on a tile opens (spec 10.6): the only person or animal there, and the tile itself if there are none or several. */
+fun tapped(s: SimState, t: TileIndex): Ref {
+    var found: Ref = Ref.Tile(t)
+    var count = 0
+    for (slot in 0 until s.humans.count) {
+        if (s.humans.tile[slot] != t) continue
+        found = Ref.Human(s.humans.id[slot])
+        count++
+    }
+    for (slot in 0 until s.animals.count) {
+        if (s.animals.tile[slot] != t) continue
+        found = Ref.Animal(s.animals.id[slot])
+        count++
+    }
+    return if (count == 1) found else Ref.Tile(t)
 }
-
-/** The top of a material's or a water body's property. */
-private const val PROPERTY = 10f
-
-/** The top of what a tile and a site are measured in. */
-private const val PERCENT = 100f
 
 /** The title is the name of the water body, or of the material on dry land. */
 private fun describeTile(s: SimState, ref: Ref.Tile): InspectView {
@@ -41,6 +58,9 @@ private fun describeTile(s: SimState, ref: Ref.Tile): InspectView {
         if (rows.isNotEmpty()) sections += key to rows
     }
 
+    // Who is there comes first, so that a crowded tile shows them at once
+    section("people", people(s, t))
+    section("animals", animals(s, t))
     if (water != null) {
         section(
             "water",
@@ -58,9 +78,9 @@ private fun describeTile(s: SimState, ref: Ref.Tile): InspectView {
     section("deposits", deposits(s, t))
     if (water == null) section("ground", ground(s, t))
     section("site", site(s, t))
+    section("settlement", settlements(s, t))
     section("plants", plants(s, t))
     section("records", records(s, t))
-    section("people", people(s, t))
     return InspectView(ref, water?.name ?: materialAt(s, t).name, sections, gone = false)
 }
 
@@ -120,12 +140,16 @@ private fun records(s: SimState, t: TileIndex): List<Row> {
     val rows = ArrayList<Row>()
     for (record in s.records) {
         if (record.tile != t) continue
-        rows += Row.Value("record", s.tree.nodes[record.node].name)
+        rows += Row.Value("record", nodeKey(s, record.node))
         rows += Row.Value("writtenOn", key(record.material))
         rows += Row.Bar("condition", record.condition, PERCENT)
+        rows += Row.Link("openRecord", Ref.Record(record.id))
     }
     return rows
 }
+
+private fun settlements(s: SimState, t: TileIndex): List<Row> =
+    s.settlements.filter { it.home == t }.map { Row.Link("settlement", Ref.Settlement(it.id), it.name) }
 
 /** By id, because the order of the slots changes when someone dies. */
 private fun people(s: SimState, t: TileIndex): List<Row> {
@@ -133,10 +157,13 @@ private fun people(s: SimState, t: TileIndex): List<Row> {
     return (0 until humans.count)
         .filter { humans.tile[it] == t }
         .sortedBy { humans.id[it] }
-        .map { Row.Value("person", humans.name[it].orEmpty()) }
+        .map { Row.Link("person", Ref.Human(humans.id[it]), humans.name[it].orEmpty()) }
 }
 
-/** The string key of an enum entry: `STONE_HOUSE` is `stoneHouse`. */
-private fun key(entry: Enum<*>): String = entry.name.split('_')
-    .joinToString("") { word -> word.lowercase().replaceFirstChar(Char::uppercaseChar) }
-    .replaceFirstChar(Char::lowercaseChar)
+private fun animals(s: SimState, t: TileIndex): List<Row> {
+    val animals = s.animals
+    return (0 until animals.count)
+        .filter { animals.tile[it] == t }
+        .sortedBy { animals.id[it] }
+        .map { Row.Link("animal", Ref.Animal(animals.id[it]), s.animalSpecies[animals.species[it].toInt() and 0xFF].name) }
+}
