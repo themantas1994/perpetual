@@ -8,6 +8,7 @@ import game.perpetual.core.behaviour.lifeModes
 import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.Log
 import game.perpetual.core.contracts.SimState
+import game.perpetual.core.contracts.SimSystem
 import game.perpetual.core.contracts.Stream
 import game.perpetual.core.god.GodHandler
 import game.perpetual.core.humans.DiseaseSystem
@@ -26,29 +27,16 @@ import game.perpetual.core.world.EnvironmentSystem
 import game.perpetual.core.world.PaintHandler
 
 /**
- * The game's simulation of [state]: the systems of spec 13.2 in their order, and the handlers of the player's commands, which take
- * every command of spec 8.1. Give [rng] from the save for a loaded world, and null for a new one. A world without species, as those
- * saved in stage 1, gets the default ones.
- *
- * This is stage 3. `PerpetualSystem` comes with stage 4, between `LifecycleSystem` and `MemorySystem`.
+ * The game's simulation of [state]: [gameSystems], and the handlers of the player's commands, which take every command of spec 8.1.
+ * Give [rng] from the save for a loaded world, and null for a new one. A world without species, as those saved in stage 1, gets the
+ * default ones.
  */
 fun newSimulation(state: SimState, rng: Map<Stream, LongArray>? = null, log: Log? = null, strict: Boolean = false): Simulation {
     if (state.plantSpecies.isEmpty() && state.animalSpecies.isEmpty()) addDefaultSpecies(state)
     val resources = DistanceResourceIndex()
     val simulation = Simulation(
         state,
-        systems = listOf(
-            EnvironmentSystem(),
-            NatureSystem(),
-            BehaviourSystem(lifeModes + craftModes),
-            SettlementSystem(),
-            DiscoverySystem(),
-            TransferSystem(),
-            ViolenceSystem(),
-            DiseaseSystem(),
-            LifecycleSystem(),
-            MemorySystem(),
-        ),
+        systems = gameSystems(),
         handlers = listOf(PaintHandler(), NatureHandler(), GodHandler()),
         signs = PhenomenonSigns(state),
         resources = resources,
@@ -59,6 +47,23 @@ fun newSimulation(state: SimState, rng: Map<Stream, LongArray>? = null, log: Log
     if (rng == null) resources.rebuild(state)
     return simulation
 }
+
+/**
+ * The systems of spec 13.2 in their order, made anew for each world. This is stage 3: `PerpetualSystem` comes with stage 4, between
+ * `LifecycleSystem` and `MemorySystem`.
+ */
+internal fun gameSystems(): List<SimSystem> = listOf(
+    EnvironmentSystem(),
+    NatureSystem(),
+    BehaviourSystem(lifeModes + craftModes),
+    SettlementSystem(),
+    DiscoverySystem(),
+    TransferSystem(),
+    ViolenceSystem(),
+    DiseaseSystem(),
+    LifecycleSystem(),
+    MemorySystem(),
+)
 
 /**
  * The streams of a world that comes without them. On day 0 they are those of the seed. A world that has lived already, as after
