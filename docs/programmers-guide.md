@@ -1,13 +1,13 @@
 # Programmer's guide
 
-How the code fits together, and what is built. Stages 1 to 3, the world, its plants and animals, and its people with what they know, are joined and can be played. Perpetuals (stage 4) are built and tested, but `PerpetualSystem` is not in the list of systems yet and no screen offers what has to do with them.
+How the code fits together, and what is built. Stages 1 to 4, the world, its plants and animals, its people with what they know, and the Perpetuals, are joined and can be played.
 
 ## Modules
 
 | Module | What it is | Built now |
 |---|---|---|
 | `core` | The simulation, in plain Kotlin on the JVM. No Android code | Everything of stages 1 to 4 (see below) |
-| `app` | The Android app: one activity, Compose screens, OpenGL map, session | Everything of stages 1 to 3. Not yet: help, tutorial and the colour-blind palette (C5) |
+| `app` | The Android app: one activity, Compose screens, OpenGL map, session | Everything of stages 1 to 4. Not yet: help, tutorial and the colour-blind palette (C5) |
 | `tools` | Command-line runs on a computer | `speed`, `soak` and `treecheck`. `balance` prints that it is not built yet (C3) |
 | `benchmark` | Speed tests on a real phone | `StartBenchmark`, `RandomBenchmark` and `TickBenchmark` (one tick of the first speed gate). Not run on a phone yet. The app's own speed test was: see [benchmarks](benchmarks/README.md) |
 | `assets` | Game data and art, outside the code | `data/tech-tree.json`: 323 nodes and 241 actions, copied unchanged from the specification; `data/materials.json`: the 24 materials; `data/species.json`: 13 plants and 14 animals; `data/names.json`: the parts of names. `sprites/`: the map's pictures, drawn by the scripts beside them |
@@ -28,7 +28,7 @@ The package names follow [spec 13](spec/13-contracts.md). Each package folder un
 | `humans` | Genes, names, needs, birth, death, disease, memory | Built |
 | `behaviour` | Choosing, modes, settlements, violence | Built |
 | `knowledge` | Tech tree, phenomena, discovery, teaching | Built |
-| `perpetual` | Souls and rebirth | Built. Its functions are called at every death and birth; its system and its screens come with J4 |
+| `perpetual` | Souls and rebirth | Built |
 | `god` | Player commands | Built |
 | `inspect` | Descriptions for the inspector | Built |
 
@@ -53,7 +53,7 @@ The design is in [spec 9.4](spec/09-android.md) (threads) and [9.7](spec/09-andr
 
 **Following a person** is the camera's business alone: `Follower` holds the id, `FollowCamera` moves the camera with each snapshot, and the star besides pins the person in the world. `VisitModel` keeps both for as long as the world is open, so that the lists can use them too.
 
-**Perpetuals** are hidden by `LocalPerpetuals`, which `AppScreens` sets to `STAGE_PERPETUALS`.
+**Perpetuals** need nothing of their own from the app but screens: the rules are called where things happen, in `kill`, at conception and birth, and by the commands.
 
 A command that no handler takes makes `Simulation.apply` throw, and the session then stops the world. `AllCommandsTest` checks that every type has one.
 
@@ -61,7 +61,7 @@ A command that no handler takes makes `Simulation.apply` throw, and the session 
 
 | Where | What | Run with |
 |---|---|---|
-| `core/src/test` | Unit and fixture tests; `integration/` runs stages 1 to 3 as the app does, gives every type of command, raises all 56 phenomena in one world, and shows what each property of land, water and air changes. `WholeTickTest` prints the time and the bytes of a whole tick at full scale, by system | `./gradlew :core:test` |
+| `core/src/test` | Unit and fixture tests; `integration/` runs stages 1 to 4 as the app does, gives every type of command, raises all 56 phenomena in one world, and shows what each property of land, water and air changes. `WholeTickTest` prints the time and the bytes of a whole tick at full scale, by system | `./gradlew :core:test` |
 | `core/src/testFixtures` | Helpers: `makeWorld`, `makeState`, `makeHuman`, `makeContext`, `fixtureTree`, `makeFullState`, `stateHash` | used by the tests |
 | `app/src/test` | Unit tests on the computer | `./gradlew :app:testDebugUnitTest` |
 | `app/src/androidTest` | Tests on a phone or emulator, JUnit 4 | `./gradlew :app:connectedDebugAndroidTest` |

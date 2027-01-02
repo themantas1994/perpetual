@@ -14,4 +14,5 @@ A soul is in `SimState.souls` from the day someone is made a Perpetual. While it
 the soul keeps only its id, first name and past lives. At death the body is copied into the soul; at rebirth it is moved into the
 child and the soul is emptied again. A soul is waiting only if its id is in `soulQueue`.
 
-`PerpetualSystem.update` does nothing: a soul moves only at a death, a conception, a birth or a command.
+`PerpetualSystem.update` does nothing: a soul moves only at a death, a conception, a birth or a command. The joined game is tested by
+`core/integration/StageFourTest`.

@@ -7,7 +7,7 @@ The tick loop, randomness and snapshots.
 | Holds | `Simulation`, random numbers, the list of systems |
 | May use | `contracts`; `Systems.kt` every package that it joins |
 | Spec | [11-determinism-errors-settings](../../../../../../../../docs/spec/11-determinism-errors-settings.md) |
-| Built by | A1, J1 |
+| Built by | A1, J1, J2, J3, J4 |
 | Test with | `./gradlew :core:test` |
 
 `Simulation` runs the systems it is given in that order, so the list in spec 13.2 is its caller's job: `newSimulation`.
@@ -20,4 +20,4 @@ The tick loop, randomness and snapshots.
 | `SnapshotPainter.kt` | `Simulation.fill`: the colours of spec 9.5 and the map modes |
 | `SpeedGate.kt` | Stand-in people and the world of the first speed gate (spec 12.5), run by `tools` and the app |
 
-**Status:** built. `newSimulation` has every system but `PerpetualSystem` (J4), and the three handlers, which take every command. `growLife` gives a new world its five years and its founders. The speed gate [passed on a phone](../../../../../../../../docs/benchmarks/README.md).
+**Status:** built. `newSimulation` has every system of spec 13.2, and the three handlers, which take every command. `growLife` gives a new world its five years and its founders. The speed gate [passed on a phone](../../../../../../../../docs/benchmarks/README.md).
