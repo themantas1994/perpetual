@@ -26,6 +26,7 @@ internal fun acquire(s: SimState, slot: Int, node: Int): Boolean {
     val h = s.humans
     val word = slot * KNOWN_LONGS + node / Long.SIZE_BITS
     h.known[word] = h.known[word] or (1L shl node)
+    nextNodes(s.tree).note(slot)
     val at = slot * s.tree.nodes.size + node
     h.skill[at] = KnowledgeRates.NEW_SKILL.toByte()
     h.lastUsed[at] = useUnit(s.tick)

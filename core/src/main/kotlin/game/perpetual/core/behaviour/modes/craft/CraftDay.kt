@@ -8,6 +8,7 @@ import game.perpetual.core.contracts.Mind
 import game.perpetual.core.contracts.Record
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SiteType
+import game.perpetual.core.knowledge.NextNodes
 import game.perpetual.core.contracts.TileIndex
 import game.perpetual.core.world.WorldRates
 
@@ -78,6 +79,14 @@ internal class CraftDay(val keeps: Boolean = true) {
 
     /** By slot where they stand in `pupilSlots`, -1 if they are not there. */
     private val pupilPlace = IntArray(Limits.MAX_HUMANS)
+
+    /** A bit by place in [pupilSlots]: whether anybody in the world has something to teach them, as far as what they know and their age go. */
+    private val open = LongArray((Limits.MAX_HUMANS + Long.SIZE_BITS) / Long.SIZE_BITS)
+    private var openKnown = false
+
+    /** All that anybody knows, and how many had learned something when [open] was last brought up to date. */
+    private val anyone = LongArray(KNOWN_WORDS)
+    private var learned = 0
 
     /** Room to note who was looked at, before any lesson changes the lists. */
     val gathered = IntArray(Limits.MAX_HUMANS)
@@ -297,6 +306,7 @@ internal class CraftDay(val keeps: Boolean = true) {
 
     private fun readGrid(s: SimState) {
         gridKnown = true
+        openKnown = false
         val h = s.humans
         val side = s.world.side
         cellsAcross = (side + CELL - 1) / CELL
@@ -393,6 +403,94 @@ internal class CraftDay(val keeps: Boolean = true) {
         }
     }
 
+    /**
+     * As [forPupilsNear], without those to whom nobody has anything to teach: in an old town that is nearly everyone. The looks are
+     * counted as if they had been looked at.
+     */
+    inline fun forOpenPupilsNear(s: SimState, slot: Int, most: Int, turn: Long, next: NextNodes, with: (Int) -> Unit) {
+        val size = gatherCells(s, slot)
+        if (size == 0 || most <= 0) return
+        refreshOpen(s, next)
+        var place = (turn % size).toInt()
+        var left = looksFrom(slot, place, size, most)
+        var part = 0
+        while (left > 0) {
+            while (place >= nearCount[part]) {
+                place -= nearCount[part]
+                part = (part + 1) % NEAR_CELLS
+            }
+            val end = minOf(nearCount[part], place + left)
+            left -= end - place
+            var at = nextOpen(nearStart[part] + place, nearStart[part] + end)
+            while (at >= 0) {
+                if (pupilSlots[at] != slot) with(pupilSlots[at])
+                at = nextOpen(at + 1, nearStart[part] + end)
+            }
+            place = end
+        }
+    }
+
+    /** How many places of the row of [size] are passed from [place] on to look at [most] others: the person's own is no look. */
+    fun looksFrom(slot: Int, place: Int, size: Int, most: Int): Int {
+        var before = 0
+        if (pupilPlace[slot] >= 0) {
+            for (i in 0 until NEAR_CELLS) {
+                val inCell = pupilPlace[slot] - nearStart[i]
+                if (inCell in 0 until nearCount[i]) {
+                    val away = (before + inCell - place).let { if (it < 0) it + size else it }
+                    return minOf(size, if (away < most) most + 1 else most)
+                }
+                before += nearCount[i]
+            }
+        }
+        return minOf(size, most)
+    }
+
+    /** The first place from [from] until [end] whose bit in [open] is set, -1 for none. */
+    fun nextOpen(from: Int, end: Int): Int {
+        if (from >= end) return -1
+        var word = from / Long.SIZE_BITS
+        var bits = open[word] and (-1L shl from)
+        while (bits == 0L) {
+            if (++word * Long.SIZE_BITS >= end) return -1
+            bits = open[word]
+        }
+        val at = word * Long.SIZE_BITS + java.lang.Long.numberOfTrailingZeros(bits)
+        return if (at < end) at else -1
+    }
+
+    /** Looks at every pupil the first time on a day, and then again at those who have learned something since. */
+    fun refreshOpen(s: SimState, next: NextNodes) {
+        if (openKnown && next.learned - learned <= NextNodes.LEARNERS) {
+            while (learned != next.learned) {
+                val slot = next.learner(learned++)
+                if (slot < people && pupilPlace[slot] >= 0) setOpen(pupilPlace[slot], isOpen(s, slot, next))
+            }
+            return
+        }
+        openKnown = true
+        learned = next.learned
+        val known = s.humans.known
+        anyone.fill(0L)
+        for (slot in 0 until s.humans.count) {
+            for (w in 0 until KNOWN_WORDS) anyone[w] = anyone[w] or known[slot * KNOWN_WORDS + w]
+        }
+        for (cell in pupilCount.indices) {
+            for (at in pupilStart[cell] until pupilStart[cell] + pupilCount[cell]) setOpen(at, isOpen(s, pupilSlots[at], next))
+        }
+    }
+
+    private fun isOpen(s: SimState, slot: Int, next: NextNodes): Boolean {
+        val at = next.of(s, slot)
+        for (w in 0 until KNOWN_WORDS) if (next.nodes[at + w] and anyone[w] != 0L) return true
+        return false
+    }
+
+    private fun setOpen(place: Int, value: Boolean) {
+        val word = place / Long.SIZE_BITS
+        open[word] = if (value) open[word] or (1L shl place) else open[word] and (1L shl place).inv()
+    }
+
     /** Notes where the pupils of the nine cells round this person stand in [pupilSlots]. Returns how many there are. */
     fun gatherCells(s: SimState, slot: Int): Int {
         grid(s)
@@ -449,8 +547,10 @@ internal class CraftDay(val keeps: Boolean = true) {
         if (!gridKnown || pupilPlace[slot] < 0) return
         // The last of the cell takes their place
         val cell = cellOf[slot]
-        val last = pupilSlots[pupilStart[cell] + --pupilCount[cell]]
+        val end = pupilStart[cell] + --pupilCount[cell]
+        val last = pupilSlots[end]
         pupilSlots[pupilPlace[slot]] = last
+        setOpen(pupilPlace[slot], open[end / Long.SIZE_BITS] and (1L shl end) != 0L)
         pupilPlace[last] = pupilPlace[slot]
         pupilPlace[slot] = -1
     }

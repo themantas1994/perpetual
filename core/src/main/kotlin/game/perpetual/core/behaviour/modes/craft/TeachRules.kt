@@ -10,6 +10,7 @@ import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.Stream
 import game.perpetual.core.humans.MemoryRates
+import game.perpetual.core.knowledge.NextNodes
 
 /**
  * Lessons among people who are near each other. Each learns from one teacher a day at most, which also keeps the cost of a day's
@@ -25,8 +26,21 @@ internal abstract class LessonRule(parts: CraftParts, day: CraftDay) : CraftRule
         return false
     }
 
-    /** Where the looks of the teacher begin today: each day after the last one's. */
-    protected fun turn(s: SimState, slot: Int, looks: Int): Long = slot + s.tick.toLong() * looks
+    /**
+     * Calls [with] for those of the next [looks] pupils near the teacher who could learn something from them, or for all of them if
+     * that is not known. The looks begin each day after the last one's. [with] must not give a lesson.
+     */
+    protected inline fun forLearnersNear(s: SimState, slot: Int, looks: Int, next: NextNodes?, with: (Int) -> Unit) {
+        val turn = slot + s.tick.toLong() * looks
+        if (next == null) {
+            day.forPupilsNear(s, slot, looks, turn) { other ->
+                with(other)
+                true
+            }
+        } else {
+            day.forOpenPupilsNear(s, slot, looks, turn, next) { other -> if (next.isAnyFor(s, slot, other)) with(other) }
+        }
+    }
 
     protected fun isNear(s: SimState, slot: Int, other: Int): Boolean =
         tilesBetween(s.world.side, s.humans.tile[slot], s.humans.tile[other]) <= CraftRates.PUPIL_RANGE && s.humans.health[other] > 0f
@@ -52,21 +66,20 @@ internal class TalkRule(parts: CraftParts, day: CraftDay) : LessonRule(parts, da
             listeners < CraftRates.LISTENERS
         }
         count = 0
+        val next = parts.nextNodes(s)
         val bonds = day.mind(s, slot)?.bonds
         if (bonds != null) {
             for (i in bonds.indices) {
                 val other = h.slotOf(bonds[i].other)
-                if (other >= 0 && other != slot && day.isPupil(s, other) && isNear(s, slot, other)) add(s, other, bonds[i].strength)
+                if (other < 0 || other == slot || !day.isPupil(s, other) || !isNear(s, slot, other)) continue
+                if (next == null || next.isAnyFor(s, slot, other)) add(s, other, bonds[i].strength)
             }
         }
-        day.forPupilsNear(s, slot, CraftRates.LOOKED_AT, turn(s, slot, CraftRates.LOOKED_AT)) { other ->
+        forLearnersNear(s, slot, CraftRates.LOOKED_AT, next) { other ->
             if (isNear(s, slot, other) && !isBonded(bonds, h.id[other])) add(s, other, 0f)
-            true
         }
         val signs = a.id == "signal"
-        val next = parts.nextNodes(s)
         for (i in 0 until count) {
-            if (next != null && !next.isAnyFor(s, slot, pupils[i])) continue
             val node = parts.nextLesson(s, slot, pupils[i], ctx)
             // Signs carry only what can be seen
             if (node < 0 || (signs && !s.tree.nodes[node].visible)) continue
@@ -110,15 +123,12 @@ internal class ClassRule(parts: CraftParts, day: CraftDay) : LessonRule(parts, d
         var left = StrictMath.round(CraftRates.CLASS_PER_E * e * gain)
         val looks = LOOKS_PER_PLACE * left
         var count = 0
-        day.forPupilsNear(s, slot, looks, turn(s, slot, looks)) { other ->
-            day.gathered[count++] = other
-            true
-        }
         val next = parts.nextNodes(s)
+        forLearnersNear(s, slot, looks, next) { day.gathered[count++] = it }
         var i = 0
         while (left > 0 && i < count) {
             val other = day.gathered[i++]
-            if ((next != null && !next.isAnyFor(s, slot, other)) || !isNear(s, slot, other)) continue
+            if (!isNear(s, slot, other)) continue
             val node = parts.nextLesson(s, slot, other, ctx)
             if (node < 0) continue
             parts.teach(s, slot, other, node, ctx)

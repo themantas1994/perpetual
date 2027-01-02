@@ -21,6 +21,18 @@ internal class NextNodes(val tree: TechTree) {
     /** By slot: their age in years then, and one. 0 if nobody has asked yet. */
     private val years = IntArray(Limits.MAX_HUMANS)
 
+    /** How many times somebody has learned something, and the slots of the last [LEARNERS] who did, each at its number. */
+    var learned = 0
+        private set
+    private val learners = IntArray(LEARNERS)
+
+    fun note(slot: Int) {
+        learners[learned++ and LEARNERS - 1] = slot
+    }
+
+    /** The slot of the learner with this number, which is one of the last [LEARNERS]. */
+    fun learner(number: Int): Int = learners[number and LEARNERS - 1]
+
     /** Brings the answer for [slot] up to date. Returns where it begins in [nodes]. */
     fun of(s: SimState, slot: Int): Int {
         val at = slot * KNOWN_LONGS
@@ -55,6 +67,11 @@ internal class NextNodes(val tree: TechTree) {
         val at = of(s, learner)
         for (word in 0 until KNOWN_LONGS) if (h[from + word] and nodes[at + word] != 0L) return true
         return false
+    }
+
+    companion object {
+        /** A power of two. */
+        const val LEARNERS = 256
     }
 }
 
