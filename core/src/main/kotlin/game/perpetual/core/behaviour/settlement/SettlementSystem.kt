@@ -4,6 +4,7 @@ import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SimSystem
 import game.perpetual.core.contracts.Stream
+import game.perpetual.core.humans.mindAt
 
 /**
  * What a settlement does as a whole at the end of the day (spec 4.4, 4.8): people found, join, split, move and leave settlements,
@@ -46,7 +47,7 @@ class SettlementSystem internal constructor(parts: OtherParts) : SimSystem {
             for (i in day.memberStart[g] until day.memberStart[g + 1]) {
                 val slot = day.members[i]
                 if (s.tick - h.settledTick[slot] < SettlementRates.LANGUAGE_DAYS) continue
-                val mind = s.minds[h.id[slot]] ?: continue
+                val mind = mindAt(s, slot) ?: continue
                 if (town.language !in mind.languages) mind.languages += town.language
             }
         }

@@ -12,8 +12,12 @@ import game.perpetual.core.contracts.SimState
  * sides (4.10). Nothing happens if either is not alive.
  */
 fun changeBond(s: SimState, a: Int, b: Int, by: Float) {
-    if (a == b || s.humans.slotOf(a) < 0 || s.humans.slotOf(b) < 0) return
-    meet(s, mindOf(s, a), mindOf(s, b), a, b, by)
+    if (a == b) return
+    val slotA = s.humans.slotOf(a)
+    val slotB = s.humans.slotOf(b)
+    if (slotA < 0 || slotB < 0) return
+    val minds = mindList()
+    meet(s, minds.of(s, slotA) ?: mindOf(s, a), minds.of(s, slotB) ?: mindOf(s, b), a, b, by)
 }
 
 /**
@@ -75,7 +79,8 @@ internal fun linkFamily(s: SimState, mp: Mind, mc: Mind, parent: Int, child: Int
 private fun addSide(s: SimState, mind: Mind, owner: Int, other: Int, kind: BondKind, strength: Float) {
     val dropped = take(mind.bonds, other, kind, strength)
     if (dropped < 0) return
-    val theirs = s.minds[dropped]?.bonds ?: return
+    val slot = s.humans.slotOf(dropped)
+    val theirs = (if (slot >= 0) mindAt(s, slot) else s.minds[dropped])?.bonds ?: return
     theirs.remove(bondIn(theirs, owner) ?: return)
 }
 

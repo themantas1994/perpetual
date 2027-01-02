@@ -3,6 +3,7 @@ package game.perpetual.core.knowledge
 import game.perpetual.core.contracts.Language
 import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.SimState
+import game.perpetual.core.humans.mindAt
 
 /** How well those who speak [speaks] follow those who speak [heard]: the best over the pairs, 0.2 if there is none (spec 4.16). */
 internal fun understanding(s: SimState, speaks: IntArray, heard: IntArray): Float {
@@ -49,7 +50,7 @@ private fun language(s: SimState, id: Int): Language? {
     return null
 }
 
-/** What the person in [slot] speaks. Asking boxes their id, so this is asked only when the answer matters. */
-internal fun languagesOf(s: SimState, slot: Int): IntArray = s.minds[s.humans.id[slot]]?.languages ?: NO_LANGUAGES
+/** What the person in [slot] speaks. */
+internal fun languagesOf(s: SimState, slot: Int): IntArray = mindAt(s, slot)?.languages ?: NO_LANGUAGES
 
 private val NO_LANGUAGES = IntArray(0)

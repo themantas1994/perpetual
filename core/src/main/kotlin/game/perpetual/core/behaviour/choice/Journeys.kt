@@ -9,6 +9,7 @@ import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.TileIndex
 import game.perpetual.core.contracts.Tol
 import game.perpetual.core.contracts.Trait
+import game.perpetual.core.humans.mindAt
 import game.perpetual.core.world.poisonAt
 
 /** Where people go when they travel for its own sake (spec 4.5, 4.15, 7.4). */
@@ -19,7 +20,7 @@ internal class Journeys(private val parts: OtherParts, private val walker: Walke
         if (dream >= 0) return dream
         val here = s.humans.tile[slot]
         val range = travelRange(s, slot, ctx)
-        val memories = s.minds[s.humans.id[slot]]?.memories
+        val memories = mindAt(s, slot)?.memories
         if (memories != null && memories.isNotEmpty()) {
             val tile = memories[rng.int(memories.size)].tile
             val fits = tile >= 0 && tile != here && distance(s.world.side, here, tile) <= range
@@ -68,8 +69,9 @@ internal class Journeys(private val parts: OtherParts, private val walker: Walke
     fun isBadPlace(s: SimState, slot: Int, tile: TileIndex): Boolean {
         if (needOf(s, slot, Need.HUNGER) >= BehaviourRates.PRESSING) return false
         if (needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST) return false
-        if (parts.feelingAt(s, s.humans.id[slot], tile) >= BehaviourRates.BAD_PLACE) return false
-        return s.settlement(s.humans.settlement[slot])?.home != tile
+        // Their own home is where most go, and to look through a hundred memories takes longest
+        return s.settlement(s.humans.settlement[slot])?.home != tile &&
+            parts.feelingAt(s, s.humans.id[slot], tile) < BehaviourRates.BAD_PLACE
     }
 
     private companion object {

@@ -11,6 +11,7 @@ import game.perpetual.core.contracts.Rng
 import game.perpetual.core.contracts.Settlement
 import game.perpetual.core.contracts.Sex
 import game.perpetual.core.contracts.SimState
+import game.perpetual.core.humans.mindAt
 
 /**
  * Eating from the store and nursing (spec 4.3, 4.4). A store that has enough for all feeds them in the morning. If it has not, they
@@ -123,7 +124,7 @@ internal class Meals(private val parts: OtherParts) {
     /** Sets [closeness] of everyone the finder has a bond with to that bond, or back to 0. */
     private fun noteBonds(s: SimState, finder: Int, factor: Float) {
         if (finder < 0) return
-        val bonds = s.minds[s.humans.id[finder]]?.bonds ?: return
+        val bonds = mindAt(s, finder)?.bonds ?: return
         for (i in bonds.indices) {
             val slot = s.humans.slotOf(bonds[i].other)
             if (slot >= 0) closeness[slot] = bonds[i].strength * factor

@@ -4,6 +4,7 @@ import game.perpetual.core.contracts.BondKind
 import game.perpetual.core.contracts.Need
 import game.perpetual.core.contracts.Rng
 import game.perpetual.core.contracts.SimState
+import game.perpetual.core.humans.mindAt
 
 /** Who leaves when a settlement splits (spec 4.4): partners stay together, and so do parents and their children under 18. */
 internal class Families {
@@ -39,7 +40,7 @@ internal class Families {
 
     private fun joinFamily(s: SimState, day: Day, slot: Int, group: Int) {
         val h = s.humans
-        val bonds = s.minds[h.id[slot]]?.bonds
+        val bonds = mindAt(s, slot)?.bonds
         if (bonds != null) {
             for (i in bonds.indices) if (bonds[i].kind == BondKind.PARTNER) join(day, slot, h.slotOf(bonds[i].other), group)
         }

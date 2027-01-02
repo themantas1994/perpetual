@@ -16,7 +16,7 @@ internal fun mindOf(s: SimState, id: Int): Mind = s.minds.getOrPut(id) { Mind(Ar
 fun remember(s: SimState, human: Int, m: Memory) {
     val slot = s.humans.slotOf(human)
     if (slot < 0) return
-    keep(mindOf(s, human), s.humans.soul[slot], m)
+    keep(mindAt(s, slot) ?: mindOf(s, human), s.humans.soul[slot], m)
 }
 
 /** [remember] with the mind already looked up: [mind] and [soul] are those of a living person. */
@@ -27,7 +27,8 @@ internal fun keep(mind: Mind, soul: Int, m: Memory) {
 
 /** The total feeling of a person's memories of a tile (spec 4.15). Weights do not count. 0 when there are none. */
 fun feelingAt(s: SimState, human: Int, tile: TileIndex): Float {
-    val list = s.minds[human]?.memories ?: return 0f
+    val slot = s.humans.slotOf(human)
+    val list = (if (slot >= 0) mindAt(s, slot) else s.minds[human])?.memories ?: return 0f
     var total = 0f
     // By index: an iterator for every question is an allocation wherever the compiler does not do away with it
     for (i in list.indices) if (list[i].tile == tile) total += list[i].feeling.toFloat()

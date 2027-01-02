@@ -9,6 +9,7 @@ import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.TileIndex
+import game.perpetual.core.humans.mindList
 import game.perpetual.core.world.effectiveWarmth
 import java.lang.ref.WeakReference
 
@@ -261,9 +262,10 @@ internal class Day {
     private fun readPatients(s: SimState) {
         val h = s.humans
         care.fill(0f, 0, h.count)
+        val minds = mindList()
         for (slot in 0 until h.count) {
             if (groupOf[slot] < 0 || h.health[slot] >= BehaviourRates.PATIENT_HEALTH) continue
-            val bonds = s.minds[h.id[slot]]?.bonds ?: continue
+            val bonds = minds.of(s, slot)?.bonds ?: continue
             for (i in bonds.indices) {
                 val friend = if (bonds[i].strength > 0) h.slotOf(bonds[i].other) else -1
                 if (friend >= 0 && groupOf[friend] == groupOf[slot]) care[friend] = maxOf(care[friend], FULL - h.health[slot])

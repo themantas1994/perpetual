@@ -71,7 +71,7 @@ private fun markMothersOfBabies(s: SimState, found: BooleanArray) {
  */
 private fun partnerOf(s: SimState, slot: Int): Int {
     val h = s.humans
-    val bonds = s.minds[h.id[slot]]?.bonds ?: return -1
+    val bonds = mindAt(s, slot)?.bonds ?: return -1
     var best = -1
     var strongest = LifecycleRates.BONDED
     for (i in bonds.indices) {
@@ -96,7 +96,7 @@ private fun canFather(s: SimState, woman: Int, man: Int): Boolean {
 }
 
 private fun hasPartner(s: SimState, slot: Int): Boolean =
-    s.minds[s.humans.id[slot]]?.bonds?.any { it.kind == BondKind.PARTNER && s.humans.slotOf(it.other) >= 0 } == true
+    mindAt(s, slot)?.bonds?.any { it.kind == BondKind.PARTNER && s.humans.slotOf(it.other) >= 0 } == true
 
 /** Parent and child, or with a shared parent. */
 private fun related(s: SimState, a: Int, b: Int): Boolean {

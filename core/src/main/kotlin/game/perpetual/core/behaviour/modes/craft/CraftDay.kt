@@ -8,8 +8,9 @@ import game.perpetual.core.contracts.Mind
 import game.perpetual.core.contracts.Record
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SiteType
-import game.perpetual.core.knowledge.NextNodes
 import game.perpetual.core.contracts.TileIndex
+import game.perpetual.core.humans.mindAt
+import game.perpetual.core.knowledge.NextNodes
 import game.perpetual.core.world.WorldRates
 
 /**
@@ -94,9 +95,6 @@ internal class CraftDay(val keeps: Boolean = true) {
     /** By slot the day after their last lesson. */
     private val lessonDay = IntArray(Limits.MAX_HUMANS)
 
-    private var mindsKnown = false
-    private val minds = arrayOfNulls<Mind>(Limits.MAX_HUMANS)
-
     // Sources: a bit per good on each tile and in each block, and by settlement and good the nearest tile found
     private var blocksKnown = false
     private var tileGoods = IntArray(0)
@@ -126,7 +124,6 @@ internal class CraftDay(val keeps: Boolean = true) {
             people = s.humans.count
             membersKnown = false
             gridKnown = false
-            mindsKnown = false
         }
     }
 
@@ -555,19 +552,7 @@ internal class CraftDay(val keeps: Boolean = true) {
         pupilPlace[slot] = -1
     }
 
-    fun mind(s: SimState, slot: Int): Mind? {
-        if (!mindsKnown) readMinds(s)
-        return minds[slot]
-    }
-
-    private fun readMinds(s: SimState) {
-        mindsKnown = true
-        minds.fill(null)
-        for (entry in s.minds.entries) { // order-free: each mind goes to the slot of its own owner
-            val slot = s.humans.slotOf(entry.key)
-            if (slot >= 0) minds[slot] = entry.value
-        }
-    }
+    fun mind(s: SimState, slot: Int): Mind? = mindAt(s, slot)
 
     // ---- What lies in the ground
 
