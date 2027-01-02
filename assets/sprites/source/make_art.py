@@ -85,23 +85,28 @@ def rectangle(x0, y0, x1, y1):
     return [(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)]
 
 
+# Each holds a whole square of 2 x 2 blocks at even places, so that it keeps its colour in the copy at a quarter size
 # By how an animal lives and how big it is: told apart by colour first, which is all that so few pixels allow
 DOT_SHAPES = {
     "big": rectangle(1, 2, 6, 5),
     "middle": rectangle(2, 2, 5, 5),
-    "small": rectangle(3, 3, 4, 4),
+    "small": rectangle(2, 2, 3, 3),
     "hunter": [(3, 1), (4, 1), *rectangle(2, 2, 5, 3), *rectangle(1, 4, 6, 5)],
-    "flier": [(1, 2), (6, 2), (2, 3), (5, 3), *rectangle(3, 4, 4, 5)],
+    "flier": [(0, 2), (1, 2), (6, 2), (7, 2), (1, 3), (2, 3), (5, 3), (6, 3), *rectangle(2, 4, 5, 5)],
     "fish": [(1, 3), (1, 4), (1, 5), (2, 4), *rectangle(3, 3, 5, 5), (6, 4)],
-    "shell": [(3, 3), (4, 3), *rectangle(2, 4, 5, 4)],
+    "shell": [(3, 3), (4, 3), *rectangle(2, 4, 5, 5)],
 }
 
 
-def animal_dot(species):
+def dot_colour(species):
     if species < len(ANIMALS):
-        colour, _, kind = ANIMALS[species]
-    else:
-        colour, kind = GENERAL_COLOURS[(species - len(ANIMALS)) % len(GENERAL_COLOURS)], "middle"
+        return ANIMALS[species][0]
+    return GENERAL_COLOURS[(species - len(ANIMALS)) % len(GENERAL_COLOURS)]
+
+
+def animal_dot(species):
+    colour = dot_colour(species)
+    kind = ANIMALS[species][2] if species < len(ANIMALS) else "middle"
     picture = blank()
     blocks(picture, DOT_SHAPES[kind], (*colour, 255))
     return outline(picture)
@@ -171,7 +176,7 @@ def person_dot(flags):
     """A spike on top is a Perpetual, an arm to the right is sick, small is a child, corners are around someone followed."""
     perpetual, sick, child, followed = (flags & bit for bit in (1, 2, 4, 8))
     colour = GOLD if perpetual else PERSON
-    # The child's square is one whole pixel of the copy at a quarter size, so that it stays solid there
+    # The child's square is one whole pixel of the copy at a quarter size, so that it stays solid at 4 pixels a tile
     cells = rectangle(2, 4, 3, 5) if child else rectangle(2, 2, 5, 5)
     picture = blank()
     blocks(picture, cells, colour)

@@ -109,6 +109,12 @@ class Sheet(unittest.TestCase):
                     differ = sum(x != y for x, y in zip(a, shapes[j]))
                     self.assertGreaterEqual(differ, least, f"animals {j} and {i}")
 
+    def test_animal_dots_keep_their_colour_in_the_smallest_copy(self):
+        # Tiles of 3 and 4 pixels: a texel there is a square of 4 x 4, and only a whole one shows the animal's colour
+        for species, n in enumerate(ANIMAL_DOTS):
+            colour = make_art.dot_colour(species) + (255,)
+            self.assertIn(colour, halved(halved(cell(n))), f"species {species}")
+
     def test_people_differ_by_outline_alone(self):
         # Sick, child, Perpetual and followed, in every mixture (spec 10.11), also in the copy at half size
         self.assertEqual(len({outline_of(cell(n)) for n in PEOPLE}), 16)

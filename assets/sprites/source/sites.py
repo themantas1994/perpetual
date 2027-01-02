@@ -16,6 +16,7 @@ PALETTE = {
     "e": (112, 76, 48, 255),   # earth
     "d": (200, 176, 130, 255),  # road
     "R": (214, 40, 50, 255),
+    "t": (0, 138, 132, 255),  # teal
 }
 
 HUT = [
@@ -303,22 +304,23 @@ SCHOOL = [
     "................",
 ]
 
+# A white heart on a teal house. No cross: a red one on white, and white on red, are protected emblems
 HOSPITAL = [
     "................",
+    ".......oo.......",
+    ".....ootto......",
+    "...ootttttto....",
+    ".oottttttttttoo.",
+    "otttttttttttttto",
+    ".otwwtttttwwtto.",
+    ".owwwwtttwwwwto.",
+    ".owwwwwwwwwwwto.",
+    ".otwwwwwwwwwtto.",
+    ".ottwwwwwwwttto.",
+    ".otttwwwwwtttto.",
+    ".ottttwwwttttto.",
+    ".otttttwtttttto.",
     ".oooooooooooooo.",
-    ".owwwwwwwwwwwwo.",
-    ".owwwwRRRRwwwwo.",
-    ".owwwwRRRRwwwwo.",
-    ".owRRRRRRRRRRwo.",
-    ".owRRRRRRRRRRwo.",
-    ".owRRRRRRRRRRwo.",
-    ".owwwwRRRRwwwwo.",
-    ".owwwwRRRRwwwwo.",
-    ".owwwwwwwwwwwwo.",
-    ".owbbwwoowwbbwo.",
-    ".owbbwwoowwbbwo.",
-    ".oooooooooooooo.",
-    "................",
     "................",
 ]
 
