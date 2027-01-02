@@ -90,7 +90,8 @@ class AllCommandsTest {
         simulation.step()
         ok(Command.EditSettlement(s.settlements.single().id, SettlementPatch(name = "Oba", stock = mapOf(Good.FOOD to 100f))))
         ok(Command.SetPlants(IntArray(9) { tile(17 + it % 3, 11 + it / 3) }, 5, 90))
-        for (kind in DisasterKind.entries) {
+        // The fire before the flood, which would put it out
+        for (kind in DisasterKind.entries.sortedByDescending { it == DisasterKind.FIRE }) {
             ok(Command.Disaster(kind, if (kind == DisasterKind.DISEASE) s.humans.tile[0] else tile(18, 12), 3))
         }
 

@@ -172,7 +172,11 @@ class AllPhenomenaTest {
                 h.traits[slot * 8 + 6] = 1f
                 // The animals' illness stays in the village and passes the milkers by
                 h.immuneUntil[slot * 8 + milkersStrain] = 0
-                if (h.doing[slot].toInt() == milking) h.infection[slot] = -1 else if (i % 3 == 0) infect(state, slot, milkersStrain)
+                if (h.doing[slot].toInt() == milking) {
+                    h.infection[slot] = -1
+                } else if (i % 3 == 0) {
+                    infect(state, slot, milkersStrain)
+                }
             }
         }
     }
@@ -186,7 +190,15 @@ class AllPhenomenaTest {
         while (seen.size < Phenomenon.entries.size && day < DAYS) {
             fate(day++)
             simulation.step()
-            for (block in 0 until s.signs.size / 2) for (p in Phenomenon.entries) if (s.signs[block * 2] shr p.ordinal and 1L == 1L) seen += p
+            for (block in 0 until s.signs.size / 2) {
+                for (p in Phenomenon.entries) {
+                    if (s.signs[block * 2] shr p.ordinal and 1L ==
+                        1L
+                    ) {
+                        seen += p
+                    }
+                }
+            }
         }
         println("All but ${Phenomenon.entries - seen} of ${Phenomenon.entries.size} phenomena in $day days")
         assertEquals(emptyList<Phenomenon>(), Phenomenon.entries - seen)

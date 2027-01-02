@@ -31,6 +31,24 @@ internal class HarvestRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tal
         return if (fish < 0) -1 else animals.shore(s, here, fish)
     }
 
+    override fun foodOf(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, later: Boolean, ctx: SimContext): Float {
+        val here = s.humans.tile[slot]
+        val prey = if (variant(a) == Variant.FISH) {
+            tally.animals.fish(s, here, far = false).let { if (it >= 0) it else tally.animals.fish(s, here, far = true) }
+        } else {
+            tally.animals.landPrey(s, here)
+        }
+        if (prey < 0) return 0f
+        return success(town, e) * yieldOf(s, slot, s.animalSpecies[s.animals.species[prey].toInt() and 0xFF].size)
+    }
+
+    private fun success(town: Settlement, e: Float): Float =
+        minOf(LifeModeRates.MOST_SUCCESS, LifeModeRates.SUCCESS_PER_E * e * (1 + town.aid[Aid.TRACKING.ordinal]))
+
+    /** The food of a catch of this [size]. */
+    private fun yieldOf(s: SimState, slot: Int, size: Float): Float =
+        size * LifeModeRates.FOOD_PER_SIZE * if (knows(s, slot, tally.tree.butcher)) 1f else LifeModeRates.UNBUTCHERED
+
     override fun work(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
         val here = s.humans.tile[slot]
         val prey = if (variant(a) == Variant.FISH) tally.animals.fish(s, here, far = false) else tally.animals.landPrey(s, here)
@@ -39,11 +57,8 @@ internal class HarvestRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tal
         val animals = s.animals
         val kind = s.animalSpecies[animals.species[prey].toInt() and 0xFF]
         val temper = animals.temper[prey]
-        val tracked = 1 + town.aid[Aid.TRACKING.ordinal]
-        val success = minOf(LifeModeRates.MOST_SUCCESS, LifeModeRates.SUCCESS_PER_E * e * tracked)
-        if (rng.chance(success)) {
-            val share = if (knows(s, slot, tally.tree.butcher)) 1f else LifeModeRates.UNBUTCHERED
-            town.stock[Good.FOOD.ordinal] += kind.size * LifeModeRates.FOOD_PER_SIZE * share
+        if (rng.chance(success(town, e))) {
+            town.stock[Good.FOOD.ordinal] += yieldOf(s, slot, kind.size)
             town.stock[Good.HIDE.ordinal] += kind.size * LifeModeRates.HIDE_PER_SIZE
             ctx.signs.raise(animals.tile[prey], Phenomenon.DEAD_ANIMAL.ordinal)
             animals.remove(prey)

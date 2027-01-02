@@ -87,5 +87,8 @@ object LifecycleRates {
     const val FOUNDER_AGE_LEAST = 18
     const val FOUNDER_AGE_SPAN = 17
     const val FOUNDER_REACH = 3
+
+    /** The warmth from which on heat takes more health than comes back to most people. */
+    const val FOUNDER_WARMTH_MOST = 8.8f
     const val FOUNDER_OXYGEN_MIN = 3f
 }

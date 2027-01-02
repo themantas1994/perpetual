@@ -39,6 +39,27 @@ class MovementTest {
     private fun Village.tile() = s.humans.tile[0]
 
     @Test
+    fun `the way home is found however long it is, and nobody walks to and fro before an obstacle`() {
+        // A river from the top of the map almost to the bottom, and the home just across
+        val s = peopleState(96)
+        val river = s.addBody()
+        for (y in 0..90) s.flow(river, s.tile(48, y))
+        val town = s.contentTown(s.tile(52, 20))
+        val slot = s.person(s.tile(44, 20), town)
+        val village = Village(s)
+        var left = Int.MAX_VALUE
+        repeat(40) {
+            s.humans.busy(slot, Purpose.TRAVEL, target = town.home)
+            village.days(1) { state -> for (need in Need.entries) state.humans.need(slot, need, 0f) }
+            val y = s.humans.tile[slot] / 96
+            val now = if (s.humans.tile[slot] % 96 < 48) 2 * 91 - y else y
+            assertTrue(now < left || s.humans.tile[slot] == town.home, "turned back on day $it")
+            left = now
+        }
+        assertEquals(town.home, s.humans.tile[slot])
+    }
+
+    @Test
     fun `4 tiles a day on foot, also at a slant`() {
         val s = peopleState(64)
         val v = walker(s, s.tile(10, 10), s.tile(30, 15))

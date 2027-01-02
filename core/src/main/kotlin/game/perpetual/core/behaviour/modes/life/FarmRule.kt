@@ -56,6 +56,24 @@ internal class FarmRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally)
         }
     }
 
+    override fun foodOf(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, later: Boolean, ctx: SimContext): Float {
+        val kind = variant(a)
+        if (kind == Variant.GATHER) return LifeModeRates.SEEDS_PER_E * e
+        val t = find(s, slot, g, town, a, ctx)
+        val count = (LifeModeRates.FIELDS_PER_E * e).toInt()
+        if (t < 0 || count == 0) return 0f
+        val full = LifeModeRates.YIELD_PER_GROWTH * growth(s, town, t) *
+            (LifeModeRates.YIELD_BASE + LifeModeRates.YIELD_PER_LEVEL * levelOf(e))
+        return count * when {
+            kind == Variant.FERTILISE -> if (later) full * LifeModeRates.FERTILISE / 100f else 0f
+
+            isSite(s, t, SiteType.FIELD) && inWindow(s, t) ->
+                full * minOf(1f, s.world.tended[t] / LifeModeRates.FULL_TENDING.toFloat())
+
+            else -> if (later) full / LifeModeRates.FULL_TENDING else 0f
+        }
+    }
+
     // ---- Fields
 
     /** A field to harvest or to tend, or the ground where the next one goes. */

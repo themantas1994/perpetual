@@ -30,6 +30,9 @@ internal class JoinedLand {
         if (!same) number(s)
     }
 
+    /** The number of the land that [tile] belongs to, from 1 up, 0 for water. */
+    fun of(tile: Int): Int = land[tile]
+
     /** False if nobody can walk from [a] to [b]. For water it says nothing. */
     fun mayJoin(a: Int, b: Int): Boolean = land[a] == land[b] || land[a] == 0 || land[b] == 0
 

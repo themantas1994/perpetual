@@ -27,6 +27,51 @@ class FoodModesTest {
         return caught
     }
 
+    /** The food that a day of [id] is expected to bring or save, today and [later]. */
+    private fun Kit.food(slot: Int, id: String, e: Float, later: Boolean = true) = rule(id).food(s, slot, action(id), e, later, ctx)
+
+    @Test
+    fun `a day of hunting is expected to bring the chance of a catch times what it weighs`() {
+        val kit = Kit()
+        val slot = kit.person("hunt", "gatherSeed")
+        assertEquals(0f, kit.food(slot, "hunt", 2f), "no game")
+        kit.animal(kit.animalSpecies(size = 5f), kit.home + 2)
+        kit.changed()
+        assertEquals(0.24f * 5 * 8 * 0.4f, kit.food(slot, "hunt", 2f), 1e-4f)
+        assertEquals(0.24f * 5 * 8, kit.food(kit.person("hunt", "butcher"), "hunt", 2f), 1e-4f)
+        assertEquals(2.4f, kit.food(slot, "gatherSeed", 2f), 1e-4f)
+    }
+
+    @Test
+    fun `tending a field feeds people later, the harvest today`() {
+        val kit = Kit()
+        val slot = kit.person("sowField")
+        kit.s.tick = 10
+        assertEquals(0f, kit.food(slot, "sowField", 1f, later = false))
+        // 180 such days on one field give 365 x 3 x growth x (0.6 + 0.1 x level) food, and E 1 works two fields
+        val day = 2 * 1095f * growthFactor(kit.s, kit.home + 2) * 0.7f / 180
+        assertEquals(day, kit.food(slot, "sowField", 1f), day / 100)
+        fields(kit, 2, row = 18, tended = 180, level = 1)
+        // The harvest of the south half
+        kit.s.tick = 60
+        kit.changed()
+        assertEquals(day * 180, kit.food(slot, "sowField", 1f, later = false), day * 2)
+    }
+
+    @Test
+    fun `a day of cooking saves a part of what is eaten, and nothing while the store is empty`() {
+        val kit = Kit()
+        val cook = kit.person("cook")
+        repeat(29) { kit.person() }
+        assertEquals(0f, kit.food(cook, "cook", 2f))
+        kit.stock(Good.FOOD, 100f)
+        assertEquals(0.3f * 20, kit.food(cook, "cook", 2f), 1e-4f)
+        kit.work(cook, "cook", 2f)
+        assertEquals(0.3f * 10, kit.food(cook, "cook", 2f), 1e-4f, "20 of the 30 are fed already")
+        kit.stock(Good.FOOD, 5f)
+        assertEquals(0f, kit.food(cook, "cook", 2f), 1e-4f, "there is food for 5 only")
+    }
+
     @Test
     fun `HARVEST_ANIMAL gives size x 8 food and size over 2 hide with butcher`() {
         val kit = Kit()

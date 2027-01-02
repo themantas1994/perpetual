@@ -24,6 +24,12 @@ interface ModeRule {
 
     /** Where to work, -1 if there is nothing to do. */
     fun target(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): TileIndex
+
+    /**
+     * The food that a day of [a] at the effect [e] is expected to bring or to save, by which people choose between the kinds of work
+     * for food (spec 4.5). Without [later] only what comes of it on that same day counts.
+     */
+    fun food(s: SimState, slot: Int, a: ActionDef, e: Float, later: Boolean, ctx: SimContext): Float = 0f
 }
 
 /**

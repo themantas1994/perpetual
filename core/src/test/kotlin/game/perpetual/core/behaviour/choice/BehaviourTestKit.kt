@@ -104,6 +104,8 @@ class FakeRule(
     var where: (SimState, Int) -> TileIndex = { s, slot -> s.humans.tile[slot] },
     var does: (SimState, Int, ActionDef, Float) -> Unit = { _, _, _, _ -> },
     private val remembers: Boolean = true,
+    /** The food that a day brings, and what it brings later. */
+    var brings: Pair<Float, Float> = 0f to 0f,
 ) : ModeRule {
     class Worked(val tick: Int, val slot: Int, val action: String, val e: Float, val tile: TileIndex)
 
@@ -112,6 +114,9 @@ class FakeRule(
     override fun canStart(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): Boolean = can(s, slot)
 
     override fun target(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): TileIndex = where(s, slot)
+
+    override fun food(s: SimState, slot: Int, a: ActionDef, e: Float, later: Boolean, ctx: SimContext): Float =
+        brings.first + if (later) brings.second else 0f
 
     override fun work(s: SimState, slot: Int, a: ActionDef, e: Float, ctx: SimContext) {
         if (remembers) worked += Worked(s.tick, slot, a.id, e, s.humans.tile[slot])

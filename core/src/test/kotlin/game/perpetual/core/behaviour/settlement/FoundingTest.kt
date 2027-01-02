@@ -16,12 +16,15 @@ import game.perpetual.core.world.addBody
 import game.perpetual.core.world.addMaterial
 import game.perpetual.core.world.addPlant
 import game.perpetual.core.world.build
+import game.perpetual.core.world.effectiveWarmth
 import game.perpetual.core.world.flow
 import game.perpetual.core.world.flowRow
 import game.perpetual.core.world.grow
 import game.perpetual.core.world.paint
+import game.perpetual.core.world.setAir
 import game.perpetual.core.world.tile
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -330,6 +333,49 @@ class FoundingTest {
         assertTrue(leaveBareGround(10) in 26..36, "drier than anyone likes, but they are fed and strong")
         assertEquals(10, leaveBareGround(18), "nobody would arrive")
         assertTrue(leaveBareGround(5, 26) in 21..31)
+    }
+
+    @Test
+    fun `nobody stays or settles where the heat takes more health than comes back`() {
+        // The south of this map is hotter than its north: 9 at home, and everywhere south of it
+        fun homeAfter(warmth: Float): Int {
+            val s = peopleState(64) { setAir { copy(warmth = warmth) } }
+            val plant = s.addPlant(edible = 8f)
+            val river = s.addBody()
+            for (y in 0 until 64) s.flow(river, s.tile(30, y))
+            for (t in 0 until s.world.tiles) if (s.world.water[t].toInt() == 0) s.grow(plant, t, 90)
+            val town = s.town(s.tile(32, 50))
+            repeat(5) { s.person(town.home, town) }
+            Towns(s).days(10)
+            assertTrue(effectiveWarmth(s, town.home) <= 8.8f || warmth > 11f, "${effectiveWarmth(s, town.home)}")
+            return town.home / 64
+        }
+        assertEquals(50, homeAfter(warmth = 7f))
+        assertTrue(homeAfter(warmth = 8.5f) < 50, "moved to the cooler north")
+        assertEquals(50, homeAfter(warmth = 12f), "no place is any better")
+    }
+
+    @Test
+    fun `those who have nothing in store and little around them leave even houses, unless they have sown`() {
+        fun homeAfter(food: Float, there: Int, field: Boolean = false): Boolean {
+            val s = peopleState(64)
+            val plant = s.addPlant(edible = 8f)
+            val river = s.addBody()
+            for (y in 0 until 64) s.flow(river, s.tile(30, y))
+            // Almost nothing is left here
+            for (t in 0 until s.world.tiles) if (s.world.water[t].toInt() == 0) s.grow(plant, t, if (t / 64 < 36) there else 5)
+            val home = s.tile(32, 50)
+            s.build(SiteType.STORE, s.tile(33, 50))
+            if (field) s.build(SiteType.FIELD, s.tile(34, 50))
+            val town = s.town(home)
+            repeat(10) { s.person(home, town) }
+            Towns(s).days(10) { town.stock[Good.FOOD.ordinal] = food }
+            return town.home == home
+        }
+        assertFalse(homeAfter(food = 0f, there = 90))
+        assertTrue(homeAfter(food = 0f, there = 5), "it is no better anywhere")
+        assertTrue(homeAfter(food = 0f, there = 90, field = true), "a harvest is to come")
+        assertTrue(homeAfter(food = 50f, there = 90), "they have enough")
     }
 
     @Test

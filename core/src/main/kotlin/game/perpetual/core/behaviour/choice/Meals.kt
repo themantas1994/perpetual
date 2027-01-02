@@ -6,6 +6,7 @@ import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Instinct
 import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.Need
+import game.perpetual.core.contracts.Purpose
 import game.perpetual.core.contracts.Rng
 import game.perpetual.core.contracts.Settlement
 import game.perpetual.core.contracts.Sex
@@ -141,7 +142,10 @@ internal class Meals(private val parts: OtherParts) {
         return (order shl SLOT_SHIFT) or (Limits.MAX_HUMANS - slot).toLong()
     }
 
-    /** Food this person would take from the store now, 0 if they have eaten, are infants or are out of its reach. */
+    /**
+     * Food this person would take from the store now, 0 if they have eaten, are infants or are out of its reach. Whoever is on the way
+     * home has taken food along: a band that moves carries its store with it, and the way can be long.
+     */
     private fun wants(s: SimState, town: Settlement, slot: Int, gain: Float): Float {
         val h = s.humans
         if (fed[slot] || h.health[slot] <= 0) return 0f
@@ -150,9 +154,12 @@ internal class Meals(private val parts: OtherParts) {
         val full = minOf(BehaviourRates.MOST_FOOD, needOf(s, slot, Need.HUNGER) / (BehaviourRates.HUNGER_PER_FOOD * gain))
         // Off the world they live on 3 food a day
         if (h.awayUntil[slot] > s.tick) return minOf(1f, full) * BehaviourRates.AWAY_FOOD
-        if (distance(s.world.side, h.tile[slot], town.home) > reachOf(s, slot)) return 0f
+        if (distance(s.world.side, h.tile[slot], town.home) > reachOf(s, slot) && !isGoingHome(s, slot, town)) return 0f
         return full * portion(days)
     }
+
+    private fun isGoingHome(s: SimState, slot: Int, town: Settlement): Boolean =
+        s.humans.purpose[slot].toInt() == Purpose.TRAVEL.ordinal && s.humans.target[slot] == town.home
 
     private fun feed(s: SimState, town: Settlement, slot: Int, food: Float, gain: Float) {
         if (food <= 0f) return

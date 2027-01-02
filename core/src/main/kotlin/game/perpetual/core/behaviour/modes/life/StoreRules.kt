@@ -23,6 +23,15 @@ internal class PrepareRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tal
         if (isSafe(a)) town.raise(Aid.SAFE_MEALS, people)
     }
 
+    /** What the meals of the settlement gain by this day more than by what was prepared already. An empty store holds nothing to prepare. */
+    override fun foodOf(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, later: Boolean, ctx: SimContext): Float {
+        val eaters = minOf(tally.members(s, g).toFloat(), town.stock[Good.FOOD.ordinal])
+        val people = town.aidToday[Aid.MEALS.ordinal]
+        val gain = town.aidToday[Aid.MEAL_GAIN.ordinal]
+        val best = maxOf(gain, if (variant(a) == Variant.COOK) LifeModeRates.COOKED_GAIN else LifeModeRates.MEAL_GAIN)
+        return best * minOf(eaters, people + LifeModeRates.MEALS_PER_E * e) - gain * minOf(eaters, people)
+    }
+
     private fun isSafe(a: ActionDef): Boolean = variant(a) == Variant.COOK || variant(a) == Variant.PASTEURISE
 }
 
@@ -30,6 +39,13 @@ internal class PrepareRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tal
 internal class PreserveRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally) {
     override fun isUseful(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, ctx: SimContext): Boolean =
         town.stock[FOOD] - town.keptFood >= 1f
+
+    /** What does not spoil in the days that food would otherwise last. */
+    override fun foodOf(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, later: Boolean, ctx: SimContext): Float {
+        if (!later) return 0f
+        val more = minOf(LifeModeRates.PRESERVED_PER_E * e, town.stock[FOOD] - minOf(town.keptFood, town.stock[FOOD]))
+        return more * (1 - 1 / (1 + e))
+    }
 
     override fun work(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, ctx: SimContext) {
         val stored = tally.places.has(s, g, SiteType.STORE)
@@ -125,6 +141,12 @@ internal class CarryRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally
         }
         town.stock[wanted.ordinal] += load - maxOf(0f, left)
         if (first >= 0) parts.handle(s, slot, first)
+    }
+
+    override fun foodOf(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, later: Boolean, ctx: SimContext): Float {
+        if (variant(a) == Variant.CARRY_WATER) return 0f
+        val good = mostWanted(s, g, town, parts.reachOf(s, slot))
+        return if (good >= 0 && LOOSE[good] == Good.FOOD) LifeModeRates.CARRIED_PER_E * e else 0f
     }
 
     /** Whether water has to be carried, and can be from where it is. */

@@ -91,7 +91,7 @@ internal fun needOf(s: SimState, slot: Int, need: Need): Float = s.humans.needs[
 internal fun traitOf(s: SimState, slot: Int, trait: Trait): Float = s.humans.traits[slot * TRAITS + trait.ordinal]
 
 /** Days that the food in the store of a [group] lasts all of its members. */
-private fun foodDays(day: Day, group: Int): Float =
+internal fun foodDays(day: Day, group: Int): Float =
     if (group < 0 || day.appetite[group] <= 0f) 0f else day.town(group).stock[Good.FOOD.ordinal] / day.appetite[group]
 
 /** Whether fresh water is near enough to fetch in passing: near this person, or near their home while they are near that (5.5). */

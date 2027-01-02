@@ -14,6 +14,7 @@ import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.Stream
 import game.perpetual.core.contracts.TileIndex
+import game.perpetual.core.world.effectiveWarmth
 
 /** Where settlements begin, grow apart, move and end (spec 4.4). */
 internal class Founding(private val parts: OtherParts) {
@@ -257,8 +258,9 @@ internal class Founding(private val parts: OtherParts) {
     // ---- Moving
 
     /**
-     * Measures the plants nearby. Nomads whose plants are below 30 in 100 of their average, and anyone without water, look for a
-     * better place. True if one was looked for, which costs time.
+     * Measures the plants nearby. Nomads whose plants are below 30 in 100 of their average, and anyone without water or in a heat that
+     * harms them, look for a better place. So do those who have neither stored nor sown and around whom little grows, whatever they have
+     * built, if it is much better. True if one was looked for, which costs time.
      */
     private fun lookAround(s: SimState, day: Day, g: Int, ctx: SimContext, maySearch: Boolean): Boolean {
         val town = day.town(g)
@@ -268,10 +270,17 @@ internal class Founding(private val parts: OtherParts) {
         if (!maySearch || !hasArrived(s, day, g)) return false
         val dry = isDry(s, day, g, ctx)
         val bare = now < SettlementRates.NOMADS_LEAVE * town.edibleAverage && !hasSites(s, town.home)
-        if (!dry && !bare) return false
+        val hot = effectiveWarmth(s, town.home) > SettlementRates.HOTTEST
+        val lasts = now / BehaviourRates.BIOMASS_PER_FOOD / SettlementRates.LEAN_DAYS
+        val poor = maxOf(town.stock[Good.FOOD.ordinal], lasts) < day.appetite[g] && !hasFields(s, town.home)
+        if (!dry && !bare && !hot && !poor) return false
         prepareWalker(s)
         // Those without water go anywhere. The others want better than they have, and cross much dry land only if they must
-        val least = if (dry) 0f else search.livelihood(s, ctx, town.home)
+        val least = when {
+            dry -> 0f
+            bare || hot -> search.livelihood(s, ctx, town.home)
+            else -> search.livelihood(s, ctx, town.home) * SettlementRates.WORTH_LEAVING_FOR
+        }
         var home = search.beyond(s, ctx, town.home, least, SettlementRates.DRY_TILES)
         if (home < 0 && !dry) home = search.beyond(s, ctx, town.home, least, SettlementRates.MOST_DRY_TILES)
         if (home >= 0) move(s, day, g, home, ctx)
@@ -286,6 +295,14 @@ internal class Founding(private val parts: OtherParts) {
             if (distance(s.world.side, s.humans.tile[day.members[i]], home) <= BehaviourRates.TOWN_RANGE) there++
         }
         return 2 * there >= day.size(g)
+    }
+
+    /** Whether they have sown near home: there is a harvest to come. */
+    private fun hasFields(s: SimState, home: TileIndex): Boolean {
+        forTilesNear(s.world.side, home, BehaviourRates.HOME_RANGE) {
+            if (s.world.siteType[it].toInt() == SiteType.FIELD.ordinal) return true
+        }
+        return false
     }
 
     private fun hasSites(s: SimState, home: TileIndex): Boolean {
