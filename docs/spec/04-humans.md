@@ -41,11 +41,13 @@ Appearance text comes from the six genes in fixed bands, for example "tall, slig
 | cold | `max(0, warmthMin − felt) × 15`; falls 40 when warm | clothes, home, hearth | −8 health a day |
 | social | 5 × (0.5 + sociability) | company in same block −15 | −0.2 health a day, more likely to leave |
 
+Drinking takes no working time. People drink at the start of their day and again where their walk of that day ends, whatever they walk for, if fresh water is within 5 tiles of them, or of their home while they are near it. Children do the same.
+
 `felt = effectiveWarmth + clothing + homeWarmth + (hearth ? 1.5 : 0)`. Clothing is 0 to 3; home warmth is 0 to 4. Heat: if `effectiveWarmth − warmthMax − cooling > 0`, −6 health per point per day (cooling: 0.5 in any home, 2 with `chill`). Health regains `1 + 2 × endurance` per day if no need is above 70 and there is no infection.
 
 One **food** feeds one adult for one day. Children under 12 eat `0.4 + 0.05 × age`.
 
-Foraging (instinct `eat`): `1.5 × min(1, edibleBiomass/50) × (edible value/5)` food per adult-day, from tiles within 3, removing 2 biomass per food. Infants under 2 are fed by their mother (+0.3 food), or by any adult woman in the settlement if she dies, at 50% survival per year.
+Foraging (instinct `eat`): `1.5 × min(1, edibleBiomass/50) × (edible value/5)` food per adult-day, from tiles within 3, removing 2 biomass per food. All that grows within 3 tiles counts, the best 50 biomass first. Foragers leave 4 biomass (T) of every plant on a tile, so that it grows again. What stands below that counts in the formula but cannot be taken, and nobody gets more food than half the biomass that can be taken. Eating takes no working time while the store is near. Infants under 2 are fed by their mother (+0.3 food), or by any adult woman in the settlement if she dies, at 50% survival per year.
 
 ## 4.4 Settlements
 A settlement is a group with a shared home tile. Fields: id, name, home tile, language id, language split tick, `stock` (amount per good), `hearthLit`, `toolLevel`, `order` 0–100, founders, founded tick, trust in other settlements, and the help that its people's work gives (`Aid` in [13](13-contracts.md); `machinePower` is `Aid.MACHINES`).
@@ -55,14 +57,16 @@ A settlement is a group with a shared home tile. Fields: id, name, home tile, la
 - **Join or found:** people without a settlement within 5 tiles of each other form one at 3 or more adults. A lone person joins the nearest settlement within 15 tiles.
 - **Split:** above the size limit, or when hunger averages over 60 for 60 days, 20–40% of members (by family) leave for the best tile 8–40 tiles away.
 - **Size limit:** 60; with `talk` known by a third of adults 150; with `planVillage` 600; with `keepLaw` 2,000; with `drain` 10,000.
-- **Nomads:** a settlement with no site at home moves when local edible biomass within 5 tiles falls below 30% of its yearly average.
-- **Sharing:** food is shared by need: children first, then adults in order of bond with the finder.
+- **Nomads:** a settlement with no site at home moves when local edible biomass within 5 tiles falls below 30% of its yearly average. Local edible biomass is what its people could gather there. A settlement without fresh water within 5 tiles moves too, whether it has buildings or not, and so does one whose members have lost 15 health each (T) to the heat. A band moves only where its people can walk without more than 12 tiles on end away from water. A settlement tries to split at most once in 30 days, and at most 4 settlements look for a place in one day; the others wait for their next turn.
+- **Leaving for hunger:** a settlement without fields that has less than a day's food in store, and around whose home grows less than 10 days' (T), leaves even its buildings for a place at least twice as good (T).
+- **Home:** the home of a new settlement is at most 5 tiles on foot from its founders. Places that need more than 64 steps (T) to walk to are passed over. Of two places the one where heat harms people counts for much less.
+- **Sharing:** food is shared by need: children first, then adults in order of bond with the finder. A band that moves takes its store along: whoever is on the way home eats of it wherever they are.
 - **End:** no members for one day. Sites and records remain.
 
 **Spoilage:** food in stock loses 8% per day, lowered by PRESERVE (4.8).
 
 ## 4.5 Choosing what to do
-Each living person plans every third tick (`slot % 3`), or at once if a need passes 70, they are hurt, or their action ends. The plan is one purpose, one action, one target.
+Each living person plans every third tick (`slot % 3`), or at once if a need passes 70 (thirst 66), they are in danger or hurt, or their action ends. Someone on a journey does not plan again only because their day has come round. The plan is one purpose, one action, one target.
 
 ```
 utility(purpose) = need(purpose) * worth(purpose) + noise(0..5)
@@ -70,9 +74,9 @@ utility(purpose) = need(purpose) * worth(purpose) + noise(0..5)
 | Purpose | `need` 0–100 | `worth` |
 |---|---|---|
 | food | max(hunger, 100 − 10 × days of food in stock) | 1.2 |
-| water | max(thirst, 60 if no fresh water within 5) | 1.3 |
+| water | max(thirst, 60 if no fresh water within 5, 10 (T) if the person is in a settlement and knows a `SUPPLY_WATER` or `CLEAN_WATER` action); 100 if thirst is 66 or more and no fresh water is within 5 | 1.3 |
 | warmth | cold; +20 when night warmth < 4 | 1.2 |
-| shelter | 60 if no home; 100 − home condition otherwise | 0.6 |
+| shelter | 60 if no home, but only 15 (T) for a choice by someone who knows nothing better and is among their people already; 100 − home condition otherwise | 0.6 |
 | health | 100 − health, or that of a bonded person or patient in the settlement | 0.9 |
 | safety | 90 if a dangerous wild animal (3.4) with energy below 40, or a human attacker, is within 3 tiles and the person is not on their own home tile; else 100 × `violenceRate` (4.14) | 1.0 |
 | travel | 40 if home is starving; 15 × curiosity otherwise | 0.5 |
@@ -82,13 +86,18 @@ utility(purpose) = need(purpose) * worth(purpose) + noise(0..5)
 | study | 40 × curiosity | 0.5 |
 | power | 40 if any power user in the settlement lacks `power` | 0.5 |
 
-Then, among actions that serve the purpose, are known, are allowed by age (4.7) and have their resources within reach, pick the highest effect `E`. Skilled people stay with their trade: utility × (1 + skill/200) for the purpose of their best skill. If no known action fits, use the instinct for that purpose (eat, drink, shelterNatural, flee, fightBody, callOut, imitate, move) or rest.
+Then, among actions that serve the purpose, are known, are allowed by age (4.7) and have their resources within reach, pick the highest effect `E`. Skilled people stay with their trade: utility × (1 + skill/200) for the purpose of their best skill. If no known action fits, use the instinct for that purpose (eat, drink, shelterNatural, flee, fightBody, callOut, imitate, move) or rest. A purpose with nothing to do today is passed over for the next one. For `teach` at most 12 people nearby are looked at and at most 4 pupils count. With danger beside them people arm themselves, flee or fight, and do nothing else.
+
+**For food** people do what is expected to bring the most of it, and gathering (the instinct `eat`) is compared with the actions. What counts is the food that a day of the action brings or saves on that same day: a catch times its chance, the harvest, what a prepared meal saves. With food for 3 days (T) in store, what it brings later counts too: tending and sowing, taming, keeping food from spoiling. Then one plan in five (T) is also the known action of the highest `E`, whatever it brings, which is how people get practice in what feeds them badly at first. Knowing more therefore never makes anyone hungrier.
+
+**Going home:** whoever is further from home than they can fetch from, or worn out and away from home, goes home. Someone who finds no way home leaves the settlement with a chance of 30% at each plan, 90% if lonely.
 
 The instinct `flee` goes to the person's own home if they can reach it that day, else straight away from the danger. Someone hurt by an animal plans again the same day, because `hurt` clears their purpose. The blocks near hungry dangerous animals are marked once a tick, distance is measured only there, and nothing of it is saved.
 
-A due pregnancy or a child under 5 keeps the mother within 5 tiles of home.
+A due pregnancy or a child under 5 keeps the mother within 5 tiles of home, except to go to water when her thirst is 66 or more.
 
-**Moving:** 4 tiles per day on foot (T); 0.5 × on hardness ≥ 7; water blocks movement unless a `CROSS_WATER` action is known. Path: greedy step towards the target with a 24-step detour search; if it fails, drop the target.
+**Moving:** 4 tiles per day on foot (T); 0.5 × on hardness ≥ 7; water blocks movement unless a `CROSS_WATER` action is known. Path: greedy step towards the target with a 24-step detour search; if it fails, drop the target. The way home is found however long it is.
+People are at home when they are within 5 tiles of it and could walk there without going further than 5 tiles from it. Whoever is cut off goes home like someone further away. A thirsty person on the way home goes on, if that way comes within 5 tiles of fresh water at most one day's walk later than they could be at the nearest water.
 
 **Reach** for resources: 5 on foot; 10 knowing `wheel`; 25 `keel-ship`; 60 `railway`; whole world `jet-engine`. The best one known by the person counts.
 
@@ -101,7 +110,7 @@ trait     = the strength or dexterity factor from 4.2, by mode
 tools     = 1 + 0.1*toolLevel (toolLevel 0..10)
 machine   = 1 + 0.1*log2(1 + machinePower)      for FARM, CRAFT, SMELT, EXTRACT, FACTORY, BUILD_HOME
 ```
-Doing an action raises `did:<action>` by 1 per day of work and practises its node (5.8).
+Doing an action raises `did:<action>` by 1 per day of work and practises its node (5.8). `effect` is this formula alone. Tiredness, sickness, age and light change what a day of work brings (4.7), not the effect.
 
 ## 4.7 Age and ability
 Body strength factor: 0 at birth, rising in a line to 1 at 18; 1 to 40; falling in a line to 0.5 at 90 and 0.3 at 110. It multiplies output of physical modes. A node's `minAge` must be reached before its actions can be done (2, 6 or 12 in the data). Work starts at 6 at the body factor.
@@ -136,7 +145,7 @@ Body strength factor: 0 at birth, rising in a line to 1 at 18; 1 to 40; falling 
 | `GUARD` | Animal attacks (3.4) and raids (4.14) on the settlement × `1/(1 + 0.3 × G)`, where `G` is the larger of the day's best GUARD `E` and the highest `siteLevel` of a wall site within 5 tiles of home. `fortify` makes that wall site, which needs no further labour |
 | `ORDER` | `order` +E, up to 100. Dispute violence × `(1 − order/125)` |
 | `FORESEE` | Warned settlements lose half as much to drought (see tending, below) and flood: for 30 days, tiles within 5 of the settlement's home take half the flood damage, and records there half the wear. `keepSeasons` +10% harvest. `steerWeather` ends or starts a drought or storm within reach |
-| `CROSS_WATER` | Allows water travel: `raft`, `paddle` 3 tiles from land; `sail`, `buildBoat` 15; `buildShip` 60; others unlimited. Speed `6 × E^0.5` tiles a day. Drowning chance per day `0.004 / E` |
+| `CROSS_WATER` | Allows water travel: `raft`, `paddle` 3 tiles from land; `sail`, `buildBoat` 15; `buildShip` 60; others unlimited. Speed `6 × E^0.5` tiles a day. Drowning chance per day `0.004 / E`. The materials are needed to set out. Whoever is on the water goes on with what they know |
 | `MOVE_FAST` | Travel speed × `(1 + E/2)`; `navigate` and `map` stop lost targets and add 50% to travel range |
 | `BUILD_WAY` | Road site: 5 worker-days / E per tile; movement ×2 on it. Bridge or tunnel: 30 / E per tile; crosses water or hardness ≥ 7 |
 | `SPACE` | A mission: 50 people-days, 20 oil, 20 bauxite. Success `min(0.98, 0.5 + 0.05 × E)`. Success is a chronicle event and +20 study days for each of the crew; `mineSpace` returns 50 iron and 5 preciousMetal; failure kills the crew of up to 3 when crewed |
@@ -166,6 +175,12 @@ Body strength factor: 0 at birth, rising in a line to 1 at 18; 1 to 40; falling 
 `toolLevel = min(10, 4 × log10(1 + 10 × tools/adults))`. Tools wear 0.2% per day. `machinePower` is summed anew each day and holds for the next.
 
 **Settlement decay:** home and wall sites lose 0.02 condition per day, ×3 with acid water beside them; `make` or `shelter` work restores 5 × E.
+
+**Limits of the craft modes (T).**
+- Wood, stone, fibre, hide and clay that the store lacks are gathered by hand within reach, as wood for a hearth is. Metals, coal and oil come from the store only.
+- Past 5 units of a good for each member, only one day a day goes on with each `EXTRACT` and `FUEL_MAKE` action, so that `did:` counts can still be reached. So does each `LEDGER`, `LINK` and `BROADCAST` action, the running of a power works, `navigate` and `map`.
+- A deposit is taken until the tile is empty. Only minerals raise `mined`.
+- A road goes to the nearest neighbour, else 10 tiles out each way, with one water crossing and one ridge a settlement, at most 4 tiles wide. A tile where somebody else has just begun to build is passed over.
 
 ### Every action, its mode and tier
 Tier 0 = Stone … 9 = Frontier. The data file holds the same values.
@@ -311,12 +326,13 @@ Ordinary people: weight falls by `3 × (1.5 − memory)` once a year, when `tick
 
 The limit of 100 and the fading apply only to people without a soul. If a person loses their soul (`SetPerpetual` off), the limit applies from their next new memory and fading from the next year.
 `JOURNEY`: on reaching a target over 20 tiles from the settlement's home, or when the settlement moves that far.
-Memories change behaviour: a place with total feeling below −100 is avoided as a target; above +100 preferred.
+Memories change behaviour: a place with total feeling below −100 is avoided as a target, by actions and instincts alike, except one's own home and except when hunger is 70 or thirst 66 or more; above +100 preferred.
+Nobody has a memory of `CALM` (8.2): it is no disaster. Of a gift that brings earlier nodes with it (5.9), people without a soul remember only the node that was asked for, so that it does not take the place of their life; a Perpetual remembers each.
 Text is built by the app from the kind and its values, in simple sentences: "Year 212, spring. My daughter Ireka was born by the east river."
 
 ## 4.16 Language
 - Below `speech`, no language: only `callOut` and imitation.
-- Each settlement has a language id. A new settlement keeps its parent's language and notes the split tick.
+- Each settlement has a language id. A settlement that splits off gets a language of its own, with the old one as its parent, and notes the split tick.
 - Understanding between two languages of one root: `max(0.2, 1 − yearsApart/800)`; different roots 0.2. After 5 years in a settlement a person speaks its language fully.
 - Where people speak several languages, their understanding is the best over all pairs of one language of each. It is 0.2 if one of them speaks none.
 - Understanding multiplies teaching chance. Reading a record needs understanding of at least 0.5.

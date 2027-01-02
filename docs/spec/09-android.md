@@ -108,7 +108,7 @@ end chunk "DONE"
 | Cold start to Home | ≤ 2 s | ≤ 4 s |
 | App download | ≤ 30 MB | |
 
-**Share of a 33 ms tick:** world 3, nature 10, people 12 (behaviour, settlements, lifecycle, disease), knowledge 5, everything else 3.
+**Share of a 33 ms tick:** world 3, nature 10, people 12 (behaviour, settlements, lifecycle, disease), knowledge 5, everything else 3. The share of people is measured on the phone after C2 and is not a condition for merging B2, B3, B4 or J3.
 A share is the mean over 8 ticks in a row. New memories and events are saved data and do not count towards the 200 KB; everything else does.
 
 **Heap estimate** (worked out, not measured): people arrays about 20 MB; memories and bonds up to 45 MB; tiles, plants and distance fields about 6 MB; animals 2 MB; snapshots 4 MB; souls and chronicle 10 MB. About 90 MB, leaving room for the interface. The heap limit differs by device ✔, and Android 17 adds per-app memory limits on some devices ✔. At start, if `memoryClass` < 192, world side 256 is offered only with a warning. `largeHeap` is not used.

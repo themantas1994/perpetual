@@ -10,4 +10,4 @@ What people choose to do, and settlements.
 | Built by | B2, B3, B4, B6 |
 | Test with | `./gradlew :core:test` |
 
-**Status:** empty. No code yet.
+**Status:** built and joined (stage 3).

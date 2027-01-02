@@ -10,4 +10,4 @@ Genes, names, needs, birth, death, disease and memory.
 | Built by | B5, B6, B7, B8 |
 | Test with | `./gradlew :core:test` |
 
-**Status:** empty. No code yet.
+**Status:** built and joined (stage 3).
