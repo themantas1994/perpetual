@@ -50,7 +50,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import game.perpetual.app.R
+import game.perpetual.app.map.safeColour
 import game.perpetual.app.session.SimSession
+import game.perpetual.app.settings.Palette
 import game.perpetual.app.ui.Choices
 import game.perpetual.app.ui.LabelledSlider
 import game.perpetual.app.ui.ScreenTitle
@@ -79,6 +81,7 @@ fun NewWorldScreen(
     onCreated: (slot: String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    palette: Palette = Palette.DEFAULT,
 ) {
     val context = LocalContext.current
     val defaultName = stringResource(R.string.newworld_default_name)
@@ -92,7 +95,7 @@ fun NewWorldScreen(
     val lowMemory = remember {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).memoryClass < MIN_MEMORY_MB_FOR_LARGE
     }
-    NewWorldContent(model.state, lowMemory, onCreated, onBack, modifier)
+    NewWorldContent(model.state, lowMemory, onCreated, onBack, modifier, palette)
 }
 
 @Composable
@@ -102,6 +105,7 @@ internal fun NewWorldContent(
     onCreated: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    palette: Palette = Palette.DEFAULT,
 ) {
     val form = state.form
     var more by rememberSaveable { mutableStateOf(false) }
@@ -173,7 +177,7 @@ internal fun NewWorldContent(
             { stringResource(if (it) R.string.newworld_start_blank else R.string.newworld_start_random) },
             { blank -> state.change { it.copy(blank = blank) } },
         )
-        PreviewMap(state.preview)
+        PreviewMap(state.preview, palette)
         Deposits(state.preview?.deposits)
         TextButton({ more = !more }, Modifier.heightIn(min = TouchSize)) {
             Text(stringResource(if (more) R.string.newworld_less else R.string.newworld_more))
@@ -210,9 +214,12 @@ private fun PeopleSettings(state: NewWorldState) {
 }
 
 @Composable
-private fun PreviewMap(preview: Preview?) {
-    val image = remember(preview) {
-        preview?.let { Bitmap.createBitmap(it.colours, it.side, it.side, Bitmap.Config.ARGB_8888).asImageBitmap() }
+private fun PreviewMap(preview: Preview?, palette: Palette) {
+    val image = remember(preview, palette) {
+        preview?.let { p ->
+            val colours = if (palette == Palette.DEFAULT) p.colours else IntArray(p.colours.size) { safeColour(p.colours[it]) }
+            Bitmap.createBitmap(colours, p.side, p.side, Bitmap.Config.ARGB_8888).asImageBitmap()
+        }
     }
     val size = Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f)
     if (image == null) {

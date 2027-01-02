@@ -32,6 +32,7 @@ import androidx.compose.ui.test.swipe
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import game.perpetual.app.fake.FakeSession
+import game.perpetual.app.settings.Palette
 import game.perpetual.core.contracts.Snapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -57,6 +58,7 @@ class MapViewTest {
     private val longPresses = ArrayList<Int>()
     private val strokes = ArrayList<IntArray>()
     private var tool by mutableStateOf(MapTool.LOOK)
+    private var palette by mutableStateOf(Palette.DEFAULT)
 
     @Before
     fun showTheMap() {
@@ -72,6 +74,7 @@ class MapViewTest {
                 onLongPress = { longPresses += it },
                 onStroke = { strokes += it },
                 modifier = Modifier.fillMaxSize().testTag("map"),
+                palette = palette,
             )
         }
         compose.waitUntil(LONG) { camera.view != null }
@@ -208,6 +211,14 @@ class MapViewTest {
     }
 
     @Test
+    fun theColourBlindPaletteRecoloursTheGroundAsTheFormulaSays() {
+        waitForThePicture()
+        palette = Palette.COLOUR_BLIND_SAFE
+        compose.waitForIdle()
+        waitForThePicture(::safeColour)
+    }
+
+    @Test
     fun aNewSnapshotIsDrawnWithItsPeople() {
         waitForThePicture()
         val s = Snapshot(256)
@@ -230,7 +241,7 @@ class MapViewTest {
     }
 
     /** Waits until the pixels at nine places have the colours of the tiles that the camera says are there. */
-    private fun waitForThePicture() {
+    private fun waitForThePicture(shown: (Int) -> Int = { it }) {
         var problem: String? = "never drawn"
         try {
             compose.waitUntil(LONG) {
@@ -241,7 +252,7 @@ class MapViewTest {
                         val px = (picture.width * x).toInt()
                         val py = (picture.height * y).toInt()
                         val tile = camera.tileAt(px + 0.5f, py + 0.5f)
-                        val expected = Color.rgb(tile % 256, tile / 256, 90)
+                        val expected = shown(Color.rgb(tile % 256, tile / 256, 90))
                         val found = picture.getPixel(px, py)
                         if (!near(expected, found)) {
                             problem =

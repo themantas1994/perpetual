@@ -2,6 +2,7 @@ package game.perpetual.app.screens
 
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -13,8 +14,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -44,6 +48,7 @@ import game.perpetual.core.contracts.Refusal
 import game.perpetual.core.contracts.SimEvent
 import game.perpetual.core.contracts.Snapshot
 import game.perpetual.core.contracts.WorldStats
+import game.perpetual.core.fixtures.makeHuman
 import game.perpetual.core.save.SaveError
 import game.perpetual.core.save.SaveHeader
 import org.junit.Assert.assertEquals
@@ -98,6 +103,46 @@ class WorldScreenTest {
                 .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
             assertEquals(speed, session.status.value.speed)
         }
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    fun spaceTheNumbersAndCtrlZWorkAsSoonAsTheMapIsThere() {
+        session.latest.set(snapshot())
+        show()
+        compose.waitForIdle()
+        val map = compose.onNodeWithContentDescription(text(R.string.world_map))
+        map.performKeyInput { pressKey(Key.Three) }
+        compose.waitForIdle()
+        assertEquals(Speed.MONTH, session.status.value.speed)
+        map.performKeyInput { pressKey(Key.Spacebar) }
+        compose.waitForIdle()
+        assertEquals(Speed.PAUSED, session.status.value.speed)
+        map.performKeyInput { pressKey(Key.Spacebar) }
+        compose.waitForIdle()
+        assertEquals(Speed.MONTH, session.status.value.speed)
+        map.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) } }
+        compose.waitForIdle()
+        assertEquals(listOf<Command>(Command.UndoPaint), session.sent)
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    fun theNearestPersonAndSettlementAreFoundWithoutSeeingTheMap() {
+        session.latest.set(snapshot())
+        show()
+        compose.waitUntil(10_000) { camera.view != null }
+        val map = compose.onNodeWithContentDescription(text(R.string.world_map))
+        map.performCustomAccessibilityActionWithLabel(text(R.string.world_nearest_person))
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.world_nobody)).assertIsDisplayed()
+        map.performCustomAccessibilityActionWithLabel(text(R.string.world_nearest_settlement))
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.world_no_settlement)).assertIsDisplayed()
+        val id = session.state.makeHuman { tile[it] = 33 }
+        map.performCustomAccessibilityActionWithLabel(text(R.string.world_nearest_person))
+        compose.waitUntil(10_000) { "select ${Ref.Human(id)}" in session.calls }
+        compose.waitUntil(10_000) { camera.centre == 33 }
     }
 
     @Test
@@ -306,6 +351,21 @@ class WorldScreenTest {
         compose.onNodeWithText(text(R.string.world_reopen_autosave)).performClick()
         compose.waitForIdle()
         assertEquals(listOf("load auto-2 false"), session.calls)
+    }
+
+    @Test
+    fun afterAFaultTheErrorReportCanBeExported() {
+        session.status.value = SessionStatus(Speed.PAUSED, Heat.NONE, 60, crashedAt = 365)
+        val file = File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "crash-report.txt")
+        val picker = FakePicker(Uri.fromFile(file))
+        compose.setContent {
+            picker.Around { WorldScreen(session, FakeSettings(), "w-a", {}, {}, errorReport = { it.write("the report".toByteArray()) }) }
+        }
+        compose.onNodeWithText(text(R.string.help_report)).performClick()
+        compose.waitUntil(5_000) { file.length() > 0 }
+        assertEquals("the report", file.readText())
+        compose.onNodeWithText(text(R.string.help_report_saved)).assertExists()
+        file.delete()
     }
 
     @Test

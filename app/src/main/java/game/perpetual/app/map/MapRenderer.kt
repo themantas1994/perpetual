@@ -23,6 +23,8 @@ internal class MapRenderer(
     private val camera: () -> CameraView?,
     private val stroke: () -> StrokeTiles?,
     private val loadAtlas: () -> Bitmap,
+    /** Whether the ground is drawn in the colour-blind safe palette. */
+    private val safe: () -> Boolean = { false },
 ) : GLSurfaceView.Renderer {
     /** Until this time of `System.nanoTime` the picture changes by itself, because creatures walk. */
     val blendEnds: Long get() = crowd.blendEnds
@@ -127,6 +129,7 @@ internal class MapRenderer(
         GLES30.glUniform1i(p["uLevel"], AtlasLayout.level(view.scale))
         GLES30.glUniform1i(p["uShowCrowd"], if (showCrowd) 1 else 0)
         GLES30.glUniform1i(p["uShowStroke"], if (showStroke) 1 else 0)
+        GLES30.glUniform1i(p["uSafe"], if (safe()) 1 else 0)
         GLES30.glBindVertexArray(groundShape)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)

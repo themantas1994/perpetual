@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.opengl.GLSurfaceView
 import android.view.Choreographer
 import game.perpetual.app.session.SimSession
+import game.perpetual.app.settings.Palette
 import java.io.FileNotFoundException
 
 /**
@@ -20,12 +21,22 @@ internal class MapSurface(context: Context, private val session: SimSession, pri
     @Volatile
     var gestures: MapGestures? = null
 
+    /** Which colours the ground is drawn in. */
+    @Volatile
+    var palette: Palette = Palette.DEFAULT
+        set(value) {
+            if (value == field) return
+            field = value
+            wake()
+        }
+
     val renderer = MapRenderer(
         latest = { session.latest.get() },
         speed = { session.status.value.speed },
         camera = { camera.view },
         stroke = { gestures?.stroke },
         loadAtlas = { loadAtlas(context) },
+        safe = { palette == Palette.COLOUR_BLIND_SAFE },
     )
 
     private val pace = FramePace()
@@ -33,6 +44,7 @@ internal class MapSurface(context: Context, private val session: SimSession, pri
     private var seenView: CameraView? = null
     private var seenStroke: StrokeTiles? = null
     private var seenStrokeVersion = 0
+    private var seenPalette = Palette.DEFAULT
 
     private var started = false
     private var waitsForFrame = false
@@ -100,7 +112,8 @@ internal class MapSurface(context: Context, private val session: SimSession, pri
         val view = camera.view
         val stroke = gestures?.stroke
         val version = stroke?.version ?: 0
-        val same = view === seenView && stroke === seenStroke && version == seenStrokeVersion
+        val same = view === seenView && stroke === seenStroke && version == seenStrokeVersion && palette == seenPalette
+        seenPalette = palette
         seenView = view
         seenStroke = stroke
         seenStrokeVersion = version

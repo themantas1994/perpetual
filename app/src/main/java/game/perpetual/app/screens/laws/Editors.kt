@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -30,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import game.perpetual.app.R
 import game.perpetual.app.screens.newworld.depositName
 import game.perpetual.app.screens.world.paint.kindName
+import game.perpetual.app.ui.CheckChip
 import game.perpetual.app.ui.Choices
 import game.perpetual.app.ui.CommandSender
 import game.perpetual.app.ui.LabelledSlider
@@ -194,7 +194,7 @@ private fun Diet(label: Int, names: List<Pair<Int, String>>, chosen: Set<Int>, o
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((id, name) in names) {
             val on = id in chosen
-            FilterChip(selected = on, onClick = { onChange(if (on) chosen - id else chosen + id) }, label = { Text(name) })
+            CheckChip(on, { onChange(if (on) chosen - id else chosen + id) }) { Text(name) }
         }
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -77,12 +78,24 @@ fun LabelledSlider(
     }
 }
 
+/** A chip whose choice shows as a tick too, not by its colour alone (spec 10.11). */
+@Composable
+fun CheckChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+        // A screen reader is told that it is selected already
+        leadingIcon = if (selected) ({ Text("✓", Modifier.clearAndSetSemantics {}) }) else null,
+    )
+}
+
 /** A row of choices of which one is taken. */
 @Composable
 fun <T> Choices(options: List<T>, selected: T?, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (option in options) {
-            FilterChip(selected = option == selected, onClick = { onSelect(option) }, label = { Text(label(option)) })
+            CheckChip(option == selected, { onSelect(option) }) { Text(label(option)) }
         }
     }
 }
@@ -101,7 +114,7 @@ fun ChoiceLine(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        for ((id, name) in options) FilterChip(selected = id == selected, onClick = { onSelect(id) }, label = { Text(name) })
+        for ((id, name) in options) CheckChip(id == selected, { onSelect(id) }) { Text(name) }
         end()
     }
 }
@@ -152,7 +165,7 @@ fun MessageBar(sender: CommandSender, modifier: Modifier = Modifier) {
     }
 }
 
-/** A message with one or two answers. [extra] is an action that leaves it open. */
+/** A message with one or two answers. [extra] and [more] are actions that leave it open. */
 @Composable
 fun Notice(
     text: String,
@@ -161,12 +174,14 @@ fun Notice(
     dismiss: String? = null,
     onDismiss: () -> Unit = onConfirm,
     extra: Pair<String, () -> Unit>? = null,
+    more: Pair<String, () -> Unit>? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         text = { Text(text) },
         confirmButton = { TextButton(onConfirm) { Text(confirm) } },
         dismissButton = {
+            if (more != null) TextButton(more.second) { Text(more.first) }
             if (extra != null) TextButton(extra.second) { Text(extra.first) }
             if (dismiss != null) TextButton(onDismiss) { Text(dismiss) }
         },

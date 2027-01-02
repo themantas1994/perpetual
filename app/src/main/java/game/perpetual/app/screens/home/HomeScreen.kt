@@ -38,7 +38,7 @@ import game.perpetual.app.ui.TouchSize
 import game.perpetual.app.ui.saveErrorText
 import game.perpetual.app.ui.yearOf
 
-/** The start screen (spec 10.2). A null action hides its button. */
+/** The start screen (spec 10.2). A null action hides its button. [extra] stands under the buttons. */
 @Composable
 fun HomeScreen(
     session: SimSession,
@@ -50,6 +50,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onSpeedTest: (() -> Unit)? = null,
     onDebugFile: (() -> Unit)? = null,
+    extra: @Composable () -> Unit = {},
 ) {
     val saves by produceState(emptyList<SaveSlot>(), session) { value = session.slots() }
     val loader = rememberLoader(session, onOpenWorld)
@@ -77,6 +78,7 @@ fun HomeScreen(
         if (onHelp != null) OutlinedButton(onHelp, button) { Text(stringResource(R.string.home_help)) }
         if (onSpeedTest != null) OutlinedButton(onSpeedTest, button) { Text(stringResource(R.string.debug_speed_test)) }
         if (onDebugFile != null) OutlinedButton(onDebugFile, button) { Text(stringResource(R.string.debug_file)) }
+        extra()
     }
     LoadProblemDialog(loader)
 }

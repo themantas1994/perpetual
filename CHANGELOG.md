@@ -26,6 +26,11 @@ The layout follows [Keep a Changelog](https://keepachangelog.com/).
 - The tools People and Events: place anyone, and bring a storm, drought, flood, fire, disease or calm. The news line tells what happens.
 - Settings for the news line, for pausing on events, for the question before a life ends, and for editing tiles.
 - The map has its own art, and the app its icon.
+- Help, from the start screen and the menu, with "Export error report"; the same report is offered after a fault of the simulation.
+- The first steps: six of them in a small world of their own, offered on the start screen, each of which can be skipped.
+- A palette for red-green colour blindness, for the map and the preview of a new world.
+- Keys: space pauses, 1 to 4 choose the speed, Ctrl+Z undoes. For screen readers the map finds the nearest person and settlement.
+  A chosen chip has a tick, and the signs that point a way are turned round for right-to-left languages.
 - A debug file and, in the speed build, the first speed test on the phone.
 - Long runs every night (`tools` soak), which name the species that died out, count the people and tell what Perpetuals carry and how
   large the save is, and the tech tree check on every push.

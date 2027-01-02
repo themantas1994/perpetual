@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,18 +50,31 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import game.perpetual.app.R
 import game.perpetual.app.map.MapCamera
+import game.perpetual.app.map.MapKey
 import game.perpetual.app.map.MapTool
 import game.perpetual.app.map.MapView
+import game.perpetual.app.map.worldKeys
 import game.perpetual.app.screens.chronicle.ChroniclePanel
+import game.perpetual.app.screens.help.ErrorReportWriter
+import game.perpetual.app.screens.help.FIRST_SEED
+import game.perpetual.app.screens.help.FIRST_SIDE
+import game.perpetual.app.screens.help.Seen
+import game.perpetual.app.screens.help.Tour
+import game.perpetual.app.screens.help.TourCard
+import game.perpetual.app.screens.help.ViewAt
+import game.perpetual.app.screens.help.rememberErrorExport
 import game.perpetual.app.screens.inspector.FollowCamera
 import game.perpetual.app.screens.inspector.Follower
 import game.perpetual.app.screens.inspector.InspectorHooks
@@ -90,10 +104,12 @@ import game.perpetual.app.ui.saveFailureText
 import game.perpetual.app.ui.seasonOf
 import game.perpetual.app.ui.text.eventText
 import game.perpetual.app.ui.yearOf
+import game.perpetual.core.contracts.Command
 import game.perpetual.core.contracts.Deposit
 import game.perpetual.core.contracts.MapMode
 import game.perpetual.core.contracts.Ref
 import game.perpetual.core.contracts.SimEvent
+import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.TileIndex
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -103,13 +119,19 @@ import kotlinx.coroutines.withContext
 
 private const val HUD_EVERY_MS = 250L
 private const val NEWS_FOR_MS = 4_000L
+private const val TOUR_EVERY_MS = 300L
+
+/** How much of the room that it shares with a sheet the card of the first steps may take. The rest is the sheet's. */
+private const val CARD_SHARE = 0.6f
 
 /**
  * The map and everything around it (spec 10.4, 10.5). [slot] is where Save and leaving write the world to. [menu], [extraTools],
  * [paintTabs] and [modes] are what there is something behind. [onMenu] gets the entries that open another screen, and the debug
  * file, which is offered after a fault of the simulation too. [camera] and [follower], who keeps it with a person, should outlast a
  * rotation. [onTree] opens the tech tree, for a person and at a node if they are given, and [onChronicle] the chronicle at what is
- * gone; on a wide window the chronicle stands beside the map instead (spec 10.10).
+ * gone; on a wide window the chronicle stands beside the map instead (spec 10.10). [errorReport] is offered after a fault too
+ * (spec 11.4). In the first world the steps of spec 10.12 are shown until the setting says that they are done: under the map, or
+ * beside it on a window that is sideways or wide, and never over it.
  */
 @Composable
 fun WorldScreen(
@@ -127,6 +149,7 @@ fun WorldScreen(
     modes: Set<MapMode> = MapMode.entries.toSet(),
     onTree: (person: Int?, node: Int?) -> Unit = { _, _ -> },
     onChronicle: (Ref) -> Unit = {},
+    errorReport: ErrorReportWriter? = null,
 ) {
     val scope = rememberCoroutineScope()
     val options by settings.current.collectAsStateWithLifecycle()
@@ -146,6 +169,13 @@ fun WorldScreen(
     var docked by rememberSaveable { mutableStateOf(false) }
     var about by remember { mutableStateOf<Ref?>(null) }
     val data = if (tool == ToolChoice.PAINT) worldData(sender) else null
+
+    val tour = rememberSaveable(saver = Tour.Saver) { Tour() }
+    var firstWorld by remember(session) { mutableStateOf(false) }
+    LaunchedEffect(session) { firstWorld = isFirstWorld(session) }
+    // Asked for again in Settings after it was finished here
+    LaunchedEffect(options.tutorialDone) { if (!options.tutorialDone && tour.step == null) tour.restart() }
+    val touring = firstWorld && !options.tutorialDone && tour.step != null
 
     var hud by remember(session) { mutableStateOf(hudOf(session.latest.get())) }
     LaunchedEffect(session) {
@@ -220,7 +250,7 @@ fun WorldScreen(
         if (command == null) {
             sender.say(if (paint.tab == PaintTab.WATER) R.string.world_choose_water else R.string.world_choose_plant)
         } else {
-            sender.send(command)
+            sender.send(command) { if (command is Command.PaintWater && command.body > 0) tour.painted() }
         }
     }
 
@@ -245,13 +275,57 @@ fun WorldScreen(
         }
     }
 
+    var lastSpeed by rememberSaveable { mutableStateOf(Speed.DAY) }
+    if (status.speed != Speed.PAUSED) lastSpeed = status.speed
+
+    fun key(key: MapKey) {
+        when (key) {
+            MapKey.Pause -> session.setSpeed(if (status.speed == Speed.PAUSED) lastSpeed else Speed.PAUSED)
+
+            // The speeds stand in this order, after Pause
+            is MapKey.Speed -> session.setSpeed(Speed.entries[key.number])
+
+            MapKey.Undo -> sender.send(Command.UndoPaint)
+        }
+    }
+
+    /** Takes the map and the inspector to the nearest of something, as TalkBack has no other way to find it (spec 10.11). */
+    fun nearest(find: (SimState, TileIndex) -> Place?, none: Int) {
+        scope.launch {
+            val from = camera.centre
+            val place = session.query { s, _ -> find(s, from) }
+            if (place == null) {
+                sender.say(none)
+            } else {
+                lookAt(place.tile)
+                session.select(place.ref)
+            }
+        }
+    }
+
+    if (touring) {
+        TourWatch(session, camera, tour, inspected?.ref is Ref.Human, status.speed != Speed.PAUSED)
+    }
+    fun endTour() {
+        scope.launch { settings.update { it.copy(tutorialDone = true) } }
+    }
+    LaunchedEffect(firstWorld, tour.step) { if (firstWorld && tour.step == null && !options.tutorialDone) endTour() }
+
+    val nearPerson = CustomAccessibilityAction(stringResource(R.string.world_nearest_person)) {
+        nearest(::nearestPerson, R.string.world_nobody)
+        true
+    }
+    val nearSettlement = CustomAccessibilityAction(stringResource(R.string.world_nearest_settlement)) {
+        nearest(::nearestSettlement, R.string.world_no_settlement)
+        true
+    }
     val mapLabel = stringResource(R.string.world_map)
     val whatIsHere = CustomAccessibilityAction(stringResource(R.string.world_what_is_here)) {
         session.select(Ref.Tile(camera.centre))
         true
     }
     FollowCamera(session, camera, follower)
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().worldKeys(::key)) {
         val layout = layoutFor(maxWidth.value.toInt(), maxHeight.value.toInt())
         val halfHeight = maxHeight / 2
         val sheet: (@Composable (Modifier) -> Unit)? = if (tool == ToolChoice.LOOK) {
@@ -354,9 +428,10 @@ fun WorldScreen(
                         onTap = ::tap,
                         onLongPress = ::longPress,
                         onStroke = { if (tool == ToolChoice.PAINT) stroke(it) },
+                        palette = options.palette,
                         modifier = Modifier.fillMaxSize().stopsFollowing(follower).semantics {
                             contentDescription = mapLabel
-                            customActions = listOf(whatIsHere)
+                            customActions = listOf(whatIsHere, nearPerson, nearSettlement)
                         },
                     )
                     Column(Modifier.align(Alignment.TopCenter)) {
@@ -377,7 +452,11 @@ fun WorldScreen(
                 if (layout == WorldLayout.PHONE || layout == WorldLayout.MEDIUM) {
                     // On a phone both would leave no map, so the inspector takes the sheet's place
                     val under = if (layout == WorldLayout.PHONE) inspector ?: sheet else sheet
-                    under?.invoke(Modifier.fillMaxWidth().heightIn(max = halfHeight))
+                    // The first steps share the half of the window that a sheet may take, so that the two never take more
+                    Column(Modifier.fillMaxWidth().heightIn(max = halfHeight)) {
+                        if (touring) TourCard(tour, tour::skip, ::endTour, Modifier.heightIn(max = halfHeight * CARD_SHARE))
+                        under?.invoke(Modifier.fillMaxWidth().weight(1f, fill = false))
+                    }
                 }
                 // 8 dp between the two rows of buttons (spec 10.11)
                 val bar = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
@@ -400,20 +479,32 @@ fun WorldScreen(
                 }
             }
             // Beside the map: sheets on a phone held sideways, the inspector from 600 dp up (spec 10.10)
-            when (layout) {
-                WorldLayout.PHONE -> Unit
+            val beside: Pair<Dp, @Composable (Modifier) -> Unit>? = when (layout) {
+                WorldLayout.PHONE -> null
 
-                WorldLayout.SIDEWAYS -> (inspector ?: sheet)?.invoke(Modifier.width(360.dp).fillMaxHeight())
+                WorldLayout.SIDEWAYS -> (inspector ?: sheet)?.let { 360.dp to it }
 
-                WorldLayout.MEDIUM -> inspector?.invoke(Modifier.width(360.dp).fillMaxHeight())
+                WorldLayout.MEDIUM -> inspector?.let { 360.dp to it }
 
                 // All at once would leave no map, so they stand before each other: what was tapped, the tool, the chronicle
                 WorldLayout.WIDE -> if (inspector != null) {
-                    inspector(Modifier.width(400.dp).fillMaxHeight())
+                    400.dp to inspector
                 } else if (sheet != null) {
-                    sheet(Modifier.width(320.dp).fillMaxHeight())
+                    320.dp to sheet
                 } else if (docked) {
-                    DockedChronicle(session, ::lookAt, about, { docked = false }, Modifier.width(360.dp).fillMaxHeight())
+                    360.dp to { m -> DockedChronicle(session, ::lookAt, about, { docked = false }, m) }
+                } else {
+                    null
+                }
+            }
+            val cardBeside = touring && (layout == WorldLayout.SIDEWAYS || layout == WorldLayout.WIDE)
+            if (beside != null || cardBeside) {
+                Column(Modifier.width(beside?.first ?: 320.dp).fillMaxHeight()) {
+                    if (cardBeside) {
+                        val most = if (beside == null) this@BoxWithConstraints.maxHeight else halfHeight * 2 * CARD_SHARE
+                        TourCard(tour, tour::skip, ::endTour, Modifier.heightIn(max = most))
+                    }
+                    beside?.second?.invoke(Modifier.fillMaxWidth().weight(1f))
                 }
             }
         }
@@ -427,7 +518,8 @@ fun WorldScreen(
         }, onClose = { mapModes = false })
     }
     if (saved) Notice(stringResource(R.string.world_saved), stringResource(R.string.home_ok), { saved = false })
-    CrashAndSaveNotices(session, slot, crashed, status.saveFailed, saveFailed, onSaveNoticeClosed = {
+    val exportReport = errorReport?.let { rememberErrorExport(it) }
+    CrashAndSaveNotices(session, slot, crashed, status.saveFailed, saveFailed, exportReport, onSaveNoticeClosed = {
         saveFailed = null
     }, onLeave = ::leave, onDebugFile = if (WorldMenuItem.DEBUG_FILE in menu) ({ onMenu(WorldMenuItem.DEBUG_FILE) }) else null)
 }
@@ -446,6 +538,7 @@ private fun CrashAndSaveNotices(
     crashedAt: Int?,
     autosaveFailed: SaveOutcome.Failed?,
     saveFailed: SaveOutcome.Failed?,
+    onErrorReport: (() -> Unit)?,
     onSaveNoticeClosed: () -> Unit,
     onLeave: () -> Unit,
     onDebugFile: (() -> Unit)?,
@@ -483,6 +576,7 @@ private fun CrashAndSaveNotices(
             dismiss = stringResource(R.string.world_menu_home),
             onDismiss = onLeave,
             extra = onDebugFile?.let { stringResource(R.string.debug_file) to it },
+            more = onErrorReport?.let { stringResource(R.string.help_report) to it },
         )
     }
 }
@@ -517,7 +611,8 @@ private fun ZoomButton(description: Int, sign: String, onClick: () -> Unit) {
 
 @Composable
 private fun Banner(text: String) {
-    Surface(color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth()) {
+    val told = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
+    Surface(color = MaterialTheme.colorScheme.error, modifier = told) {
         Text(text, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
     }
 }
@@ -528,6 +623,38 @@ private fun ToolBanner(tool: MapTool) {
         MapTool.LOOK -> Unit
         MapTool.PAINT -> Banner(stringResource(R.string.world_painting))
         MapTool.PLACE -> Banner(stringResource(R.string.world_placing))
+    }
+}
+
+/** Whether this is the world of spec 10.12. */
+private suspend fun isFirstWorld(session: SimSession): Boolean = try {
+    session.query { s, _ -> s.spec.seed == FIRST_SEED && s.spec.side == FIRST_SIDE }
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    false
+}
+
+/** Looks at the map and the world a few times a second, and moves the first steps on. */
+@Composable
+private fun TourWatch(session: SimSession, camera: MapCamera, tour: Tour, person: Boolean, running: Boolean) {
+    val inspecting by rememberUpdatedState(person)
+    val going by rememberUpdatedState(running)
+    LaunchedEffect(session, camera, tour) {
+        while (true) {
+            val world = try {
+                session.query { s, _ ->
+                    s.world.airBase.oxygen to s.pins.any { s.humans.slotOf(it).let { i -> i >= 0 && s.humans.soul[i] >= 0 } }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            val view = camera.view?.let { ViewAt(it.x, it.y, it.scale) }
+            tour.see(Seen(view, inspecting, going, world?.first, world?.second == true))
+            delay(TOUR_EVERY_MS)
+        }
     }
 }
 

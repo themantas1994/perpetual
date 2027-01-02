@@ -104,6 +104,7 @@ class AppScreensTest {
             R.string.home_new_world to R.string.newworld_title,
             R.string.home_saved_worlds to R.string.home_saved_worlds_title,
             R.string.home_settings to R.string.settings_title,
+            R.string.home_help to R.string.world_menu_help,
             R.string.debug_speed_test to R.string.debug_speed_test,
         )) {
             click(way)
@@ -120,6 +121,7 @@ class AppScreensTest {
             R.string.world_menu_tech_tree to R.string.tree_title,
             R.string.laws_title to R.string.laws_title,
             R.string.settings_title to R.string.settings_title,
+            R.string.world_menu_help to R.string.world_menu_help,
         )) {
             menu(way)
             compose.onNodeWithText(text(title)).assertIsDisplayed()
@@ -149,13 +151,13 @@ class AppScreensTest {
     fun whatStageFourHasIsOffered() {
         session.latest.set(Snapshot(16))
         compose.setContent { Screens() }
-        compose.onNode(button(R.string.home_help)).assertDoesNotExist()
+        compose.onNode(button(R.string.home_help)).assertExists()
         continueWorld()
         compose.onNodeWithContentDescription(text(R.string.world_stat_people_label, 0)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.world_stat_perpetuals_label, 0)).assertIsDisplayed()
         compose.onNodeWithContentDescription(text(R.string.world_menu)).performClick()
         compose.onNode(button(R.string.perpetuals_title)).assertExists()
-        compose.onNode(button(R.string.world_menu_help)).assertDoesNotExist()
+        compose.onNode(button(R.string.world_menu_help)).assertExists()
         click(R.string.world_menu_map_modes)
         for (id in listOf(R.string.world_mode_deposit, R.string.world_mode_settlements, R.string.world_mode_knowledge)) {
             compose.onNode(button(id)).assertExists()
@@ -169,6 +171,8 @@ class AppScreensTest {
             R.string.settings_pause_last_death,
             R.string.settings_confirm_end_life,
             R.string.settings_tile_editing,
+            R.string.settings_palette,
+            R.string.settings_tutorial_again,
         )) {
             compose.onNodeWithText(text(id)).assertExists()
         }
@@ -188,6 +192,24 @@ class AppScreensTest {
         compose.onNodeWithText(text(R.string.tool_perpetual)).assertExists()
         compose.onNode(button(R.string.tool_events)).performClick()
         compose.onNode(button(R.string.tool_storm)).assertExists()
+    }
+
+    @Test
+    fun theFirstStepsAreOfferedMakeTheirWorldAndOpenIt() {
+        compose.setContent { Screens() }
+        click(R.string.tour_start)
+        compose.waitForIdle()
+        assertEquals(20260101L to 128, asked?.seed to asked?.side)
+        assertMap()
+        compose.back()
+        assertHome()
+    }
+
+    @Test
+    fun theFirstStepsCanBeRefused() {
+        compose.setContent { Screens() }
+        click(R.string.tour_no)
+        compose.onNode(button(R.string.tour_start)).assertDoesNotExist()
     }
 
     @Test

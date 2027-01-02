@@ -22,7 +22,11 @@ android {
 
     buildTypes {
         // DEV_TOOLS: the debug file and the speed test. A constant, so that R8 takes them out of the release
-        debug { buildConfigField("boolean", "DEV_TOOLS", "true") }
+        debug {
+            buildConfigField("boolean", "DEV_TOOLS", "true")
+            // The made-up languages of the translation check (10.13)
+            isPseudoLocalesEnabled = true
+        }
         release {
             buildConfigField("boolean", "DEV_TOOLS", "false")
             isMinifyEnabled = true

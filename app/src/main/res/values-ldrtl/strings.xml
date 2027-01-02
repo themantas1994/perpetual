@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For layouts that run from right to left (spec 10.13): the signs that point a way, turned round. Nothing else. -->
+<resources>
+    <!-- The sign on the back button -->
+    <string name="settings_back_sign">→</string>
+    <!-- Opens the settings under it on New World -->
+    <string name="newworld_more">◂ More: sea, latitude, richness, air</string>
+    <!-- An era of the tech tree that is folded -->
+    <string name="tree_era_closed">%1$s ◂</string>
+</resources>

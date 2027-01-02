@@ -8,9 +8,11 @@ import game.perpetual.app.logging.DebugSource
 import game.perpetual.app.logging.DeviceInfo
 import game.perpetual.app.logging.KeptText
 import game.perpetual.app.logging.PhoneState
+import game.perpetual.app.logging.writeErrorReport
 import game.perpetual.app.screens.newworld.GeneratingWorldMaker
 import game.perpetual.app.screens.newworld.WorldMaker
 import game.perpetual.app.session.AndroidHeatSensor
+import game.perpetual.app.session.SimSession
 import game.perpetual.app.session.ThreadedSimSession
 import game.perpetual.app.settings.DataStoreSettings
 import game.perpetual.app.settings.SettingsStore
@@ -18,6 +20,7 @@ import game.perpetual.core.contracts.TechTree
 import game.perpetual.core.engine.newSimulation
 import game.perpetual.core.knowledge.TreeLoader
 import java.io.File
+import java.io.OutputStream
 
 class PerpetualApp : Application() {
     val container by lazy { AppContainer(this) }
@@ -53,6 +56,9 @@ class AppContainer(private val app: Context) {
     fun worldMaker(tree: TechTree): WorldMaker = GeneratingWorldMaker(tree, log)
 
     fun keepSpeedTest(report: String) = KeptText.lastSpeedTest(app).keep(report)
+
+    /** The error report of spec 11.4, into a file that the player picked. */
+    suspend fun writeErrorReport(out: OutputStream, session: SimSession) = writeErrorReport(out, session, logFile, DeviceInfo.ofThisPhone())
 
     fun debugSource() = DebugSource(
         device = DeviceInfo.ofThisPhone(),
