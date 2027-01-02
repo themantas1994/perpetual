@@ -1,9 +1,7 @@
-package game.perpetual.app.screens.world
+package game.perpetual.app.screens.world.tools
 
 import game.perpetual.app.R
 import game.perpetual.app.fake.FakeSession
-import game.perpetual.app.screens.world.tools.LifeState
-import game.perpetual.app.screens.world.tools.lifeTool
 import game.perpetual.app.ui.CommandSender
 import game.perpetual.core.contracts.Command
 import org.junit.jupiter.api.Assertions.assertEquals

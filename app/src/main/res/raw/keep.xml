@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The names of nodes, actions and phenomena are looked up by name (EventText), so the shrinker must not drop them -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/node_*,@string/action_*,@string/phenomenon_*" />

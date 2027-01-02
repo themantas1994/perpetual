@@ -119,7 +119,7 @@ class WorldScreenTest {
         compose.waitForIdle()
         session.latest.set(snapshot(SimEvent(1, EventKind.EXTINCTION, tile = 3)))
         compose.mainClock.advanceTimeBy(300)
-        val line = text(R.string.world_news, EventKind.EXTINCTION.name)
+        val line = text(R.string.world_news, text(R.string.event_extinction, text(R.string.event_something)))
         compose.onNodeWithText(line).assertIsDisplayed().performClick()
         compose.mainClock.advanceTimeBy(4_500)
         compose.onNodeWithText(line).assertDoesNotExist()
