@@ -490,4 +490,119 @@
     <!-- Inspector: shown in place of the rows when what was tapped could not be read -->
     <string name="inspector_section_inspect_error">Could not read this</string>
     <!-- ==== End of Inspector ==== -->
+
+    <!-- ==== Chronicle sentences ==== -->
+    <!-- Stands where an event has no name for a person. It may start a sentence, which capitalises it -->
+    <string name="event_someone">someone</string>
+    <!-- Stands where an event names no knowledge or species -->
+    <string name="event_something">something</string>
+    <!-- A child is born. %1$s: the child -->
+    <string name="event_birth">%1$s was born.</string>
+    <!-- A death. %1$s: who; %2$s: one of the causes below -->
+    <string name="event_death">%1$s died %2$s.</string>
+    <string name="event_death_plain">%1$s died.</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_hunger">of hunger</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_thirst">of thirst</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_cold">of cold</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_heat">of heat</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_poison">of poison</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_suffocation">for lack of air</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_disease">of disease</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_accident">in an accident</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_violence">by violence</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_childbirth">in childbirth</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_age">of old age</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_god">by your hand</string>
+    <!-- %1$s: the child; %2$s: the first name of the soul -->
+    <string name="event_rebirth">%1$s was born with the soul of %2$s.</string>
+    <string name="event_rebirth_plain">%1$s was born again.</string>
+    <string name="event_injury">%1$s was hurt.</string>
+    <string name="event_injury_accident">%1$s was hurt in an accident.</string>
+    <!-- %2$s: another person -->
+    <string name="event_injury_by">%1$s was hurt by %2$s.</string>
+    <!-- %2$s: the name of an animal species -->
+    <string name="event_injury_animal">%1$s was attacked by a %2$s.</string>
+    <!-- %2$s: a node of the tech tree -->
+    <string name="event_discovery">%1$s discovered %2$s.</string>
+    <!-- %1$s: the pupil; %3$s: the teacher -->
+    <string name="event_lesson">%1$s learned %2$s from %3$s.</string>
+    <!-- Learned from a record or by watching -->
+    <string name="event_lesson_alone">%1$s learned %2$s.</string>
+    <!-- The player gave a node -->
+    <string name="event_gift">%1$s was given the knowledge of %2$s.</string>
+    <!-- %2$s: a phenomenon -->
+    <string name="event_first_sight">%1$s saw %2$s for the first time.</string>
+    <string name="event_journey">%1$s made a long journey.</string>
+    <!-- A mission to space -->
+    <string name="event_journey_voyage">%1$s came back from a voyage.</string>
+    <string name="event_disaster">A disaster struck.</string>
+    <string name="event_disaster_storm">A great storm broke out.</string>
+    <string name="event_disaster_drought">A drought set in across the world.</string>
+    <string name="event_disaster_flood">The water rose and flooded the land.</string>
+    <string name="event_disaster_fire">Fire broke out.</string>
+    <string name="event_disaster_disease">A sickness struck.</string>
+    <string name="event_disaster_calm">Calm came over the land.</string>
+    <string name="event_partnered">%1$s and %2$s became partners.</string>
+    <string name="event_record_lost">A record of %1$s was destroyed.</string>
+    <string name="event_knowledge_lost">The knowledge of %1$s was lost.</string>
+    <string name="event_knowledge_dormant">%1$s is now known only to waiting souls and records.</string>
+    <!-- %2$s: the name of a settlement, or the words below -->
+    <string name="event_founded">%1$s founded %2$s.</string>
+    <string name="event_a_settlement">a settlement</string>
+    <!-- %1$s: the name of a settlement, or the words above -->
+    <string name="event_ended">The people left %1$s, and it is no more.</string>
+    <!-- %1$s: the name of the disease; %2$s: a settlement -->
+    <string name="event_epidemic">%1$s broke out in %2$s.</string>
+    <string name="event_a_sickness">a sickness</string>
+    <!-- %1$s: the name of a plant or animal species -->
+    <string name="event_extinction">The last %1$s died out.</string>
+    <string name="event_world_empty">Nobody is left alive.</string>
+
+    <!-- ==== Memories ==== -->
+    <!-- Memories speak as the person who has them -->
+    <string name="memory_birth">My child %1$s was born.</string>
+    <string name="memory_birth_plain">A child of mine was born.</string>
+    <!-- A witnessed death. %2$s: a cause of death -->
+    <string name="memory_death">I saw %1$s die %2$s.</string>
+    <string name="memory_death_plain">I saw %1$s die.</string>
+    <string name="memory_death_partner">My partner %1$s died %2$s.</string>
+    <string name="memory_death_child">My child %1$s died %2$s.</string>
+    <string name="memory_death_parent">My parent %1$s died %2$s.</string>
+    <string name="memory_death_friend">My friend %1$s died %2$s.</string>
+    <string name="memory_death_rival">My rival %1$s died %2$s.</string>
+    <string name="memory_rebirth">I was born again.</string>
+    <string name="memory_injury">I was hurt.</string>
+    <string name="memory_injury_accident">I was hurt in an accident.</string>
+    <string name="memory_injury_by">I was hurt by %1$s.</string>
+    <string name="memory_injury_animal">I was attacked by a %1$s.</string>
+    <string name="memory_discovery">I discovered %1$s.</string>
+    <!-- Said by the pupil and by the teacher alike -->
+    <string name="memory_lesson">A lesson in %1$s with %2$s.</string>
+    <string name="memory_lesson_alone">I learned %1$s.</string>
+    <string name="memory_gift">The knowledge of %1$s came to me from nowhere.</string>
+    <string name="memory_first_sight">I saw %1$s for the first time.</string>
+    <string name="memory_journey">I made a long journey.</string>
+    <string name="memory_journey_voyage">I came back from a voyage.</string>
+    <string name="memory_disaster">I lived through a disaster.</string>
+    <string name="memory_disaster_storm">I lived through a great storm.</string>
+    <string name="memory_disaster_drought">I lived through a drought.</string>
+    <string name="memory_disaster_flood">I lived through a flood.</string>
+    <string name="memory_disaster_fire">I lived through a fire.</string>
+    <string name="memory_disaster_disease">I lived through a time of sickness.</string>
+    <string name="memory_disaster_calm">I saw the land grow calm.</string>
+    <string name="memory_partnered">%1$s and I became partners.</string>
+    <string name="memory_record_lost">I was there when a record of %1$s was destroyed.</string>
+    <string name="memory_knowledge_lost">I was there when the knowledge of %1$s was lost.</string>
 </resources>
