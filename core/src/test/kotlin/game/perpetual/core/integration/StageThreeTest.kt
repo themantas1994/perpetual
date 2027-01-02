@@ -6,12 +6,14 @@ import game.perpetual.core.contracts.CommandResult
 import game.perpetual.core.contracts.DisasterKind
 import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.HumanPatch
+import game.perpetual.core.contracts.Need
 import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.Sex
 import game.perpetual.core.contracts.Signs
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.TechTree
 import game.perpetual.core.contracts.Trait
+import game.perpetual.core.contracts.WaterBody
 import game.perpetual.core.contracts.WorldSpec
 import game.perpetual.core.engine.Simulation
 import game.perpetual.core.engine.growLife
@@ -139,6 +141,32 @@ class StageThreeTest {
         repeat(200) { simulation.step() }
         assertTrue(s.humans.count >= 5, "${s.humans.count} people")
         assertEquals(1, s.settlements.size)
+    }
+
+    @Test
+    fun `World laws can foul the water that people walk to, and a save made then goes on`() {
+        val s = land().also { growLife(it, strict = true) }
+        val simulation = newSimulation(s, strict = true)
+        repeat(30) { simulation.step() }
+        val away = s.world.water.indices.filter { t ->
+            s.world.water[t] == 0.toByte() && simulation.context.resources.distance(ResourceTag.FRESH_WATER, t) in 7..9
+        }
+        for (body in s.world.bodies.filter { it.salt <= 3f }) {
+            val foul = WaterBody(body.id, body.name, body.kind, body.salt, 4f, body.acid, body.nourishment, body.emptyDays)
+            simulation.ok(Command.EditWater(foul))
+        }
+        repeat(5) {
+            val id = simulation.ok(Command.PlaceHuman(away[it * away.size / 5], Sex.F, 25f, perpetual = false))
+            simulation.ok(Command.EditHuman(id, HumanPatch(needs = mapOf(Need.THIRST to 95f))))
+        }
+        val file = ByteArrayOutputStream()
+        SaveCodec.write(s, simulation.rngStates(), SaveMeta(0, "0.1.0"), file)
+        repeat(10) { simulation.step() }
+
+        val loaded = SaveCodec.read(file.toByteArray().inputStream(), tree) as LoadResult.Loaded
+        val again = newSimulation(loaded.state, loaded.rng, strict = true)
+        repeat(10) { again.step() }
+        assertEquals(stateHash(s), stateHash(loaded.state))
     }
 
     private object StageTwoSigns : Signs {
