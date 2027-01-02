@@ -1,5 +1,6 @@
 package game.perpetual.core.behaviour.life
 
+import game.perpetual.core.behaviour.LifeModeRates
 import game.perpetual.core.contracts.Aid
 import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.Good
@@ -39,6 +40,8 @@ class FoodModesTest {
         kit.changed()
         assertEquals(0.24f * 5 * 8 * 0.4f, kit.food(slot, "hunt", 2f), 1e-4f)
         assertEquals(0.24f * 5 * 8, kit.food(kit.person("hunt", "butcher"), "hunt", 2f), 1e-4f)
+        kit.grow(kit.home + 1, kit.plant(edible = 8f), 60)
+        kit.changed()
         assertEquals(2.4f, kit.food(slot, "gatherSeed", 2f), 1e-4f)
     }
 
@@ -239,6 +242,33 @@ class FoodModesTest {
         kit.work(slot, "gatherSeed", 5f)
         assertEquals(6f, kit.stock(Good.FOOD), 0.001f)
         assertEquals(48, kit.biomass(kit.home + 1, grain))
+    }
+
+    @Test
+    fun `FARM picked-over ground is no wild food`() {
+        val kit = Kit()
+        // Four kinds of grain, each down to what is left standing
+        val grains = List(4) { kit.plant(edible = 8f) }
+        grains.forEach { kit.grow(kit.home + 1, it, LifeModeRates.STUBBLE) }
+        val slot = kit.person("gatherSeed")
+        assertFalse(kit.canStart(slot, "gatherSeed"))
+        assertEquals(-1, kit.target(slot, "gatherSeed"))
+        assertEquals(0f, kit.food(slot, "gatherSeed", 2f))
+    }
+
+    @Test
+    fun `FARM gathering claims no more than can be taken where it is done`() {
+        val kit = Kit()
+        val grain = kit.plant(edible = 8f)
+        kit.grow(kit.home + 1, grain, 27)
+        kit.grow(kit.home + 4, grain, 15)
+        val slot = kit.person("gatherSeed")
+        kit.s.humans.tile[slot] = kit.target(slot, "gatherSeed")
+        assertEquals(2.4f, kit.food(slot, "gatherSeed", 2f), 1e-4f)
+        // 11 units on one tile and 5 on the other, though the work would do for 24
+        assertEquals(16f, kit.food(slot, "gatherSeed", 20f), 1e-4f)
+        kit.work(slot, "gatherSeed", 20f)
+        assertEquals(16f, kit.stock(Good.FOOD), 1e-4f)
     }
 
     @Test

@@ -2,6 +2,7 @@ package game.perpetual.core.behaviour
 
 import game.perpetual.core.contracts.Aid
 import game.perpetual.core.contracts.DeathCause
+import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Need
 import game.perpetual.core.contracts.Purpose
@@ -127,6 +128,43 @@ class DrinkingTest {
         channel.build(SiteType.CHANNEL, channel.tile(18, 16))
         Village(channel).days(1)
         assertEquals(0f, channel.thirst())
+    }
+
+    @Test
+    fun `whom bad water hurts on arrival plans again the next day`() {
+        val s = beside(9, thirst = 95f) { addBody(poison = 5f) }
+        Village(s).days(5)
+        assertEquals(0f, s.thirst())
+        assertEquals(20 * 0.4f, s.poisoned(), 1e-3f)
+    }
+
+    /** A traveller bound for [target], from a town far behind, with sour fresh water 8 tiles ahead. */
+    private fun traveller(target: Int, health: Float = 100f): SimState {
+        val s = peopleState()
+        val town = s.contentTown(s.tile(1, 16))
+        s.person(s.tile(18, 16), town) {
+            need(it, Need.THIRST, 50f)
+            this.health[it] = health
+        }
+        s.flow(s.addBody(acid = 10f), s.tile(26, 16))
+        s.tick = 1
+        s.humans.busy(0, Purpose.TRAVEL, target = s.tile(target, 16))
+        Village(s).days(1)
+        return s
+    }
+
+    @Test
+    fun `a traveller whom the water hurts on arrival has still made the journey`() {
+        val s = traveller(target = 22)
+        assertTrue(s.poisoned() >= 5f)
+        assertTrue(s.events.any { it.kind == EventKind.JOURNEY })
+    }
+
+    @Test
+    fun `whom the water kills on the way does nothing more that day`() {
+        val s = traveller(target = 30, health = 5f)
+        assertEquals(0f, s.humans.health[0])
+        assertEquals(-1, s.humans.doing[0].toInt())
     }
 
     /** Two people in a town 9 tiles from water. */

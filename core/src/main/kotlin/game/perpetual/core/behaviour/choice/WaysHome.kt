@@ -5,7 +5,8 @@ import game.perpetual.core.contracts.TileIndex
 /**
  * The ways on foot to homes that are further off than [WaysTo] looks, however long they are. As there, a search goes from the home
  * outwards, and only as far as somebody asks, so a band on the move costs one search. Each day of walking leads to a tile with fewer
- * steps left, so nobody turns back before an obstacle. The homes are kept until the day ends or another takes their room.
+ * steps left, so nobody turns back before an obstacle. Of ways of the same length it takes the straighter one, as [WaysTo] does.
+ * The homes are kept until the day ends or another takes their room.
  */
 internal class WaysHome {
     private class Place {
@@ -39,17 +40,28 @@ internal class WaysHome {
         search(place, from)
         var left = place.steps[from]
         var here = from
+        // By how much the way may still bend
+        var x = from % side - home % side
+        var y = from / side - home / side
         var count = 0
         while (left > 1 && count < route.size) {
             left--
+            var best = -1
+            var least = Int.MAX_VALUE
             var bits = map.masks[here].toInt() and 0xFF
             while (bits != 0) {
-                val to = here + map.shift[Integer.numberOfTrailingZeros(bits)]
+                val d = Integer.numberOfTrailingZeros(bits)
                 bits = bits and (bits - 1)
-                if (place.steps[to] != left) continue
-                here = to
-                break
+                if (place.steps[here + map.shift[d]] != left) continue
+                val spread = StrictMath.abs(x + StepMap.DX[d]) + StrictMath.abs(y + StepMap.DY[d])
+                if (spread < least) {
+                    least = spread
+                    best = d
+                }
             }
+            here += map.shift[best]
+            x += StepMap.DX[best]
+            y += StepMap.DY[best]
             route[count++] = here
         }
         return count

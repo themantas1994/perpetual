@@ -178,17 +178,22 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
 
                 Walker.Outcome.ON_THE_WAY -> {
                     drinking.drink(s, slot, day, ctx)
-                    travel(s, slot, day, ctx)
+                    if (h.health[slot] > 0) travel(s, slot, day, ctx)
                     return
                 }
 
                 Walker.Outcome.ARRIVED -> {
+                    // Read before they drink: bad water takes the purpose away
+                    val journeys = h.purpose[slot].toInt() == Purpose.TRAVEL.ordinal
                     drinking.drink(s, slot, day, ctx)
-                    if (h.purpose[slot].toInt() == Purpose.TRAVEL.ordinal) tellJourney(s, slot, ctx)
+                    if (h.health[slot] <= 0) return
+                    if (journeys) tellJourney(s, slot, ctx)
                     if (walker.crossedWater) {
                         travel(s, slot, day, ctx)
                         return
                     }
+                    // Whom the water hurt plans again (spec 4.5), and does nothing more today
+                    if (h.purpose[slot] < 0) return
                 }
             }
         }
