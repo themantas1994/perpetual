@@ -102,9 +102,14 @@ class NewWorldState(
         private set
     var createdSlot by mutableStateOf<String?>(null)
         private set
-    private var drawing: Job? = null
 
-    /** Draws the first preview. */
+    /** True while giving up leaves everything as it was: until the new world takes the place of the open one. */
+    var canCancel by mutableStateOf(false)
+        private set
+    private var drawing: Job? = null
+    private var making: Job? = null
+
+    /** Draws the first preview, if it is not there or on its way. */
     fun start() {
         if (preview == null && drawing == null) draw()
     }
@@ -122,17 +127,19 @@ class NewWorldState(
         val spec = form.spec()
         if (creating || !form.valid || spec == null) return
         creating = true
+        canCancel = true
         failed = false
         refused = null
         progress = null
         drawing?.cancel()
         drawing = null
         val name = form.name.trim()
-        scope.launch {
+        making = scope.launch {
             try {
                 val state = maker.create(spec) { progress = it }
                 state.name = uniqueName(name, state.spec.seed, session.slots())
                 val slot = slotFor(state.name, state.spec.seed)
+                canCancel = false
                 session.start(state)
                 if (session.query { s, _ -> s !== state }) {
                     refused = session.status.first { it.saveFailed != null }.saveFailed
@@ -147,8 +154,16 @@ class NewWorldState(
                 failed = true
             } finally {
                 creating = false
+                canCancel = false
+                // Back at the form, which may not have had its preview yet
+                if (createdSlot == null) start()
             }
         }
+    }
+
+    /** Gives up the world that is being made, if it is not too late, and goes back to the form. */
+    fun cancel() {
+        if (canCancel) making?.cancel()
     }
 
     /** The screen has gone on to the new world. */

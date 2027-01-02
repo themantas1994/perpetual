@@ -21,7 +21,8 @@ sealed interface Row {
 
     data class Bar(val label: String, val value: Float, val max: Float) : Row
 
-    data class Link(val label: String, val ref: Ref) : Row
+    /** Shows the label, and [name] after it if there is one. A name comes from the world and is shown as it is, never looked up. */
+    data class Link(val label: String, val ref: Ref, val name: String? = null) : Row
 
     /** A memory or an event, which the app puts into words. [index] is the one that `EditMemory` takes. */
     data class Story(val event: SimEvent, val index: Int = -1) : Row

@@ -5,19 +5,31 @@ import game.perpetual.core.contracts.DeathCause
 import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.Habitat
 import game.perpetual.core.contracts.Phenomenon
+import game.perpetual.core.contracts.SimContext
+import game.perpetual.core.contracts.SimEvent
 import game.perpetual.core.contracts.SimState
+import game.perpetual.core.contracts.SimSystem
 import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.Storm
+import game.perpetual.core.contracts.Stream
 import game.perpetual.core.contracts.WaterKind
+import game.perpetual.core.engine.Simulation
 import game.perpetual.core.fixtures.FakeContext
+import game.perpetual.core.fixtures.FakeResources
+import game.perpetual.core.fixtures.FakeSigns
+import game.perpetual.core.fixtures.fixtureTree
 import game.perpetual.core.fixtures.makeContext
 import game.perpetual.core.fixtures.makeHuman
 import game.perpetual.core.fixtures.makeState
+import game.perpetual.core.save.LoadResult
+import game.perpetual.core.save.SaveCodec
+import game.perpetual.core.save.SaveMeta
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayOutputStream
 
 /** Floods, droughts, storms and wind (spec 2.6, 2.7 and the STORM of 8.2). */
 class WeatherTest {
@@ -324,5 +336,70 @@ class WeatherTest {
         val (some, windyDays) = strikes(rain = 10f)
         assertTrue(some in 150..250, "1 day in 10, not $some of 2000")
         assertTrue(windyDays in 450..660, "0.2, and always in a storm: 0.28 of 2000, not $windyDays")
+    }
+
+    /** A river and a lake under the heaviest rain, each of them flooding many times a year. */
+    private fun wetWorld() = state(rain = 10f) {
+        flowRow(addBody(WaterKind.RIVER), 3)
+        flowRow(addBody(WaterKind.LAKE), 12)
+    }
+
+    private fun simulation(s: SimState, rng: Map<Stream, LongArray>? = null, floods: (Int) -> Unit = {}): Simulation {
+        val counter = object : SimSystem {
+            override val name = "counter"
+
+            override fun update(state: SimState, ctx: SimContext) = floods(ctx.events.count { it.tag == "FLOOD" })
+        }
+        return Simulation(s, listOf(EnvironmentSystem(), counter), emptyList(), FakeSigns(), FakeResources(), rng)
+    }
+
+    @Test
+    fun `every flood is told, but the chronicle keeps only the first of each body in a year`() {
+        val s = wetWorld()
+        var told = 0
+        val simulation = simulation(s) { told += it }
+        repeat(50 * 365) { simulation.step() }
+        val kept = s.chronicle.filter { it.tag == "FLOOD" }
+        val bodyAndYear = kept.map { s.world.water[it.tile].toInt() to it.tick / 365 }
+        assertEquals(bodyAndYear.distinct(), bodyAndYear)
+        assertTrue(kept.size in 90..100, "${kept.size} entries of 2 bodies in 50 years")
+        assertTrue(told > 4 * kept.size, "$told floods")
+    }
+
+    @Test
+    fun `a save in the middle of a year does not let the same body in twice`() {
+        val straight = wetWorld()
+        simulation(straight).let { all -> repeat(3 * 365) { all.step() } }
+
+        val half = wetWorld()
+        val first = simulation(half)
+        repeat(365 + 180) { first.step() }
+        val file = ByteArrayOutputStream()
+        SaveCodec.write(half, first.rngStates(), SaveMeta(0, "0"), file)
+        val loaded = SaveCodec.read(file.toByteArray().inputStream(), fixtureTree) as LoadResult.Loaded
+        val second = simulation(loaded.state, loaded.rng)
+        repeat(3 * 365 - 365 - 180) { second.step() }
+
+        fun told(s: SimState) = s.chronicle.map { listOf(it.tick, it.tag, it.tile) }
+        assertEquals(told(straight), told(loaded.state))
+    }
+
+    @Test
+    fun `a flood of the year before or of other water leaves the next one its entry`() {
+        fun keeps(entry: SimState.() -> SimEvent): Boolean {
+            val s = state(rain = 10f) {
+                flowRow(addBody(WaterKind.RIVER), 8)
+                tick = 400
+                chronicle += entry()
+            }
+            val ctx = makeContext(1, s)
+            repeat(300) { if (ctx.events.isEmpty()) s.pass(1, ctx) }
+            return ctx.events.first().keep
+        }
+        fun flood(tick: Int, tile: Int) = SimEvent(tick, EventKind.DISASTER, other = 2, tile = tile, tag = "FLOOD", keep = true)
+        assertTrue(keeps { flood(364, tile(3, 8)) }, "last year")
+        assertTrue(keeps { flood(390, tile(3, 2)) }, "elsewhere")
+        assertTrue(keeps { SimEvent(390, EventKind.DISASTER, tag = "DROUGHT", keep = true) }, "a drought, which has no place")
+        assertFalse(keeps { flood(390, tile(3, 8)) })
     }
 }

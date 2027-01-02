@@ -11,6 +11,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -25,7 +27,6 @@ import game.perpetual.app.logging.DebugFileResult
 import game.perpetual.app.map.MapCamera
 import game.perpetual.app.screens.home.HomeScreen
 import game.perpetual.app.screens.home.SavedWorldsScreen
-import game.perpetual.app.screens.laws.LawTab
 import game.perpetual.app.screens.laws.WorldLawsScreen
 import game.perpetual.app.screens.newworld.NewWorldScreen
 import game.perpetual.app.screens.newworld.WorldMaker
@@ -34,7 +35,8 @@ import game.perpetual.app.screens.settings.SettingsScreen
 import game.perpetual.app.screens.speed.SpeedScreen
 import game.perpetual.app.screens.world.WorldMenuItem
 import game.perpetual.app.screens.world.WorldScreen
-import game.perpetual.app.screens.world.paint.PaintTab
+import game.perpetual.app.screens.world.tools.LifeState
+import game.perpetual.app.screens.world.tools.lifeTool
 import game.perpetual.app.session.SimSession
 import game.perpetual.app.settings.SettingsStore
 import game.perpetual.app.ui.Notice
@@ -50,7 +52,7 @@ private const val SPEED = "speed"
 private const val WORLD = "world/{slot}"
 private const val LAWS = "laws"
 
-// What stage 1 has something behind (spec 15.3, J1). J2 to J4 add to these
+// What stage 2 has something behind (spec 15.3, J1 and J2). J3 and J4 add to these
 
 private val stageMenu = setOf(
     WorldMenuItem.WORLD_LAWS,
@@ -60,8 +62,6 @@ private val stageMenu = setOf(
     WorldMenuItem.SETTINGS,
     WorldMenuItem.HOME,
 )
-private val stagePaintTabs = setOf(PaintTab.LAND, PaintTab.WATER)
-private val stageLawTabs = setOf(LawTab.AIR, LawTab.WATER, LawTab.LAND)
 private val stageSettings = setOf(
     SettingItem.AUTOSAVE,
     SettingItem.HEAT_LIMITS,
@@ -182,11 +182,12 @@ internal fun AppScreens(
         composable(SAVED) { SavedWorldsScreen(session, ::openWorld, ::back) }
         composable(NEW) { NewWorldScreen(session, maker, ::openWorld, ::back, people = false) }
         composable(SETTINGS) { SettingsScreen(settings, ::back, available = stageSettings) }
-        composable(LAWS) { WorldLawsScreen(session, ::back, tabs = stageLawTabs) }
+        composable(LAWS) { WorldLawsScreen(session, ::back) }
         // Gone from the release, code and all; the other builds reach it only with `onSpeedResult`
         if (BuildConfig.DEV_TOOLS) composable(SPEED) { SpeedScreen(onResult = { onSpeedResult?.invoke(it) }, onBack = ::back) }
         composable(WORLD) { entry ->
             val visit = viewModel { VisitModel(session) }
+            val life = rememberSaveable(saver = LifeState.Saver) { LifeState() }
             WorldScreen(
                 session,
                 settings,
@@ -201,7 +202,7 @@ internal fun AppScreens(
                     }
                 },
                 menu = if (onDebugFile == null) stageMenu else stageMenu + WorldMenuItem.DEBUG_FILE,
-                paintTabs = stagePaintTabs,
+                extraTools = remember(life) { listOf(lifeTool(life)) },
                 camera = visit.camera,
                 modes = stageMapModes,
                 news = STAGE_NEWS,

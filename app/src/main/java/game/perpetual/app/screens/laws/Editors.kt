@@ -213,6 +213,7 @@ internal fun AnimalEditor(
         ColourField(d.colour) { d = d.copy(colour = it) }
         Diet(R.string.laws_eats_plants, data.plants.map { it.id to it.name }, d.eatsPlants) { d = d.copy(eatsPlants = it) }
         Diet(R.string.laws_eats_animals, data.animals.map { it.id to it.name }, d.eatsAnimals) { d = d.copy(eatsAnimals = it) }
+        if (d.eatsPlants.isEmpty() && d.eatsAnimals.isNotEmpty()) Text(stringResource(R.string.laws_hunter_note))
         Property(R.string.laws_size, d.size, { d = d.copy(size = it) })
         Property(R.string.laws_temper, d.temper, { d = d.copy(temper = it) })
         Count(R.string.laws_speed, d.speed, 0..12) { d = d.copy(speed = it) }

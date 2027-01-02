@@ -62,7 +62,7 @@ import game.perpetual.app.screens.newworld.depositName
 import game.perpetual.app.screens.world.paint.PaintSheet
 import game.perpetual.app.screens.world.paint.PaintState
 import game.perpetual.app.screens.world.paint.PaintTab
-import game.perpetual.app.screens.world.paint.paintData
+import game.perpetual.app.screens.world.paint.worldData
 import game.perpetual.app.session.Heat
 import game.perpetual.app.session.SaveOutcome
 import game.perpetual.app.session.SimSession
@@ -82,7 +82,6 @@ import game.perpetual.app.ui.yearOf
 import game.perpetual.core.contracts.Deposit
 import game.perpetual.core.contracts.MapMode
 import game.perpetual.core.contracts.Ref
-import game.perpetual.core.contracts.Refusal
 import game.perpetual.core.contracts.SimEvent
 import game.perpetual.core.contracts.TileIndex
 import kotlinx.coroutines.CancellationException
@@ -130,7 +129,7 @@ fun WorldScreen(
     var saveFailed by remember { mutableStateOf<SaveOutcome.Failed?>(null) }
     var leaving by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
-    val data = if (tool == ToolChoice.PAINT) paintData(sender) else null
+    val data = if (tool == ToolChoice.PAINT) worldData(sender) else null
 
     var hud by remember(session) { mutableStateOf(hudOf(session.latest.get())) }
     LaunchedEffect(session) {
@@ -201,13 +200,12 @@ fun WorldScreen(
     val reduceMotion = options.reduceMotion ?: (Global.getFloat(resolver, Global.ANIMATOR_DURATION_SCALE, 1f) == 0f)
 
     fun stroke(tiles: IntArray) {
-        val commands = paint.commands(tiles, data?.plants.orEmpty().map { it.id })
-        if (commands.isEmpty()) {
+        val command = paint.command(tiles)
+        if (command == null) {
             sender.say(if (paint.tab == PaintTab.WATER) R.string.world_choose_water else R.string.world_choose_plant)
+        } else {
+            sender.send(command)
         }
-        // A species that cannot grow there cannot be erased there either, which is no news to the player
-        val ignore = Refusal.WRONG_HABITAT.takeIf { paint.tab == PaintTab.PLANTS && paint.erase }
-        commands.forEach { sender.sendExpecting(it, ignore) }
     }
 
     fun tap(tile: TileIndex) {

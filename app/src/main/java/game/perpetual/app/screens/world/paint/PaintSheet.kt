@@ -31,6 +31,7 @@ import game.perpetual.app.screens.laws.LawsData
 import game.perpetual.app.screens.laws.MaterialEditor
 import game.perpetual.app.screens.laws.draftOf
 import game.perpetual.app.screens.laws.readLaws
+import game.perpetual.app.ui.ChoiceLine
 import game.perpetual.app.ui.Choices
 import game.perpetual.app.ui.CommandSender
 import game.perpetual.app.ui.LabelledSlider
@@ -83,9 +84,7 @@ fun PaintSheet(
             PaintTab.PLANTS -> {
                 SwitchRow(stringResource(R.string.world_erase_plants), state.erase, { state.erase = it })
                 if (!state.erase) {
-                    Choices(data?.plants.orEmpty().map { it.id }, state.plant, { id ->
-                        data?.plants?.firstOrNull { it.id == id }?.name.orEmpty()
-                    }, { state.plant = it })
+                    ChoiceLine(data?.plants.orEmpty().map { it.id to it.name }, state.plant, { state.plant = it })
                     LabelledSlider(
                         label = stringResource(R.string.world_plant_amount),
                         value = state.amount.toFloat(),
@@ -104,15 +103,12 @@ fun PaintSheet(
             onChange = { state.brush = it.roundToInt() },
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Undo takes back land and water strokes; strokes of plants are not kept
-            if (state.tab != PaintTab.PLANTS) {
-                OutlinedButton({ sender.send(Command.UndoPaint) }, Modifier.heightIn(min = TouchSize)) {
-                    Text(stringResource(R.string.world_undo))
-                }
+            OutlinedButton({ sender.send(Command.UndoPaint) }, Modifier.heightIn(min = TouchSize)) {
+                Text(stringResource(R.string.world_undo))
             }
             Button(onDone, Modifier.heightIn(min = TouchSize)) { Text(stringResource(R.string.world_done)) }
         }
-        if (state.tab != PaintTab.PLANTS) Text(stringResource(R.string.world_undo_note))
+        Text(stringResource(R.string.world_undo_note))
     }
     if (newWaterAsked) {
         NewWaterDialog(sender, data?.bodies?.size ?: 0, { state.body = it }, { newWaterAsked = false })
@@ -169,9 +165,9 @@ private fun NewWaterDialog(sender: CommandSender, bodies: Int, onMade: (Int) -> 
     )
 }
 
-/** The world's materials, water and plants, read again after every command. */
+/** What there is to paint and place, read again after every command. */
 @Composable
-internal fun paintData(sender: CommandSender): LawsData? {
+internal fun worldData(sender: CommandSender): LawsData? {
     val data by produceState<LawsData?>(null, sender, sender.changes) { value = readLaws(sender.session) ?: value }
     return data
 }
