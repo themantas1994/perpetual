@@ -43,4 +43,6 @@ Rules that keep bands alive, each learnt from bands that died:
 - A known action for food is done only if it is expected to bring more than gathering (`ModeRule.food`). Beginners who hunted all day starved.
 - The way home is never only "nearer": bands walked to and fro before a river until they died.
 - Whoever is on the way home eats of the store: a band takes it along.
+- The parched see to water before anything but danger. With the gain for a trade, hunger weighed more, and whole bands ate beside a
+  river until they died of thirst.
 - Who is at the only shelter there is does other things, or nobody would ever make anything.

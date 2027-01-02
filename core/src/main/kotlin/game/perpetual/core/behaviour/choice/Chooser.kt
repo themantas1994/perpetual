@@ -36,7 +36,11 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         val danger = isInDanger(day, s, slot)
         val pressed = danger || needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST || stopsToEat(s, slot, day)
         if (!pressed && (goHome(s, slot, day, ctx, rng) || sleepOut(s, slot, day))) return
-        if (!danger && drinksAtHome(s, slot, day, ctx) && goHome(s, slot, day, ctx, rng)) return
+        if (!danger && needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST && !hasWater(day, s, slot, ctx)) {
+            if (drinksAtHome(s, slot, day, ctx) && goHome(s, slot, day, ctx, rng)) return
+            // Thirst kills within three days and hunger takes weeks. To weigh them let those whose trade is food die beside a river
+            if (seesToWater(s, slot, kept, day, ctx, rng)) return
+        }
 
         weigh(s, slot, day, ctx, rng)
         var guessed = true
@@ -73,15 +77,15 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
                 chooseAction(s, slot, purpose, danger, kept, day, ctx, rng) || chooseInstinct(s, slot, purpose, danger, kept, day, ctx, rng)
             }
             if (chosen) return
-            if (purpose == Purpose.WATER && !danger && needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST &&
-                !hasWater(day, s, slot, ctx) && goHome(s, slot, day, ctx, rng)
-            ) {
-                return
-            }
         }
         // What presses them cannot be had here. At home there may be more, and to lie down would be the end of them
         if (!pressed || danger || !goHome(s, slot, day, ctx, rng)) rest(s, slot)
     }
+
+    private fun seesToWater(s: SimState, slot: Int, kept: TileIndex, day: Day, ctx: SimContext, rng: Rng): Boolean =
+        chooseAction(s, slot, Purpose.WATER, false, kept, day, ctx, rng) ||
+            chooseInstinct(s, slot, Purpose.WATER, false, kept, day, ctx, rng) ||
+            goHome(s, slot, day, ctx, rng)
 
     /** A child who can speak or make signs may teach, though it does no work yet (spec 4.7, 7.3). */
     fun planInfant(s: SimState, slot: Int, day: Day, ctx: SimContext, rng: Rng): Boolean {
@@ -495,12 +499,12 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
     }
 
     /**
-     * Whether the thirsty do better to go on home than to turn to the nearest water: if home has water and is no more than a day further.
+     * Whether the thirsty, who have no water here, do better to go on home than to turn to the nearest water: if home has water and is no more than a day further.
      * Those who turned back on every way through dry land would never get across it.
      */
     private fun drinksAtHome(s: SimState, slot: Int, day: Day, ctx: SimContext): Boolean {
         val g = day.groupOf[slot]
-        if (g < 0 || needOf(s, slot, Need.THIRST) < BehaviourRates.PRESSING_THIRST || hasWater(day, s, slot, ctx)) return false
+        if (g < 0) return false
         val home = day.town(g).home
         val here = s.humans.tile[slot]
         if (here == home) return false

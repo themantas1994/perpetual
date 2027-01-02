@@ -134,6 +134,42 @@ class HardshipTest {
     }
 
     @Test
+    fun `a parched child goes all the way to its mother, who is near water`() {
+        val s = peopleState(64)
+        s.flow(s.addBody(), s.tile(33, 20))
+        val town = s.contentTown(s.tile(20, 20))
+        s.tick = 1
+        val mother = s.person(s.tile(28, 20), town)
+        val child = s.person(s.tile(27, 20), town) {
+            age(it, 3f)
+            this.mother[it] = id[mother]
+            need(it, Need.THIRST, 68f)
+        }
+        s.humans.busy(mother, Purpose.HEALTH, target = s.tile(28, 20))
+        Village(s).days(1)
+        assertEquals(s.tile(28, 20), s.humans.tile[child])
+        assertEquals(0f, s.humans.need(child, Need.THIRST))
+    }
+
+    @Test
+    fun `the parched go for water before they eat, however hungry they are and good at finding food`() {
+        val s = peopleState(64)
+        s.flow(s.addBody(), s.tile(20, 20))
+        val plant = s.addPlant(edible = 8f)
+        for (t in 0 until s.world.tiles) if (s.world.water[t].toInt() == 0) s.grow(plant, t, 60)
+        repeat(20) {
+            s.person(s.tile(28, 20)) {
+                need(it, Need.THIRST, 80f)
+                need(it, Need.HUNGER, 100f)
+                learnTo(it, "butcher", skill = 100)
+            }
+        }
+        val v = Village(s, Mode.HARVEST_ANIMAL to FakeRule())
+        v.days(1)
+        for (slot in 0 until 20) assertEquals(0f, s.humans.need(slot, Need.THIRST), "slot $slot")
+    }
+
+    @Test
     fun `whoever flees to within 5 tiles of water drinks there`() {
         val s = peopleState()
         s.flow(s.addBody(), s.tile(7, 16))

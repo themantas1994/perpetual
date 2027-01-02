@@ -355,7 +355,9 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
             day.groupOf[slot] >= 0 -> day.town(day.groupOf[slot]).home
             else -> return false
         }
-        if (distance(s.world.side, h.tile[slot], place) <= BehaviourRates.CHILD_FOLLOWS) return false
+        // Whoever is thirsty now has no water here, and the mother may have it two tiles on
+        val near = if (needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST) 0 else BehaviourRates.CHILD_FOLLOWS
+        if (distance(s.world.side, h.tile[slot], place) <= near) return false
         if (walker.go(s, slot, place, ctx, isHome = true) == Walker.Outcome.LOST) return false
         drinking.drink(s, slot, day, ctx)
         finish(s, slot, Instinct.MOVE)
