@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
@@ -56,7 +57,10 @@ import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.app.ui.Notice
 import game.perpetual.core.contracts.MapMode
 import game.perpetual.core.contracts.Ref
+import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.TileIndex
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -171,6 +175,29 @@ private class VisitModel(session: SimSession) : ViewModel() {
         camera.goTo(tile)
     }
 
+    /** Opens [ref] in the inspector, with the map at where it is. */
+    fun open(session: SimSession, ref: Ref) {
+        session.select(ref)
+        // Whoever is followed has the camera already
+        if (ref is Ref.Human && ref.id == follower.followed) return
+        viewModelScope.launch {
+            val tile = try {
+                session.query { s, _ -> placeOf(s, ref) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                -1
+            }
+            if (tile >= 0) lookAt(tile)
+        }
+    }
+
+    private fun placeOf(s: SimState, ref: Ref): TileIndex = when (ref) {
+        is Ref.Human -> s.humans.slotOf(ref.id).let { if (it < 0) -1 else s.humans.tile[it] }
+        is Ref.Settlement -> s.settlement(ref.id)?.home ?: -1
+        else -> -1
+    }
+
     init {
         session.setMapMode(MapMode.NORMAL)
     }
@@ -206,8 +233,8 @@ internal fun AppScreens(
 
     fun backToMap() = nav.popBackStack(WORLD, inclusive = false)
 
-    fun open(ref: Ref) {
-        session.select(ref)
+    fun open(visit: VisitModel, ref: Ref) {
+        visit.open(session, ref)
         backToMap()
     }
 
@@ -245,14 +272,17 @@ internal fun AppScreens(
                 )
             }
             composable(PEOPLE) { entry ->
-                PeopleScreen(session, ::open, ::back, onFollow = nav.visit(entry, session)::follow)
+                val visit = nav.visit(entry, session)
+                PeopleScreen(session, { open(visit, it) }, ::back, onFollow = visit::follow)
             }
             composable(PERPETUALS) { entry ->
-                PerpetualsScreen(session, ::open, ::back, onFollow = nav.visit(entry, session)::follow)
+                val visit = nav.visit(entry, session)
+                PerpetualsScreen(session, { open(visit, it) }, ::back, onFollow = visit::follow)
             }
             composable(TREE, listOf("person", "node").map { navArgument(it) { type = NavType.IntType } }) { entry ->
+                val visit = nav.visit(entry, session)
                 fun given(name: String) = entry.arguments?.getInt(name)?.takeIf { it != NOBODY }
-                TreeScreen(session, ::back, person = given("person"), node = given("node"), onOpen = ::open)
+                TreeScreen(session, ::back, person = given("person"), node = given("node"), onOpen = { open(visit, it) })
             }
             // Gone from the release, code and all; the other builds reach it only with `onSpeedResult`
             if (BuildConfig.DEV_TOOLS) composable(SPEED) { SpeedScreen(onResult = { onSpeedResult?.invoke(it) }, onBack = ::back) }
