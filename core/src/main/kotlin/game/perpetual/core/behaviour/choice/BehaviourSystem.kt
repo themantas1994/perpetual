@@ -336,31 +336,39 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
 
     // ---- Children
 
-    /** From 2 to 5 they stay with their mother, or at home if she is gone, and may teach what they can say. */
+    /**
+     * From 2 to 5 they stay with their mother, or at home if she is gone. Only who is with her already may teach what they can say:
+     * children who taught wherever they stood were left behind when their band went away.
+     */
     private fun child(s: SimState, slot: Int, day: Day, ctx: SimContext, rng: Rng) {
-        val h = s.humans
-        if (anyKnown(h.known, slot * KNOWN_WORDS, factsOf(s.tree).infantNodes, 0)) {
-            planned = slot % BehaviourRates.PLAN_EVERY == s.tick % BehaviourRates.PLAN_EVERY || h.purpose[slot] < 0
-            if (planned) chooser.planInfant(s, slot, day, ctx, rng)
-            if (h.action[slot] >= 0) {
-                val a = s.tree.actions[h.action[slot].toInt()]
-                if (walker.isThere(s, slot, h.target[slot]) && chooser.canStart(s, slot, a, day, ctx)) {
-                    doWork(s, slot, a, day, ctx)
-                    return
-                }
-            }
+        if (!followsMother(s, slot, day, ctx) && anyKnown(s.humans.known, slot * KNOWN_WORDS, factsOf(s.tree).infantNodes, 0)) {
+            teachAsChild(s, slot, day, ctx, rng)
         }
+    }
+
+    /** False, with nothing done, if they are where they belong or see no way there. */
+    private fun followsMother(s: SimState, slot: Int, day: Day, ctx: SimContext): Boolean {
+        val h = s.humans
         val mother = h.slotOf(h.mother[slot])
         val place = when {
             mother >= 0 && isHere(s, mother) && h.settlement[mother] == h.settlement[slot] -> h.tile[mother]
             day.groupOf[slot] >= 0 -> day.town(day.groupOf[slot]).home
-            else -> return
+            else -> return false
         }
-        if (distance(s.world.side, h.tile[slot], place) <= BehaviourRates.CHILD_FOLLOWS) return
-        if (walker.go(s, slot, place, ctx, isHome = true) != Walker.Outcome.LOST) {
-            drinking.drink(s, slot, day, ctx)
-            finish(s, slot, Instinct.MOVE)
-        }
+        if (distance(s.world.side, h.tile[slot], place) <= BehaviourRates.CHILD_FOLLOWS) return false
+        if (walker.go(s, slot, place, ctx, isHome = true) == Walker.Outcome.LOST) return false
+        drinking.drink(s, slot, day, ctx)
+        finish(s, slot, Instinct.MOVE)
+        return true
+    }
+
+    private fun teachAsChild(s: SimState, slot: Int, day: Day, ctx: SimContext, rng: Rng) {
+        val h = s.humans
+        planned = slot % BehaviourRates.PLAN_EVERY == s.tick % BehaviourRates.PLAN_EVERY || h.purpose[slot] < 0
+        if (planned) chooser.planInfant(s, slot, day, ctx, rng)
+        if (h.action[slot] < 0) return
+        val a = s.tree.actions[h.action[slot].toInt()]
+        if (walker.isThere(s, slot, h.target[slot]) && chooser.canStart(s, slot, a, day, ctx)) doWork(s, slot, a, day, ctx)
     }
 
     /** At the end of the day an infant is where the woman is who feeds it. */

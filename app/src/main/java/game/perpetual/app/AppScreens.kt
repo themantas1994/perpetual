@@ -157,7 +157,7 @@ private fun rememberDebugFile(game: GameModel): () -> Unit {
 }
 
 /** What belongs to one visit to a world: where the player looks, and whom the camera stays with. The map starts in its usual colours. */
-private class VisitModel(session: SimSession) : ViewModel() {
+internal class VisitModel(session: SimSession) : ViewModel() {
     val camera = MapCamera()
     val follower = Follower()
 

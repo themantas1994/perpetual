@@ -94,6 +94,7 @@ Then, among actions that serve the purpose, are known, are allowed by age (4.7) 
 
 The instinct `flee` goes to the person's own home if they can reach it that day, else straight away from the danger. Someone hurt by an animal plans again the same day, because `hurt` clears their purpose. The blocks near hungry dangerous animals are marked once a tick, distance is measured only there, and nothing of it is saved.
 
+Children of 2 to 5 stay within 2 tiles of their mother, or of home without one. Going there comes before teaching what they can say (4.7).
 A due pregnancy or a child under 5 keeps the mother within 5 tiles of home, except to go to water when her thirst is 66 or more.
 
 **Moving:** 4 tiles per day on foot (T); 0.5 × on hardness ≥ 7; water blocks movement unless a `CROSS_WATER` action is known. Path: greedy step towards the target with a 24-step detour search; if it fails, drop the target. The way home is found however long it is.

@@ -349,6 +349,31 @@ class ChoiceTest {
     }
 
     @Test
+    fun `a small child who could teach goes with its mother when the band leaves`() {
+        val s = peopleState(64)
+        val town = s.contentTown(s.tile(40, 10))
+        val left = s.tile(10, 10)
+        val mother = s.person(left, town)
+        val child = s.person(left, town) {
+            age(it, 3f)
+            this.mother[it] = id[mother]
+            learnTo(it, "signal")
+        }
+        // Someone to teach, who belongs to nobody and stays
+        s.person(left)
+        s.humans.busy(mother, Purpose.TRAVEL, target = town.home)
+        val ctx = wet(s)
+        ResourceTag.entries.forEach { ctx.resources.distances[it] = 1 }
+        val talk = FakeRule()
+        val v = Village(s, Mode.TALK to talk, ctx = ctx)
+
+        v.days(1) { it.humans.needs.fill(0f) }
+        assertEquals(s.tile(14, 10), s.humans.tile[mother])
+        assertEquals(s.humans.tile[mother], s.humans.tile[child])
+        assertEquals(0, talk.worked.count { it.slot == child })
+    }
+
+    @Test
     fun `a child under 6 does no work but may teach what it can say`() {
         fun act(years: Float, vararg given: String): List<String> {
             val s = calm { town ->
