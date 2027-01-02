@@ -15,7 +15,8 @@ The map on the screen: camera, gestures and drawing.
 | `MapView` | The composable. Joins the parts below |
 | `MapCamera` | Place, zoom, easing and limits. No Android |
 | `MapGestures` | Decides what the fingers mean. No Android |
-| `MapInput` | Passes touches, mouse and arrow keys on to the two above |
+| `MapInput` | Passes touches, mouse and arrow keys on to the two above; space, 1 to 4 and Ctrl+Z for the screen |
+| `SafeColour` | The colour-blind safe palette, as the ground shader draws it |
 | `StrokeTiles` | The tiles under a stroke of the brush |
 | `FramePace` | When to draw, and whether a snapshot is new |
 | `MapSurface` | The `GLSurfaceView`; asks for a picture when something changed |

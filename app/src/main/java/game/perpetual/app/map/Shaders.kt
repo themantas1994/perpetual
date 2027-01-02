@@ -28,6 +28,7 @@ uniform int uSide;
 uniform int uLevel;
 uniform bool uShowCrowd;
 uniform bool uShowStroke;
+uniform bool uSafe;
 out vec4 colour;
 
 vec4 picture(int cell, vec2 inTile) {
@@ -50,6 +51,8 @@ void main() {
 
     // The colours come as 0xAARRGGBB numbers, which are the bytes blue, green, red, alpha
     vec3 c = texelFetch(uGround, tile, 0).bgr;
+    // The colour-blind safe palette, as `safeColour` (spec 9.5)
+    if (uSafe) c = clamp(c - 0.5 * (c.r - c.g), 0.0, 1.0);
     float near = smoothstep(16.0, 32.0, uScale);
     if (near > 0.0) {
         int cell = ${AtlasLayout.DETAIL};
