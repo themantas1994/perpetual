@@ -2,7 +2,7 @@
 
 A god-simulation for Android. Make a small two-dimensional world, fill it with life and people, then watch or change anything. Humans start as capable as animals; everything more comes from a tech tree. Perpetuals are reborn with all their memories.
 
-**Status:** stage 1, the world, is built. You can make a world, paint land and water, change the air, water and materials, let time run with its weather, fires, floods and droughts, look at any tile, and save, export and continue. There are no plants, animals or people yet: they come with stages 2 to 4. The tech tree loads and is checked, but nobody uses it yet. The map uses placeholder pictures. Nothing has been measured on a phone.
+**Status:** stages 1 and 2, the world and its plants and animals, are built. You can make a world, which lives for five years before you arrive, and watch its plants spread and its animals graze, hunt, breed and die out. You can paint land, water and plants, place animals, change the air, water, materials and species or make new ones, look at any tile, and save, export and continue. There are no people yet: they come with stages 3 and 4. The tech tree loads and is checked, but nobody uses it yet. The map uses placeholder pictures. The first speed test on a phone [passed](docs/benchmarks/README.md).
 
 **Screenshot:** none yet.
 

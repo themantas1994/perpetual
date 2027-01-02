@@ -13,7 +13,7 @@ Owner package: `core.god`. Each power is a `Command` (types in [13](13-contracts
 | `DefineMaterial(material)` | Adds or edits a material. Editing changes all its tiles | `LIMIT_REACHED`, `VALUE_OUT_OF_RANGE`, `NAME_TAKEN`, `NAME_EMPTY` |
 | `DefineSpecies(species)` (plant or animal) | Adds or edits a species | `LIMIT_REACHED`, `VALUE_OUT_OF_RANGE`, `NAME_TAKEN`, `NO_FOOD_GIVEN` |
 | `SpawnAnimals(species, tile, count)` | Places up to 100 adults on the tile and those within 3 | `ANIMAL_LIMIT`, `UNKNOWN_SPECIES`, `WRONG_HABITAT` |
-| `SetPlants(tiles, species, biomass)` | Sets biomass 0–100; 0 clears it | `UNKNOWN_SPECIES`, `WRONG_HABITAT`, `VALUE_OUT_OF_RANGE` |
+| `SetPlants(tiles, species, biomass)` | Sets biomass 0–100 on those of the tiles that suit the species' habitat and skips the others; 0 clears it. Species −1 with biomass 0 clears every plant on the tiles (the eraser), so that one stroke is one command and one undo | `UNKNOWN_SPECIES` (also −1 with another biomass), `WRONG_HABITAT` when no tile suits, `VALUE_OUT_OF_RANGE`, `OUT_OF_MAP`, `EMPTY_SELECTION` |
 | `EditAnimal(id, patch)` | Health, energy, age, tolerances, tile, tame | `NOT_FOUND`, `VALUE_OUT_OF_RANGE`, `WRONG_HABITAT` |
 | `RemoveAnimal(id)` | Removes it, no corpse | `NOT_FOUND` |
 | `PlaceHuman(tile, sex, ageYears, perpetual)` | A new person with random genes and no knowledge | `HUMAN_LIMIT`, `ON_WATER`, `VALUE_OUT_OF_RANGE` (age 0–100) |
@@ -34,7 +34,7 @@ Owner package: `core.god`. Each power is a `Command` (types in [13](13-contracts
 
 **Limits:** `PlaceHuman` is refused when living + unborn is 10,000. `SpawnAnimals` past 20,000 is refused whole, not cut down.
 
-**Who handles what:** `PaintHandler`: Paint, PaintWater, CreateWater, EditWater, SetAir, DefineMaterial, UndoPaint. `NatureHandler`: DefineSpecies, SpawnAnimals, SetPlants, EditAnimal, RemoveAnimal. `GodHandler`: all others.
+**Who handles what:** `PaintHandler`: Paint, PaintWater, SetPlants, CreateWater, EditWater, SetAir, DefineMaterial, UndoPaint. `NatureHandler`: DefineSpecies, SpawnAnimals, EditAnimal, RemoveAnimal. `GodHandler`: all others. The rule of `SetPlants` itself is `core.nature`'s `setPlants`; `PaintHandler` notes the tiles before it calls it and forgets the note if the command is refused.
 
 ## 8.2 Disasters
 | Kind | Effect |

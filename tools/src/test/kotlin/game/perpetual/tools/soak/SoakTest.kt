@@ -1,7 +1,10 @@
 package game.perpetual.tools.soak
 
+import game.perpetual.core.contracts.AnimalSpecies
 import game.perpetual.core.contracts.DeathCause
 import game.perpetual.core.contracts.EventKind
+import game.perpetual.core.contracts.Habitat
+import game.perpetual.core.contracts.PlantSpecies
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimEvent
 import game.perpetual.core.contracts.SimState
@@ -41,6 +44,7 @@ class SoakTest {
         var code = -1
         val out = printed { code = soak("--years 1 --seeds 4..5 --side 128".split(" ")) }
         assertEquals(0, code, out)
+        assertTrue("species-kept" in out && out.lines().count { "animals lost:" in it } == 2, out)
         assertEquals(listOf("4", "5"), out.lines().map { it.trim().substringBefore(' ') }.filter { it.toIntOrNull() != null })
     }
 
@@ -55,6 +59,22 @@ class SoakTest {
         assertTrue("moisture" in outcome(65) { s, _ -> s.world.moisture[4] = 101 }.fault!!)
         assertEquals("day 0: 10001 people and unborn children", outcome(65) { s, _ -> s.unborn = 10_001 }.fault)
         assertEquals("day 0: 20001 animals", outcome(65) { s, _ -> s.animals.count = 20_001 }.fault)
+    }
+
+    @Test
+    fun `it names the species that are gone`() {
+        val state = makeState {
+            for (name in listOf("Deer", "Wolf")) {
+                animalSpecies += AnimalSpecies(
+                    animalSpecies.size, name, 0, IntArray(0), IntArray(0), 5f, 5f, 1, 1, 1, 1, 1, Habitat.LAND, false, 1f, FloatArray(5),
+                )
+            }
+            plantSpecies += PlantSpecies(0, "Grass", 0, 1f, 0f, 0f, 0f, 0f, Habitat.LAND, FloatArray(5), alive = true)
+            plantSpecies += PlantSpecies(1, "Reed", 0, 1f, 0f, 0f, 0f, 0f, Habitat.LAND, FloatArray(5))
+            animals.species[animals.add(7)] = 1
+        }
+        val result = outcome(1, state) { _, _ -> }
+        assertEquals(listOf("Deer") to listOf("Reed"), result.animalsLost to result.plantsLost)
     }
 
     @Test

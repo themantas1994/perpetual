@@ -16,20 +16,20 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import game.perpetual.app.screens.button
+import game.perpetual.app.screens.fill
 import game.perpetual.app.screens.inspector.INSPECTOR_LIST
 import game.perpetual.app.screens.laws.AirValue
 import game.perpetual.app.screens.text
-import game.perpetual.app.screens.waitForPreview
 import game.perpetual.app.session.Speed
 import game.perpetual.app.session.ThreadedSimSession
 import game.perpetual.app.ui.yearOf
+import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.TileIndex
 import game.perpetual.core.fixtures.stateHash
@@ -46,7 +46,7 @@ import org.junit.runners.MethodSorters
 import java.io.File
 
 /**
- * T-UI-1 without people: new world, run, inspect, edit, save, the process is killed, continue. [ProcessDeathTest] says how the two
+ * T-UI-1 without people: new world with its plants and animals, run, inspect, edit, save, the process is killed, continue. [ProcessDeathTest] says how the two
  * tests come to have a killed process between them.
  */
 @RunWith(AndroidJUnit4::class)
@@ -67,8 +67,10 @@ class StageOneStoryTest {
 
     private fun <T> ThreadedSimSession.read(what: (SimState) -> T): T = runBlocking { query { s, _ -> what(s) } }
 
-    private fun waitFor(what: SemanticsMatcher) =
-        compose.waitUntil("${what.description} is on the screen", LONG) { compose.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
+    private fun SimState.grassInTheMiddle() = plants[MIDDLE * Limits.MAX_PLANT_SPECIES].toInt()
+
+    private fun waitFor(what: SemanticsMatcher, millis: Long = LONG) =
+        compose.waitUntil("${what.description} is on the screen", millis) { compose.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
 
     private fun click(id: Int) {
         waitFor(button(id))
@@ -89,8 +91,8 @@ class StageOneStoryTest {
 
     private val map get() = compose.onNodeWithContentDescription(text(R.string.world_map))
 
-    private fun waitForTheMap(game: GameModel) {
-        waitFor(hasContentDescription(text(R.string.world_map)))
+    private fun waitForTheMap(game: GameModel, millis: Long = LONG) {
+        waitFor(hasContentDescription(text(R.string.world_map)), millis)
         compose.waitUntil(LONG) { game.session!!.latest.get() != null }
         compose.waitForIdle()
         Thread.sleep(500) // the map learns of its world with the next frame
@@ -116,17 +118,20 @@ class StageOneStoryTest {
             click(R.string.home_new_world)
             waitFor(hasText(text(R.string.newworld_name)))
             compose.onNodeWithText(text(R.string.newworld_people), substring = true).assertDoesNotExist()
-            compose.onNodeWithText(text(R.string.newworld_name)).performTextReplacement(NAME)
-            compose.onNodeWithText(text(R.string.newworld_seed)).performTextReplacement("20260101")
+            compose.onNodeWithText(text(R.string.newworld_name)).fill(NAME)
+            compose.onNodeWithText(text(R.string.newworld_seed)).fill("20260101")
             compose.onNodeWithText("128").performScrollTo().performClick()
-            compose.waitForPreview()
             click(R.string.newworld_create)
-            waitForTheMap(game)
+            waitFor(hasText(text(R.string.newworld_growing)))
+            waitForTheMap(game, CREATING)
             assertEquals(128, session.read { it.world.side })
+            assertEquals(5 * 365, session.read { it.tick })
+            assertTrue(session.read { it.animals.count } > 0)
+            assertEquals(session.read { it.animals.count }, session.latest.get()!!.animalCount)
 
             // Run
             compose.onNodeWithContentDescription(text(R.string.world_speed_max_label)).performClick()
-            compose.waitUntil("a year has passed", LONG) { session.latest.get()!!.tick > 400 }
+            compose.waitUntil("a year has passed", LONG) { session.latest.get()!!.tick > 6 * 365 }
             compose.onNodeWithContentDescription(text(R.string.world_speed_pause_label)).performClick()
             compose.waitUntil(LONG) { session.status.value.speed == Speed.PAUSED }
 
@@ -151,6 +156,26 @@ class StageOneStoryTest {
             val made = session.read { s -> s.world.bodies.maxOf { it.id } }
             map.performTouchInput { click(center + Offset(width / 4f, 0f)) }
             compose.waitUntil("the water is painted", LONG) { session.read { s -> s.world.water.any { it.toInt() and 0xFF == made } } }
+
+            // Erase the plants around the middle and plant grass there. One stroke is one step to undo
+            click(R.string.world_paint_plants)
+            waitFor(hasText(GRASS))
+            compose.onNodeWithText(GRASS).performScrollTo().performClick()
+            map.performTouchInput { click(center) }
+            compose.waitUntil("the grass is planted", LONG) { session.read { it.grassInTheMiddle() } == 50 }
+            click(R.string.world_erase_plants)
+            map.performTouchInput { click(center) }
+            compose.waitUntil("the plants are erased", LONG) { session.read { it.grassInTheMiddle() } == 0 }
+            click(R.string.world_undo)
+            compose.waitUntil("the plants are back", LONG) { session.read { it.grassInTheMiddle() } == 50 }
+
+            // Place goats
+            press(R.string.world_tool_life)
+            waitFor(hasText(GOAT))
+            compose.onNodeWithText(GOAT).performScrollTo().performClick()
+            val animals = session.read { it.animals.count }
+            map.performTouchInput { click(center) }
+            compose.waitUntil("the goats are placed", LONG) { session.read { it.animals.count } == animals + 10 }
             click(R.string.world_done)
             compose.waitForIdle()
 
@@ -211,6 +236,11 @@ class StageOneStoryTest {
         const val NAME = "Story"
         const val MATERIAL = "Granite"
         const val MIDDLE: TileIndex = 64 * 128 + 64
+        const val GRASS = "Meadow grass"
+        const val GOAT = "Wild goat"
         const val LONG = 60_000L
+
+        /** Five years of nature on a slow emulator. */
+        const val CREATING = 300_000L
     }
 }

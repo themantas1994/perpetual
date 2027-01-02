@@ -14,9 +14,10 @@ import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.WaterBody
+import game.perpetual.core.nature.setPlants
 
 /**
- * Painting land and water, and the laws of water, air and materials (spec 8.1). The list of strokes that can be undone is the
+ * Painting land, water and plants, and the laws of water, air and materials (spec 8.1). The list of strokes that can be undone is the
  * one thing kept outside the state; it is lost when a world is loaded.
  */
 class PaintHandler : CommandHandler {
@@ -31,6 +32,7 @@ class PaintHandler : CommandHandler {
         return when (command) {
             is Command.Paint -> paint(state, command, ctx)
             is Command.PaintWater -> paintWater(state, command, ctx)
+            is Command.SetPlants -> paintPlants(state, command, ctx)
             is Command.CreateWater -> createWater(state, command.body)
             is Command.EditWater -> editWater(state, command.body)
             is Command.SetAir -> setAir(state, command.patch)
@@ -44,7 +46,7 @@ class PaintHandler : CommandHandler {
         val world = state.world
         if (command.material !in world.materials.indices) return refused(Refusal.UNKNOWN_MATERIAL)
         checkTiles(state, command.tiles)?.let { return it }
-        remember(state, command.tiles)
+        remember(Stroke(state, command.tiles))
         for (t in command.tiles) {
             if (world.water[t] != 0.toByte()) removeWaterPlants(state, t)
             world.material[t] = command.material.toByte()
@@ -61,7 +63,7 @@ class PaintHandler : CommandHandler {
         val body = world.body(command.body)
         if (command.body != 0 && body == null) return refused(Refusal.UNKNOWN_BODY)
         checkTiles(state, command.tiles)?.let { return it }
-        remember(state, command.tiles)
+        remember(Stroke(state, command.tiles))
         val turned = BooleanArray(world.tiles)
         for (t in command.tiles) {
             val wasWater = world.water[t] != 0.toByte()
@@ -82,6 +84,18 @@ class PaintHandler : CommandHandler {
         putAshore(state, turned)
         ctx.resources.rebuildNear(state, command.tiles)
         return CommandResult.Ok()
+    }
+
+    /** The rule itself is nature's; the note of what grew there before is only kept if it was followed. */
+    private fun paintPlants(state: SimState, command: Command.SetPlants, ctx: SimContext): CommandResult {
+        checkTiles(state, command.tiles)?.let { return it }
+        val before = Stroke(state, command.tiles, plantsOnly = true)
+        val result = setPlants(state, command)
+        if (result is CommandResult.Ok) {
+            remember(before)
+            ctx.resources.rebuildNear(state, command.tiles)
+        }
+        return result
     }
 
     private fun createWater(state: SimState, given: WaterBody): CommandResult {
@@ -158,8 +172,8 @@ class PaintHandler : CommandHandler {
         return CommandResult.Ok()
     }
 
-    private fun remember(state: SimState, tiles: IntArray) {
-        history.addLast(Stroke(state, tiles))
+    private fun remember(stroke: Stroke) {
+        history.addLast(stroke)
         if (history.size > UNDO_STROKES) history.removeFirst()
     }
 

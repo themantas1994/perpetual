@@ -85,7 +85,7 @@ class PaintHandlerTest {
     @Test
     fun `commands of others are left to them`() {
         val s = state()
-        for (c in listOf(Command.RemoveAnimal(1), Command.SetPlants(intArrayOf(1), 0, 5), Command.Heal(1), Command.EditTile(1))) {
+        for (c in listOf(Command.RemoveAnimal(1), Command.Heal(1), Command.EditTile(1))) {
             assertNull(s.send(c))
         }
     }
@@ -575,5 +575,60 @@ class PaintHandlerTest {
     fun `a new world does not inherit the strokes of another`() {
         state().ok(Command.Paint(intArrayOf(0), 2))
         state().refused(Refusal.NOTHING_TO_UNDO, Command.UndoPaint)
+    }
+
+    // ---- Plants
+
+    @Test
+    fun `plants are set on the tiles that suit them, and the tags there are worked out again`() {
+        val s = state { world.water[6] = 1 }
+        s.ok(Command.SetPlants(intArrayOf(5, 6), 0, 40))
+        assertEquals(listOf(40, 0), listOf(s.plantAt(5, 0), s.plantAt(6, 0)))
+        assertEquals(listOf(listOf(5, 6)), recorder.near)
+        s.refused(Refusal.UNKNOWN_SPECIES, Command.SetPlants(intArrayOf(5), 9, 40))
+        s.refused(Refusal.WRONG_HABITAT, Command.SetPlants(intArrayOf(6), 0, 40))
+        s.refused(Refusal.VALUE_OUT_OF_RANGE, Command.SetPlants(intArrayOf(5), 0, 101))
+        s.refused(Refusal.OUT_OF_MAP, Command.SetPlants(intArrayOf(5, 256), 0, 40))
+        s.refused(Refusal.EMPTY_SELECTION, Command.SetPlants(intArrayOf(), 0, 40))
+    }
+
+    @Test
+    fun `undo takes back plant strokes in turn with the others, and a refused one leaves nothing to undo`() {
+        val s = state {
+            world.water[6] = 1
+            for (t in 0 until world.tiles) plant(t, if (t == 6) 1 else 0, 20)
+        }
+        val before = stateHash(s)
+        s.ok(Command.SetPlants(intArrayOf(5, 7), 0, 90))
+        s.ok(Command.Paint(intArrayOf(5), 11))
+        s.ok(Command.SetPlants(intArrayOf(5, 6, 7), -1, 0))
+        assertEquals(listOf(0, 0, 0, 20), listOf(s.plantAt(5, 0), s.plantAt(6, 1), s.plantAt(7, 0), s.plantAt(8, 0)))
+        s.refused(Refusal.WRONG_HABITAT, Command.SetPlants(intArrayOf(6), 0, 40))
+
+        s.ok(Command.UndoPaint)
+        assertEquals(listOf(90, 20, 90), listOf(s.plantAt(5, 0), s.plantAt(6, 1), s.plantAt(7, 0)))
+        assertEquals(11, s.world.material[5].toInt())
+        s.ok(Command.UndoPaint)
+        s.ok(Command.UndoPaint)
+        assertEquals(before, stateHash(s))
+        s.refused(Refusal.NOTHING_TO_UNDO, Command.UndoPaint)
+    }
+
+    @Test
+    fun `undo of a plant stroke puts back the plants and nothing else`() {
+        val s = state()
+        s.ok(Command.SetPlants(intArrayOf(5), 0, 90))
+        s.world.mined[5] = 30
+        s.world.fireDays[5] = 2
+        s.world.material[5] = 11
+        s.site(5)
+        val expected = state {
+            world.mined[5] = 30
+            world.fireDays[5] = 2
+            world.material[5] = 11
+            site(5)
+        }
+        s.ok(Command.UndoPaint)
+        assertEquals(stateHash(expected), stateHash(s))
     }
 }

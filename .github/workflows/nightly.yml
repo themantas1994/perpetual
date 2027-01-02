@@ -1,4 +1,4 @@
-# Long runs of 20 worlds (spec 12.4), every night and by hand
+# Long runs (spec 12.4), every night and by hand: 20 worlds of 500 years, and 10 of the usual size for 200 years without people
 name: nightly
 
 on:
@@ -27,6 +27,7 @@ jobs:
           set -o pipefail
           mkdir -p tools/out
           ./gradlew --quiet :tools:run --args="soak --years 500 --seeds 1..20 --side 128" | tee tools/out/soak.txt
+          ./gradlew --quiet :tools:run --args="soak --years 200 --seeds 1..10 --side 192" | tee tools/out/nature.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

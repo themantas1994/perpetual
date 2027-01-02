@@ -8,6 +8,8 @@ import game.perpetual.app.logging.DebugSource
 import game.perpetual.app.logging.DeviceInfo
 import game.perpetual.app.logging.KeptText
 import game.perpetual.app.logging.PhoneState
+import game.perpetual.app.screens.newworld.GeneratingWorldMaker
+import game.perpetual.app.screens.newworld.WorldMaker
 import game.perpetual.app.session.AndroidHeatSensor
 import game.perpetual.app.session.ThreadedSimSession
 import game.perpetual.app.settings.DataStoreSettings
@@ -47,6 +49,8 @@ class AppContainer(private val app: Context) {
 
     /** The caller closes it. */
     fun openSession(tree: TechTree) = ThreadedSimSession(::newSimulation, worlds, tree, settings, AndroidHeatSensor(app), log = log)
+
+    fun worldMaker(tree: TechTree): WorldMaker = GeneratingWorldMaker(tree, log)
 
     fun keepSpeedTest(report: String) = KeptText.lastSpeedTest(app).keep(report)
 
