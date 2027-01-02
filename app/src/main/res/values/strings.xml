@@ -1028,4 +1028,352 @@
         <item quantity="other">%1$d days</item>
     </plurals>
     <!-- ==== End of Inspector ==== -->
+
+    <!-- ==== Chronicle sentences ==== -->
+    <!-- Stands where an event has no name for a person. It may start a sentence, which capitalises it -->
+    <string name="event_someone">someone</string>
+    <!-- Stands where an event names no knowledge or species -->
+    <string name="event_something">something</string>
+    <!-- A child is born. %1$s: the child -->
+    <string name="event_birth">%1$s was born.</string>
+    <!-- A death. %1$s: who; %2$s: one of the causes below -->
+    <string name="event_death">%1$s died %2$s.</string>
+    <string name="event_death_plain">%1$s died.</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_hunger">of hunger</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_thirst">of thirst</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_cold">of cold</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_heat">of heat</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_poison">of poison</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_suffocation">for lack of air</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_disease">of disease</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_accident">in an accident</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_violence">by violence</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_childbirth">in childbirth</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_age">of old age</string>
+    <!-- Cause of a death, ends a sentence -->
+    <string name="event_cause_god">by your hand</string>
+    <!-- %1$s: the child; %2$s: the first name of the soul -->
+    <string name="event_rebirth">%1$s was born with the soul of %2$s.</string>
+    <string name="event_rebirth_plain">%1$s was born again.</string>
+    <string name="event_injury">%1$s was hurt.</string>
+    <string name="event_injury_accident">%1$s was hurt in an accident.</string>
+    <!-- %2$s: another person -->
+    <string name="event_injury_by">%1$s was hurt by %2$s.</string>
+    <!-- %2$s: the name of an animal species -->
+    <string name="event_injury_animal">%1$s was attacked by a %2$s.</string>
+    <!-- %2$s: a node of the tech tree -->
+    <string name="event_discovery">%1$s discovered %2$s.</string>
+    <!-- %1$s: the pupil; %3$s: the teacher -->
+    <string name="event_lesson">%1$s learned %2$s from %3$s.</string>
+    <!-- Learned from a record or by watching -->
+    <string name="event_lesson_alone">%1$s learned %2$s.</string>
+    <!-- The player gave a node -->
+    <string name="event_gift">%1$s was given the knowledge of %2$s.</string>
+    <!-- %2$s: a phenomenon -->
+    <string name="event_first_sight">%1$s saw %2$s for the first time.</string>
+    <string name="event_journey">%1$s made a long journey.</string>
+    <!-- A mission to space -->
+    <string name="event_journey_voyage">%1$s came back from a voyage.</string>
+    <string name="event_disaster">A disaster struck.</string>
+    <string name="event_disaster_storm">A great storm broke out.</string>
+    <string name="event_disaster_drought">A drought set in across the world.</string>
+    <string name="event_disaster_flood">The water rose and flooded the land.</string>
+    <string name="event_disaster_fire">Fire broke out.</string>
+    <string name="event_disaster_disease">A sickness struck.</string>
+    <string name="event_disaster_calm">Calm came over the land.</string>
+    <string name="event_partnered">%1$s and %2$s became partners.</string>
+    <string name="event_record_lost">A record of %1$s was destroyed.</string>
+    <string name="event_knowledge_lost">The knowledge of %1$s was lost.</string>
+    <string name="event_knowledge_dormant">%1$s is now known only to waiting souls and records.</string>
+    <!-- %2$s: the name of a settlement, or the words below -->
+    <string name="event_founded">%1$s founded %2$s.</string>
+    <string name="event_a_settlement">a settlement</string>
+    <!-- %1$s: the name of a settlement, or the words above -->
+    <string name="event_ended">The people left %1$s, and it is no more.</string>
+    <!-- %1$s: the name of the disease; %2$s: a settlement -->
+    <string name="event_epidemic">%1$s broke out in %2$s.</string>
+    <string name="event_a_sickness">a sickness</string>
+    <!-- %1$s: the name of a plant or animal species -->
+    <string name="event_extinction">The last %1$s died out.</string>
+    <string name="event_world_empty">Nobody is left alive.</string>
+
+    <!-- ==== Memories ==== -->
+    <!-- Memories speak as the person who has them -->
+    <string name="memory_birth">My child %1$s was born.</string>
+    <string name="memory_birth_plain">A child of mine was born.</string>
+    <!-- A witnessed death. %2$s: a cause of death -->
+    <string name="memory_death">I saw %1$s die %2$s.</string>
+    <string name="memory_death_plain">I saw %1$s die.</string>
+    <string name="memory_death_partner">My partner %1$s died %2$s.</string>
+    <string name="memory_death_child">My child %1$s died %2$s.</string>
+    <string name="memory_death_parent">My parent %1$s died %2$s.</string>
+    <string name="memory_death_friend">My friend %1$s died %2$s.</string>
+    <string name="memory_death_rival">My rival %1$s died %2$s.</string>
+    <string name="memory_rebirth">I was born again.</string>
+    <string name="memory_injury">I was hurt.</string>
+    <string name="memory_injury_accident">I was hurt in an accident.</string>
+    <string name="memory_injury_by">I was hurt by %1$s.</string>
+    <string name="memory_injury_animal">I was attacked by a %1$s.</string>
+    <string name="memory_discovery">I discovered %1$s.</string>
+    <!-- Said by the pupil and by the teacher alike -->
+    <string name="memory_lesson">A lesson in %1$s with %2$s.</string>
+    <string name="memory_lesson_alone">I learned %1$s.</string>
+    <string name="memory_gift">The knowledge of %1$s came to me from nowhere.</string>
+    <string name="memory_first_sight">I saw %1$s for the first time.</string>
+    <string name="memory_journey">I made a long journey.</string>
+    <string name="memory_journey_voyage">I came back from a voyage.</string>
+    <string name="memory_disaster">I lived through a disaster.</string>
+    <string name="memory_disaster_storm">I lived through a great storm.</string>
+    <string name="memory_disaster_drought">I lived through a drought.</string>
+    <string name="memory_disaster_flood">I lived through a flood.</string>
+    <string name="memory_disaster_fire">I lived through a fire.</string>
+    <string name="memory_disaster_disease">I lived through a time of sickness.</string>
+    <string name="memory_disaster_calm">I saw the land grow calm.</string>
+    <string name="memory_partnered">%1$s and I became partners.</string>
+    <string name="memory_record_lost">I was there when a record of %1$s was destroyed.</string>
+    <string name="memory_knowledge_lost">I was there when the knowledge of %1$s was lost.</string>
+
+    <!-- ==== Chronicle ==== -->
+    <string name="chronicle_empty">Nothing has happened yet.</string>
+    <!-- Heading of a year -->
+    <string name="chronicle_year">Year %1$d</string>
+    <!-- Births in a year -->
+    <plurals name="chronicle_births">
+        <item quantity="one">%1$d birth</item>
+        <item quantity="other">%1$d births</item>
+    </plurals>
+    <!-- Deaths in a year -->
+    <plurals name="chronicle_deaths">
+        <item quantity="one">%1$d death</item>
+        <item quantity="other">%1$d deaths</item>
+    </plurals>
+    <!-- Births and deaths of a year -->
+    <string name="chronicle_totals">%1$s, %2$s</string>
+    <!-- An entry about someone who is followed -->
+    <string name="chronicle_followed">★ %1$s</string>
+    <!-- Filters of the chronicle -->
+    <string name="chronicle_filter_all">Everything</string>
+    <string name="chronicle_filter_firsts">Firsts</string>
+    <string name="chronicle_filter_pinned_deaths">Deaths of followed</string>
+    <string name="chronicle_filter_disasters">Disasters</string>
+    <string name="chronicle_filter_losses">Losses</string>
+    <string name="chronicle_filter_perpetuals">Perpetuals</string>
+
+    <!-- ==== People and Perpetuals ==== -->
+    <string name="people_search">Search by name</string>
+    <string name="people_sort">Sort by</string>
+    <string name="people_show">Show</string>
+    <string name="people_sort_name">Name</string>
+    <string name="people_sort_age">Age</string>
+    <string name="people_sort_skill">Skill</string>
+    <string name="people_sort_nodes">Knowledge</string>
+    <string name="people_filter_all">Everyone</string>
+    <string name="people_filter_perpetual">Perpetuals</string>
+    <string name="people_filter_pinned">Followed</string>
+    <string name="people_filter_sick">Sick</string>
+    <string name="people_waiting">Waiting souls</string>
+    <string name="people_none">There is nobody yet.</string>
+    <string name="people_none_found">Nobody matches.</string>
+    <!-- Between the facts under a name -->
+    <string name="people_separator">" · "</string>
+    <!-- Age -->
+    <plurals name="people_years">
+        <item quantity="one">%1$d year old</item>
+        <item quantity="other">%1$d years old</item>
+    </plurals>
+    <!-- How many nodes of the tech tree -->
+    <plurals name="people_nodes">
+        <item quantity="one">knows %1$d thing</item>
+        <item quantity="other">knows %1$d things</item>
+    </plurals>
+    <!-- Mean skill, 0 to 100 -->
+    <string name="people_skill">skill %1$d</string>
+    <string name="people_perpetual_mark">∞ Perpetual</string>
+    <string name="people_sick_mark">sick</string>
+    <!-- What a screen reader says for the empty star -->
+    <string name="people_follow">Follow %1$s</string>
+    <!-- What a screen reader says for the filled star -->
+    <string name="people_unfollow">Stop following %1$s</string>
+    <string name="people_star_off">☆</string>
+    <string name="people_star_on">★</string>
+    <string name="people_pins_full">You already follow 20 living people. Stop following one first.</string>
+    <string name="people_remove_soul">Remove soul</string>
+    <string name="people_remove_soul_label">Remove the soul of %1$s</string>
+    <string name="people_remove_soul_ask">Remove the soul of %1$s? It will never be born again, and what only it knows is lost.</string>
+    <string name="perpetuals_title">Perpetuals</string>
+    <string name="perpetuals_search">Search by any name</string>
+    <string name="perpetuals_none">There is no Perpetual.</string>
+    <string name="perpetuals_on_the_way">not yet born</string>
+    <string name="perpetuals_waiting">waiting since year %1$d</string>
+    <!-- The names of earlier lives -->
+    <string name="perpetuals_former">once %1$s</string>
+    <!-- How many lives the soul has had -->
+    <plurals name="perpetuals_lives">
+        <item quantity="one">%1$d life</item>
+        <item quantity="other">%1$d lives</item>
+    </plurals>
+
+    <!-- ==== Tech tree ==== -->
+    <string name="tree_title">Knowledge</string>
+    <string name="tree_search">Search</string>
+    <string name="tree_none_found">Nothing matches.</string>
+    <!-- Era: how many of its nodes anyone has, of how many -->
+    <string name="tree_era_line">%1$s %2$d/%3$d</string>
+    <string name="tree_era_open">%1$s ▾</string>
+    <string name="tree_era_closed">%1$s ▸</string>
+    <string name="tree_open">open</string>
+    <string name="tree_closed">closed</string>
+    <!-- A node that somebody knows -->
+    <string name="tree_mark_living">● %1$s</string>
+    <!-- A node only souls and records hold -->
+    <string name="tree_mark_remembered">◌ %1$s</string>
+    <!-- A node nobody has -->
+    <string name="tree_mark_nobody">○ %1$s</string>
+    <!-- Who knows a node -->
+    <plurals name="tree_holders">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <!-- After the first names of those who know it -->
+    <plurals name="tree_more">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
+    <string name="tree_remembered">remembered only</string>
+    <string name="tree_nobody">nobody</string>
+    <string name="tree_first_by">First: %1$s, year %2$d</string>
+    <string name="tree_first_year">First known in year %1$d</string>
+    <string name="tree_earlier">Earlier knowledge</string>
+    <string name="tree_one_of">One of these:</string>
+    <string name="tree_experience">Experience</string>
+    <string name="tree_needs">Within reach</string>
+    <string name="tree_gives">Gives</string>
+    <string name="tree_improves">Makes better</string>
+    <string name="tree_known_by">Who knows it</string>
+    <string name="tree_give">Give to %1$s</string>
+    <string name="tree_forget">Make %1$s forget it</string>
+    <!-- The person meets it -->
+    <string name="tree_met">✓ %1$s</string>
+    <!-- The person does not meet it -->
+    <string name="tree_unmet">✗ %1$s</string>
+    <string name="tree_met_label">met</string>
+    <string name="tree_unmet_label">not met</string>
+    <!-- The youngest age that can discover, learn or use a node -->
+    <plurals name="tree_age">
+        <item quantity="one">At least %1$d year old</item>
+        <item quantity="other">At least %1$d years old</item>
+    </plurals>
+    <string name="tree_or">" or "</string>
+    <string name="tree_and">" and "</string>
+    <string name="tree_near">Present near %1$s</string>
+    <string name="tree_not_near">Not present near %1$s</string>
+    <string name="tree_no_settlement">There is no settlement yet</string>
+    <!-- %1$s: a phenomenon -->
+    <string name="tree_seen">Has seen %1$s</string>
+    <!-- %1$s: an action or instinct -->
+    <string name="tree_did">Days of “%1$s”: at least %2$d</string>
+    <string name="tree_seen_material">Has seen land with %1$s</string>
+    <string name="tree_handled_material">Has handled land with %1$s</string>
+    <string name="tree_at_least">%1$s %2$d or more</string>
+    <string name="tree_seen_deposit">Has seen %1$s in the ground, richness %2$d or more</string>
+    <string name="tree_handled_deposit">Has handled %1$s, richness %2$d or more</string>
+    <string name="tree_counter_group_years">Years lived among others: at least %1$d</string>
+    <string name="tree_counter_births">Births attended: at least %1$d</string>
+    <string name="tree_counter_stores">Months with food stored: at least %1$d</string>
+    <string name="tree_counter_deaths">Deaths seen: at least %1$d</string>
+    <string name="tree_counter_strangers">Strangers met: at least %1$d</string>
+    <string name="tree_counter_debts">Months owing food: at least %1$d</string>
+    <string name="tree_counter_land_disputes">Disputes over land: at least %1$d</string>
+    <string name="tree_counter_disputes">Disputes seen: at least %1$d</string>
+    <string name="tree_counter_pupils">Lessons given: at least %1$d</string>
+    <string name="tree_counter_crowded">Years lived in a crowd: at least %1$d</string>
+    <!-- An instinct -->
+    <string name="tree_instinct_eat">eat</string>
+    <string name="tree_instinct_drink">drink</string>
+    <string name="tree_instinct_sleep">sleep</string>
+    <string name="tree_instinct_move">move</string>
+    <string name="tree_instinct_shelter">take shelter</string>
+    <string name="tree_instinct_flee">flee</string>
+    <string name="tree_instinct_fight">fight</string>
+    <string name="tree_instinct_mate">mate</string>
+    <string name="tree_instinct_care">care for young</string>
+    <string name="tree_instinct_call">call out</string>
+    <string name="tree_instinct_imitate">imitate</string>
+    <!-- An era -->
+    <string name="tree_era_stone">Stone</string>
+    <string name="tree_era_farming">Farming</string>
+    <string name="tree_era_early_metal">Early metal</string>
+    <string name="tree_era_iron">Iron and classical</string>
+    <string name="tree_era_medieval">Medieval</string>
+    <string name="tree_era_early_modern">Early modern</string>
+    <string name="tree_era_industrial">Industrial</string>
+    <string name="tree_era_electric">Electric</string>
+    <string name="tree_era_modern">Modern</string>
+    <string name="tree_era_frontier">Frontier</string>
+    <!-- What a node needs within reach -->
+    <string name="tree_tag_fire">fire</string>
+    <string name="tree_tag_hot_fire">hot fire</string>
+    <string name="tree_tag_coal">coal</string>
+    <string name="tree_tag_oil">oil</string>
+    <string name="tree_tag_stone">stone</string>
+    <string name="tree_tag_sharp_stone">sharp stone</string>
+    <string name="tree_tag_clay">clay</string>
+    <string name="tree_tag_sand">sand</string>
+    <string name="tree_tag_soil">soil</string>
+    <string name="tree_tag_copper">copper</string>
+    <string name="tree_tag_tin">tin</string>
+    <string name="tree_tag_lead">lead</string>
+    <string name="tree_tag_precious_metal">gold or silver</string>
+    <string name="tree_tag_iron">iron</string>
+    <string name="tree_tag_lodestone">lodestone</string>
+    <string name="tree_tag_sulfur">sulphur</string>
+    <string name="tree_tag_saltpetre">saltpetre</string>
+    <string name="tree_tag_bauxite">bauxite</string>
+    <string name="tree_tag_uranium">uranium</string>
+    <string name="tree_tag_water">water</string>
+    <string name="tree_tag_fresh_water">fresh water</string>
+    <string name="tree_tag_salt_water">salt water</string>
+    <string name="tree_tag_fish_water">water with fish</string>
+    <string name="tree_tag_river">a river</string>
+    <string name="tree_tag_wood">wood</string>
+    <string name="tree_tag_fibre">fibre</string>
+    <string name="tree_tag_edible">food plants</string>
+    <string name="tree_tag_sap">sap</string>
+    <string name="tree_tag_animal">animals</string>
+    <string name="tree_tag_big_animal">big animals</string>
+    <string name="tree_tag_tame_animal">tame animals</string>
+    <string name="tree_tag_power">power</string>
+
+    <!-- ==== Tools: people and events ==== -->
+    <!-- The tool that places people -->
+    <string name="tool_people">People</string>
+    <!-- The tool that brings disasters -->
+    <string name="tool_events">Events</string>
+    <string name="tool_woman">Woman</string>
+    <string name="tool_man">Man</string>
+    <string name="tool_age">Age</string>
+    <string name="tool_perpetual">Perpetual</string>
+    <string name="tool_place_hint">Tap the map to place them.</string>
+    <string name="tool_storm">Storm</string>
+    <string name="tool_drought">Drought</string>
+    <string name="tool_flood">Flood</string>
+    <string name="tool_fire">Fire</string>
+    <string name="tool_disease">Disease</string>
+    <string name="tool_calm">Calm</string>
+    <string name="tool_radius">Radius</string>
+    <string name="tool_event_hint">Tap the map where it should happen.</string>
+    <string name="tool_world_wide">A drought covers the whole world, so there is no radius.</string>
+    <string name="tool_start_drought">Start the drought</string>
+    <string name="tool_drought_ask">Start a drought across the whole world for 120 days?</string>
 </resources>
