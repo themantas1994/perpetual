@@ -1404,7 +1404,7 @@
     <string name="tour_tap">Tap a person. Zoom in if they are hard to find.</string>
     <string name="tour_time">Start time with the buttons under the map.</string>
     <string name="tour_water">Paint some water: choose Paint, then Water, pick a water, and draw on the map.</string>
-    <string name="tour_air">Open ☰, then World laws. Lower the oxygen and watch the line under it change.</string>
+    <string name="tour_air">Open ☰, then World laws. Lower the oxygen, watch the line under it change, and come back to the map.</string>
     <string name="tour_air_back">Now put the oxygen back where it was.</string>
     <string name="tour_pin">Open ☰, then Perpetuals, and tap the star beside one of the two to follow them.</string>
     <string name="tour_skip">Skip this step</string>
