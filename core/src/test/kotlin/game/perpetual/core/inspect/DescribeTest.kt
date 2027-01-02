@@ -192,29 +192,36 @@ class DescribeTest {
 
         val view = s.look(t)
 
-        assertEquals(listOf(Row.Value("person", "Person $second"), Row.Value("person", "Person $third")), view.section("people"))
+        assertEquals(
+            listOf(Row.Link("person", Ref.Human(second), "Person $second"), Row.Link("person", Ref.Human(third), "Person $third")),
+            view.section("people"),
+        )
+        // Who stands there comes first, so that a crowded tile shows them at the top (spec 10.6)
+        assertEquals("people", view.keys().first())
         assertEquals(
             listOf(
-                Row.Value("record", s.tree.nodes[0].name),
+                Row.Value("record", "node:${s.tree.nodes[0].id}"),
                 Row.Value("writtenOn", "clay"),
                 Row.Bar("condition", 80f, 100f),
+                Row.Link("openRecord", Ref.Record(s.records[0].id)),
             ),
             view.section("records"),
         )
     }
 
     @Test
-    fun `anything but a tile on the map is gone`() {
+    fun `an unknown id is gone, for every kind`() {
         val s = makeState()
-        val id = s.makeHuman()
+        s.makeHuman()
         val refs = listOf(
             Ref.Tile(-1),
             Ref.Tile(s.world.tiles),
-            Ref.Human(id),
-            Ref.Animal(1),
-            Ref.Settlement(1),
-            Ref.Record(1),
-            Ref.Soul(1),
+            Ref.Human(999),
+            Ref.Human(-1),
+            Ref.Animal(999),
+            Ref.Settlement(999),
+            Ref.Record(999),
+            Ref.Soul(999),
         )
         for (ref in refs) {
             val view = describe(s, ref)
