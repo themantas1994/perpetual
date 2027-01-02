@@ -19,11 +19,16 @@ The layout follows [Keep a Changelog](https://keepachangelog.com/).
   animals, settlements, records, sites, water and ground, heals and ends lives and gives knowledge.
 - The chronicle, the list of people with search and a star to follow them, and the tech tree with what each node asks for and who knows it.
   On a wide window the chronicle can stand beside the map.
+- Stage 4, Perpetuals: two of the founders, by default, are reborn when they die, with new parents, body and name and with all their
+  memories, knowledge, skills and languages. A list of them under the menu, searched by present and former names, opens any of them and
+  follows the living. The player can make anyone a Perpetual or take it away, place one, and remove a waiting soul. Once nobody is left
+  alive, the map says how many souls are waiting.
 - The tools People and Events: place anyone, and bring a storm, drought, flood, fire, disease or calm. The news line tells what happens.
 - Settings for the news line, for pausing on events, for the question before a life ends, and for editing tiles.
 - The map has its own art, and the app its icon.
 - A debug file and, in the speed build, the first speed test on the phone.
-- Long runs every night (`tools` soak), which name the species that died out and count the people, and the tech tree check on every push.
+- Long runs every night (`tools` soak), which name the species that died out, count the people and tell what Perpetuals carry and how
+  large the save is, and the tech tree check on every push.
 - Repository documents: README, contributing guide, programmer's guide, issue and pull request templates, and the label set.
 
 ### Changed

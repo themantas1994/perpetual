@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,7 +52,6 @@ import game.perpetual.app.screens.world.tools.lifeTool
 import game.perpetual.app.screens.world.tools.peopleTool
 import game.perpetual.app.session.SimSession
 import game.perpetual.app.settings.SettingsStore
-import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.app.ui.Notice
 import game.perpetual.core.contracts.MapMode
 import game.perpetual.core.contracts.Ref
@@ -76,14 +74,12 @@ private const val PEOPLE = "people"
 private const val PERPETUALS = "perpetuals"
 private const val TREE = "tree?person={person}&node={node}"
 
-// What stage 3 has something behind (spec 15.3, J1 to J3). J4 adds to these
-
-/** Perpetuals come with stage 4. Until then nothing of them is shown. */
-private const val STAGE_PERPETUALS = false
+// What stage 4 has something behind (spec 15.3, J1 to J4). Later stages add to these
 
 private val stageMenu = setOf(
     WorldMenuItem.CHRONICLE,
     WorldMenuItem.PEOPLE,
+    WorldMenuItem.PERPETUALS,
     WorldMenuItem.TECH_TREE,
     WorldMenuItem.WORLD_LAWS,
     WorldMenuItem.MAP_MODES,
@@ -91,7 +87,7 @@ private val stageMenu = setOf(
     WorldMenuItem.EXPORT,
     WorldMenuItem.SETTINGS,
     WorldMenuItem.HOME,
-) + if (STAGE_PERPETUALS) setOf(WorldMenuItem.PERPETUALS) else emptySet()
+)
 private val stageSettings = setOf(
     SettingItem.AUTOSAVE,
     SettingItem.HEAT_LIMITS,
@@ -240,82 +236,80 @@ internal fun AppScreens(
 
     fun openTree(person: Int?, node: Int?) = go("tree?person=${person ?: NOBODY}&node=${node ?: NOBODY}")
 
-    CompositionLocalProvider(LocalPerpetuals provides STAGE_PERPETUALS) {
-        // Without transitions, because the map has a surface of its own that does not fade with the screen
-        NavHost(nav, HOME, modifier, enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None }) {
-            composable(HOME) {
-                HomeScreen(
-                    session,
-                    onNewWorld = { go(NEW) },
-                    onOpenWorld = ::openWorld,
-                    onSavedWorlds = { go(SAVED) },
-                    onSettings = { go(SETTINGS) },
-                    onHelp = null,
-                    onSpeedTest = onSpeedResult?.let { { go(SPEED) } },
-                    onDebugFile = onDebugFile,
-                )
-            }
-            composable(SAVED) { SavedWorldsScreen(session, ::openWorld, ::back) }
-            composable(NEW) { NewWorldScreen(session, maker, ::openWorld, ::back) }
-            composable(SETTINGS) { SettingsScreen(settings, ::back, available = stageSettings) }
-            composable(LAWS) { WorldLawsScreen(session, ::back) }
-            composable(CHRONICLE, listOf(navArgument("about") { nullable = true })) { entry ->
-                val visit = nav.visit(entry, session)
-                ChronicleScreen(
-                    session,
-                    onGoTo = { tile ->
-                        visit.lookAt(tile)
-                        backToMap()
-                    },
-                    onBack = ::back,
-                    about = refOf(entry.arguments?.getString("about")),
-                )
-            }
-            composable(PEOPLE) { entry ->
-                val visit = nav.visit(entry, session)
-                PeopleScreen(session, { open(visit, it) }, ::back, onFollow = visit::follow)
-            }
-            composable(PERPETUALS) { entry ->
-                val visit = nav.visit(entry, session)
-                PerpetualsScreen(session, { open(visit, it) }, ::back, onFollow = visit::follow)
-            }
-            composable(TREE, listOf("person", "node").map { navArgument(it) { type = NavType.IntType } }) { entry ->
-                val visit = nav.visit(entry, session)
-                fun given(name: String) = entry.arguments?.getInt(name)?.takeIf { it != NOBODY }
-                TreeScreen(session, ::back, person = given("person"), node = given("node"), onOpen = { open(visit, it) })
-            }
-            // Gone from the release, code and all; the other builds reach it only with `onSpeedResult`
-            if (BuildConfig.DEV_TOOLS) composable(SPEED) { SpeedScreen(onResult = { onSpeedResult?.invoke(it) }, onBack = ::back) }
-            composable(WORLD) { entry ->
-                val visit = viewModel { VisitModel(session) }
-                val life = rememberSaveable(saver = LifeState.Saver) { LifeState() }
-                val people = rememberSaveable(saver = PlaceState.Saver) { PlaceState() }
-                val events = rememberSaveable(saver = EventState.Saver) { EventState() }
-                WorldScreen(
-                    session,
-                    settings,
-                    slot = entry.arguments?.getString("slot").orEmpty(),
-                    onHome = { nav.popBackStack(HOME, inclusive = false) },
-                    onMenu = { item ->
-                        when (item) {
-                            WorldMenuItem.CHRONICLE -> go("chronicle")
-                            WorldMenuItem.PEOPLE -> go(PEOPLE)
-                            WorldMenuItem.PERPETUALS -> go(PERPETUALS)
-                            WorldMenuItem.TECH_TREE -> openTree(null, null)
-                            WorldMenuItem.WORLD_LAWS -> go(LAWS)
-                            WorldMenuItem.SETTINGS -> go(SETTINGS)
-                            WorldMenuItem.DEBUG_FILE -> onDebugFile?.invoke()
-                            else -> Unit
-                        }
-                    },
-                    menu = if (onDebugFile == null) stageMenu else stageMenu + WorldMenuItem.DEBUG_FILE,
-                    extraTools = remember(life, people, events) { listOf(lifeTool(life), peopleTool(people), eventsTool(events)) },
-                    camera = visit.camera,
-                    follower = visit.follower,
-                    onTree = ::openTree,
-                    onChronicle = { about -> go("chronicle?about=${about.key()}") },
-                )
-            }
+    // Without transitions, because the map has a surface of its own that does not fade with the screen
+    NavHost(nav, HOME, modifier, enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None }) {
+        composable(HOME) {
+            HomeScreen(
+                session,
+                onNewWorld = { go(NEW) },
+                onOpenWorld = ::openWorld,
+                onSavedWorlds = { go(SAVED) },
+                onSettings = { go(SETTINGS) },
+                onHelp = null,
+                onSpeedTest = onSpeedResult?.let { { go(SPEED) } },
+                onDebugFile = onDebugFile,
+            )
+        }
+        composable(SAVED) { SavedWorldsScreen(session, ::openWorld, ::back) }
+        composable(NEW) { NewWorldScreen(session, maker, ::openWorld, ::back) }
+        composable(SETTINGS) { SettingsScreen(settings, ::back, available = stageSettings) }
+        composable(LAWS) { WorldLawsScreen(session, ::back) }
+        composable(CHRONICLE, listOf(navArgument("about") { nullable = true })) { entry ->
+            val visit = nav.visit(entry, session)
+            ChronicleScreen(
+                session,
+                onGoTo = { tile ->
+                    visit.lookAt(tile)
+                    backToMap()
+                },
+                onBack = ::back,
+                about = refOf(entry.arguments?.getString("about")),
+            )
+        }
+        composable(PEOPLE) { entry ->
+            val visit = nav.visit(entry, session)
+            PeopleScreen(session, { open(visit, it) }, ::back, onFollow = visit::follow)
+        }
+        composable(PERPETUALS) { entry ->
+            val visit = nav.visit(entry, session)
+            PerpetualsScreen(session, { open(visit, it) }, ::back, onFollow = visit::follow)
+        }
+        composable(TREE, listOf("person", "node").map { navArgument(it) { type = NavType.IntType } }) { entry ->
+            val visit = nav.visit(entry, session)
+            fun given(name: String) = entry.arguments?.getInt(name)?.takeIf { it != NOBODY }
+            TreeScreen(session, ::back, person = given("person"), node = given("node"), onOpen = { open(visit, it) })
+        }
+        // Gone from the release, code and all; the other builds reach it only with `onSpeedResult`
+        if (BuildConfig.DEV_TOOLS) composable(SPEED) { SpeedScreen(onResult = { onSpeedResult?.invoke(it) }, onBack = ::back) }
+        composable(WORLD) { entry ->
+            val visit = viewModel { VisitModel(session) }
+            val life = rememberSaveable(saver = LifeState.Saver) { LifeState() }
+            val people = rememberSaveable(saver = PlaceState.Saver) { PlaceState() }
+            val events = rememberSaveable(saver = EventState.Saver) { EventState() }
+            WorldScreen(
+                session,
+                settings,
+                slot = entry.arguments?.getString("slot").orEmpty(),
+                onHome = { nav.popBackStack(HOME, inclusive = false) },
+                onMenu = { item ->
+                    when (item) {
+                        WorldMenuItem.CHRONICLE -> go("chronicle")
+                        WorldMenuItem.PEOPLE -> go(PEOPLE)
+                        WorldMenuItem.PERPETUALS -> go(PERPETUALS)
+                        WorldMenuItem.TECH_TREE -> openTree(null, null)
+                        WorldMenuItem.WORLD_LAWS -> go(LAWS)
+                        WorldMenuItem.SETTINGS -> go(SETTINGS)
+                        WorldMenuItem.DEBUG_FILE -> onDebugFile?.invoke()
+                        else -> Unit
+                    }
+                },
+                menu = if (onDebugFile == null) stageMenu else stageMenu + WorldMenuItem.DEBUG_FILE,
+                extraTools = remember(life, people, events) { listOf(lifeTool(life), peopleTool(people), eventsTool(events)) },
+                camera = visit.camera,
+                follower = visit.follower,
+                onTree = ::openTree,
+                onChronicle = { about -> go("chronicle?about=${about.key()}") },
+            )
         }
     }
     LaunchedEffect(Unit) { if (newProcess()) nav.popBackStack(HOME, inclusive = false) }

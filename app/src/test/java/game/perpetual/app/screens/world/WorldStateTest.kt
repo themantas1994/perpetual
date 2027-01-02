@@ -45,11 +45,17 @@ class WorldStateTest {
         val s = Snapshot(4)
         s.tick = 800
         s.ticksPerSecond = 18f
-        s.stats = WorldStats(4102, 0, 2, 0, 11_300, 0, 0)
+        s.stats = WorldStats(4102, 0, 2, 3, 11_300, 0, 0)
         val news = SimEvent(1, EventKind.WORLD_EMPTY)
         s.news = listOf(SimEvent(0, EventKind.EXTINCTION), news)
-        assertEquals(Hud(800, 4102, 2, 11_300, 18f, news), hudOf(s))
+        assertEquals(Hud(800, 4102, 2, 3, 11_300, 18f, news), hudOf(s))
         assertNull(hudOf(null))
+    }
+
+    @Test
+    fun `waiting souls are told of once nobody is left alive`() {
+        fun told(people: Int, waiting: Int) = Hud(0, people, 0, waiting, 0, 0f, null).soulsLeftWaiting
+        assertEquals(listOf(0, 0, 2), listOf(told(people = 1, waiting = 2), told(people = 0, waiting = 0), told(people = 0, waiting = 2)))
     }
 
     @Test

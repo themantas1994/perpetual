@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -79,7 +80,6 @@ import game.perpetual.app.session.SimSession
 import game.perpetual.app.session.Speed
 import game.perpetual.app.settings.SettingsStore
 import game.perpetual.app.ui.CommandSender
-import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.app.ui.MessageBar
 import game.perpetual.app.ui.Notice
 import game.perpetual.app.ui.RadioRow
@@ -314,9 +314,7 @@ fun WorldScreen(
                             Text(stringResource(R.string.world_date, yearOf(h.tick), season))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Stat(R.string.world_stat_people, R.string.world_stat_people_label, h.people)
-                                if (LocalPerpetuals.current) {
-                                    Stat(R.string.world_stat_perpetuals, R.string.world_stat_perpetuals_label, h.perpetuals)
-                                }
+                                Stat(R.string.world_stat_perpetuals, R.string.world_stat_perpetuals_label, h.perpetuals)
                                 Stat(R.string.world_stat_animals, R.string.world_stat_animals_label, h.animals)
                             }
                         }
@@ -364,6 +362,9 @@ fun WorldScreen(
                     Column(Modifier.align(Alignment.TopCenter)) {
                         ToolBanner(tool.mapTool(extraTools))
                         if (status.heat == Heat.SEVERE) Banner(stringResource(R.string.world_heat_notice))
+                        hud?.soulsLeftWaiting?.takeIf { it > 0 }?.let {
+                            Banner(pluralStringResource(R.plurals.world_souls_waiting, it, it))
+                        }
                         MessageBar(sender)
                         FollowSign(session, follower)
                     }
