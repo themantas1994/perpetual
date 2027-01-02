@@ -92,49 +92,11 @@ internal class Day {
     /** The tiles of channels, which are not in the tag for fresh water. */
     private var channels = IntArray(0)
     private var channelCount = 0
+
+    /** By tile: whether a channel is within 5 tiles. */
     private var byChannel = BooleanArray(0)
 
-    private var grounds = BooleanArray(0)
-    private var groundKnown = BooleanArray(0)
-
-    /** By group: the home that its ground was looked at for, and the water of the map then. */
-    private var groundHome = IntArray(0)
-    private var water = ByteArray(0)
-    private var bridges = 0
-    private val groundQueue = IntArray(ACROSS * ACROSS)
-
-    /** Whether [tile] is within 5 tiles of the home of [group] and joined to it by a way on foot that stays within 5. */
-    fun isOnHomeGround(s: SimState, group: Int, tile: TileIndex): Boolean {
-        val home = town(group).home
-        if (distance(side, tile, home) > BehaviourRates.HOME_RANGE) return false
-        if (!groundKnown[group]) walkHome(s, group, home)
-        return grounds[group * ACROSS * ACROSS + placeOf(home, tile)]
-    }
-
-    private fun placeOf(home: TileIndex, t: TileIndex): Int =
-        (t / side - home / side + BehaviourRates.HOME_RANGE) * ACROSS + t % side - home % side + BehaviourRates.HOME_RANGE
-
-    private fun walkHome(s: SimState, group: Int, home: TileIndex) {
-        groundKnown[group] = true
-        groundHome[group] = home
-        val first = group * ACROSS * ACROSS
-        grounds.fill(false, first, first + ACROSS * ACROSS)
-        grounds[first + placeOf(home, home)] = true
-        groundQueue[0] = home
-        var next = 0
-        var met = 1
-        while (next < met) {
-            val here = groundQueue[next++]
-            forTilesNear(side, here, 1) { t ->
-                if (distance(side, t, home) <= BehaviourRates.HOME_RANGE && !grounds[first + placeOf(home, t)] &&
-                    isStepOnFoot(s, here, t)
-                ) {
-                    grounds[first + placeOf(home, t)] = true
-                    groundQueue[met++] = t
-                }
-            }
-        }
-    }
+    private val homeSides = HomeSides()
 
     fun isOf(s: SimState): Boolean = tick == s.tick && state.get() === s
 
@@ -162,23 +124,20 @@ internal class Day {
         dangers.read(s, blocks)
         readPatients(s)
         for (y in 0 until side) warmth[y] = effectiveWarmth(s, y * side)
+        homeSides.beginDay(s, groups)
+        readChannels(s)
+    }
+
+    /** Marks the tiles within 5 of a channel. */
+    private fun readChannels(s: SimState) {
         val hadChannels = channelCount > 0
         channelCount = 0
         val channel = SiteType.CHANNEL.ordinal.toByte()
-        val bridge = SiteType.BRIDGE.ordinal.toByte()
-        var sameLand = water.size == s.world.tiles
-        if (!sameLand) water = ByteArray(s.world.tiles)
         for (t in 0 until s.world.tiles) {
-            val dry: Byte = if (s.world.water[t].toInt() == 0 || s.world.siteType[t] == bridge) 1 else 0
-            if (water[t] != dry) {
-                water[t] = dry
-                sameLand = false
-            }
             if (s.world.siteType[t] != channel) continue
             if (channelCount == channels.size) channels = channels.copyOf(maxOf(64, 2 * channelCount))
             channels[channelCount++] = t
         }
-        if (!sameLand) groundKnown.fill(false)
         if (byChannel.size != s.world.tiles) {
             byChannel = BooleanArray(s.world.tiles)
         } else if (hadChannels) {
@@ -225,9 +184,6 @@ internal class Day {
             machineFactors = FloatArray(room)
             homeTags = IntArray(room * REACHES)
             homeTagsKnown = BooleanArray(room * REACHES)
-            grounds = BooleanArray(room * ACROSS * ACROSS)
-            groundKnown = BooleanArray(room)
-            groundHome = IntArray(room) { -1 }
         }
     }
 
@@ -250,7 +206,6 @@ internal class Day {
         lowestHealth.fill(FULL, 0, groups)
         known.fill(0L, 0, groups * KNOWN_WORDS)
         homeTagsKnown.fill(false, 0, groups * REACHES)
-        for (g in 0 until groups) if (groundHome[g] != town(g).home) groundKnown[g] = false
     }
 
     /** Everyone alive goes into the lists of their mother and their settlement. */
@@ -331,6 +286,9 @@ internal class Day {
 
     /** Whether a channel is within 5 tiles. */
     fun hasChannelNear(tile: TileIndex): Boolean = channelCount > 0 && byChannel[tile]
+
+    /** Whether [tile] is at the home of [group]: within 5 tiles of it and on its side of the water. */
+    fun isOnHomeGround(s: SimState, group: Int, tile: TileIndex): Boolean = homeSides.isOnSide(s, group, town(group).home, tile)
 
     /** The home tile of this person's settlement if they are within 5 tiles of it, which counts as being there (spec 5.5), else -1. */
     fun homeNear(s: SimState, slot: Int): TileIndex {
@@ -415,7 +373,6 @@ internal class Day {
         const val FULL = 100f
         const val REACHES = 5
         const val SPREAD = -0x61c88647
-        const val ACROSS = 2 * BehaviourRates.HOME_RANGE + 1
 
         fun reachKind(reach: Int): Int = when (reach) {
             BehaviourRates.REACH_ON_FOOT -> 0

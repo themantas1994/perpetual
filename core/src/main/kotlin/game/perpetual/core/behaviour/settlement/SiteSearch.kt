@@ -21,7 +21,11 @@ internal class SiteSearch(private val walker: Walker) {
     private var isQueued = BooleanArray(0)
     private var search = 0
     private val ground = HomeGround()
-    private val near = HomeGround()
+    private val around = HomeGround()
+
+    /** By tile: the number of the last search that got there in few enough steps. The tiles of that walk in the order they were met. */
+    private var counted = IntArray(0)
+    private var stepQueue = IntArray(0)
 
     /** The places of a search that will do, and how good they are. */
     private val places = IntArray(MOST_PLACES)
@@ -85,9 +89,9 @@ internal class SiteSearch(private val walker: Walker) {
     /** The best place within [range] of [from] for people who are there already: by the water if there is any, else where they are. */
     fun near(s: SimState, ctx: SimContext, from: TileIndex, range: Int): TileIndex {
         var found = 0
-        near.walkAround(s, from)
+        around.walkAround(s, from)
         forTilesNear(s.world.side, from, range) { t ->
-            if (isGround(s, t) && found < MOST_PLACES && near.wasWalked(t)) {
+            if (isGround(s, t) && found < MOST_PLACES && around.wasWalked(t)) {
                 val wet = isWet(ctx, t)
                 add(s, found++, t, conditions(s, ctx, t) * if (wet) WATER_WORTH else 1f)
             }
@@ -211,9 +215,6 @@ internal class SiteSearch(private val walker: Walker) {
             }
         }
     }
-
-    private var counted = IntArray(0)
-    private var stepQueue = IntArray(0)
 
     /** Marks the tiles that somebody on foot reaches from [from] in at most so many steps. */
     private fun countSteps(s: SimState, from: TileIndex) {

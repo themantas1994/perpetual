@@ -279,9 +279,8 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
                 else -> 1f
             }
             candidates[count] = action
-            effects[count++] = facts.choiceTier[i] * (0.5f + h.skill[skills + facts.choiceNode[i]] / 100f) *
-                (1 + BehaviourRates.BETTER_GAIN * minOf(BehaviourRates.MOST_BETTER, better)) *
-                trait * tools * if (facts.choiceMachine[i]) machines else 1f
+            val skill = h.skill[skills + facts.choiceNode[i]].toInt()
+            effects[count++] = effectFrom(facts.choiceTier[i], skill, better, trait, tools, if (facts.choiceMachine[i]) machines else 1f)
         }
         return count
     }
@@ -310,17 +309,12 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         day: Day,
         ctx: SimContext,
         within: Int = 0,
-        ties: Boolean = true,
+        isTied: Boolean = day.tied[slot],
     ): Boolean {
         val g = day.groupOf[slot]
-        if (ties && day.tied[slot] && g >= 0 &&
-            distance(s.world.side, target, day.town(g).home) > BehaviourRates.HOME_RANGE + within
-        ) {
-            return false
-        }
+        if (isTied && g >= 0 && distance(s.world.side, target, day.town(g).home) > BehaviourRates.HOME_RANGE + within) return false
         // Memories are costly to look through. Whoever goes on where they were has no new reason to
-        val isHome = g >= 0 && target == day.town(g).home
-        if (!isHome && target != kept && target != s.humans.tile[slot] && journeys.isBadPlace(s, slot, target)) return false
+        if (target != kept && target != s.humans.tile[slot] && journeys.isBadPlace(s, slot, target)) return false
         return walker.canReach(s, slot, target, ctx, within)
     }
 
@@ -368,24 +362,16 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         }
         if (target < 0) return false
         val within = if (purpose == Purpose.FOOD) BehaviourRates.FORAGE_RANGE else 0
-        val drives = drives(s, slot, purpose)
-        val ties = !drives || purpose != Purpose.WATER
-        if (purpose != Purpose.SAFETY && !isGoodTarget(s, slot, target, if (drives) target else kept, day, ctx, within, ties)) return false
+        // No child at home holds back a parched mother who goes to water (spec 4.5)
+        val isTied = day.tied[slot] && !(purpose == Purpose.WATER && needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST)
+        if (purpose != Purpose.SAFETY && !isGoodTarget(s, slot, target, kept, day, ctx, within, isTied)) return false
         return set(s, slot, purpose, -1, target)
-    }
-
-    /** Whether hunger or thirst drives them so hard that no bad memory of a place and no child at home holds them back. */
-    private fun drives(s: SimState, slot: Int, purpose: Purpose): Boolean = when (purpose) {
-        Purpose.FOOD -> needOf(s, slot, Need.HUNGER) >= BehaviourRates.PRESSING
-        Purpose.WATER -> needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST
-        else -> false
     }
 
     /** Food further off, for those who are truly hungry or belong nowhere. -1 if the last look at the map found none. */
     private fun distantFood(s: SimState, slot: Int, day: Day, ctx: SimContext): TileIndex {
         if (day.groupOf[slot] >= 0 && needOf(s, slot, Need.HUNGER) < BehaviourRates.PRESSING) return -1
-        val food = nearestSupply(s, ctx, ResourceTag.EDIBLE, s.humans.tile[slot], BehaviourRates.FOOD_SEARCH)
-        return food
+        return nearestSupply(s, ctx, ResourceTag.EDIBLE, s.humans.tile[slot], BehaviourRates.FOOD_SEARCH)
     }
 
     /** The nearest fresh water, or if there is none the nearest water of any kind. */

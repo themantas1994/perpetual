@@ -7,7 +7,8 @@ import game.perpetual.core.contracts.TileIndex
 
 /**
  * What grows or lies about that can be eaten (spec 4.3): the instinct `eat` when there is no store to eat from. In a day somebody
- * goes through up to 50 biomass within 3 tiles of where they stand, the best plants first.
+ * goes through up to 50 biomass within 3 tiles of where they stand, the best plants first. 4 biomass of every plant stays on its
+ * tile, so that it grows again.
  */
 internal class Forage {
     /** Ids of the plants with something edible, the best first, and the food that a day at 50 biomass or more gives. */
@@ -98,14 +99,9 @@ internal class Forage {
         return place(s, home, food)
     }
 
-    private fun place(s: SimState, home: TileIndex, food: TileIndex): TileIndex = ground.standFor(s, home, food).let {
-        if (it <
-            0
-        ) {
-            food
-        } else {
-            it
-        }
+    private fun place(s: SimState, home: TileIndex, food: TileIndex): TileIndex {
+        val stand = ground.standFor(s, home, food)
+        return if (stand < 0) food else stand
     }
 
     /** Whether a day of gathering here gives this person clearly more than the day costs them. */
@@ -117,14 +113,15 @@ internal class Forage {
      * dead have left lies in one place; plants are picked within 3 tiles.
      */
     fun gather(s: SimState, here: TileIndex, tile: TileIndex, output: Float, most: Float, rng: Rng): Float {
-        val grown = minOf(plantsAround(s, here), spareAround(s, here) / BehaviourRates.BIOMASS_PER_FOOD)
+        val takeable = takeableAround(s, here)
+        val grown = minOf(plantsAround(s, here), takeable)
         val carrion = carrionFood(s, tile)
         if (carrion > grown) {
             val food = minOf(most, carrion * output)
             s.world.carrion[tile] = maxOf(0, (s.world.carrion[tile].toInt() and 0xFF) - byChance(rng, food)).toByte()
             return food
         }
-        val food = minOf(most, grown * output)
+        val food = minOf(most, grown * output, takeable)
         var left = byChance(rng, food * BehaviourRates.BIOMASS_PER_FOOD)
         var from = tile
         while (left > 0 && from >= 0) {
@@ -140,26 +137,26 @@ internal class Forage {
         return food
     }
 
-    /** The biomass that can be taken within 3 tiles, as far as anyone takes it in a day. */
-    private fun spareAround(s: SimState, here: TileIndex): Float {
+    /**
+     * The most food that anyone gets from the plants within 3 tiles of [here] in a day: half of the biomass that can be taken (spec
+     * 4.3), counted only as far as anyone could take it.
+     */
+    private fun takeableAround(s: SimState, here: TileIndex): Float {
         var spare = 0
         for (i in 0 until kinds) {
             val plant = plants[i]
             forTilesNear(s.world.side, here, BehaviourRates.FORAGE_RANGE) { t ->
                 spare += maxOf(0, s.plants[t * Limits.MAX_PLANT_SPECIES + plant] - BehaviourRates.LEFT_STANDING)
-                if (spare >= ENOUGH_SPARE) return spare.toFloat()
+                if (spare >= ENOUGH_SPARE) return spare / BehaviourRates.BIOMASS_PER_FOOD
             }
         }
-        return spare.toFloat()
+        return spare / BehaviourRates.BIOMASS_PER_FOOD
     }
 
     /** The food that a grown person gets in a day around [here], where [best] is the best tile. */
-    private fun dayAt(s: SimState, here: TileIndex, best: TileIndex): Float = if (best <
-        0
-    ) {
-        0f
-    } else {
-        maxOf(carrionFood(s, best), minOf(plantsAround(s, here), spareAround(s, here) / BehaviourRates.BIOMASS_PER_FOOD))
+    private fun dayAt(s: SimState, here: TileIndex, best: TileIndex): Float {
+        if (best < 0) return 0f
+        return maxOf(carrionFood(s, best), minOf(plantsAround(s, here), takeableAround(s, here)))
     }
 
     /** The food that 50 biomass of the best plants within 3 tiles of [here] give, or as much of it as there is. */
@@ -252,7 +249,7 @@ internal class Forage {
     private companion object {
         const val NEARER = 0.01f
 
-        /** More biomass than anyone gathers in a day. */
+        /** More biomass than anyone gathers in a day. The count of what can be taken stops there. */
         const val ENOUGH_SPARE = 20
         const val LISTED = 12
         const val UNKNOWN = -2

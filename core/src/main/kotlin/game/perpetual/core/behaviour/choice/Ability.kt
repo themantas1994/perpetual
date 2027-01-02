@@ -139,11 +139,13 @@ internal fun effectWith(s: SimState, facts: TreeFacts, slot: Int, a: ActionDef, 
     val h = s.humans
     var better = 0
     for (node in facts.improvers[a.index]) if (knows(h, slot, node)) better++
-    val skill = h.skill[slot * s.tree.nodes.size + a.givenBy]
-    return TIER[a.tier] * (0.5f + skill / 100f) *
-        (1 + BehaviourRates.BETTER_GAIN * minOf(BehaviourRates.MOST_BETTER, better)) *
-        traitFactor(h, slot, a.mode) * tools * machines
+    val skill = h.skill[slot * s.tree.nodes.size + a.givenBy].toInt()
+    return effectFrom(TIER[a.tier], skill, better, traitFactor(h, slot, a.mode), tools, machines)
 }
+
+/** The formula of spec 4.6 from what it is made of. [better] is the number of known nodes that make the action better. */
+internal fun effectFrom(tier: Float, skill: Int, better: Int, trait: Float, tools: Float, machines: Float): Float =
+    tier * (0.5f + skill / 100f) * (1 + BehaviourRates.BETTER_GAIN * minOf(BehaviourRates.MOST_BETTER, better)) * trait * tools * machines
 
 internal fun toolFactor(toolLevel: Float): Float = 1 + BehaviourRates.TOOL_GAIN * toolLevel
 

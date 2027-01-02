@@ -1,12 +1,14 @@
 package game.perpetual.core.behaviour
 
+import game.perpetual.core.contracts.Aid
 import game.perpetual.core.contracts.DeathCause
+import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Instinct
 import game.perpetual.core.contracts.Mode
 import game.perpetual.core.contracts.Need
 import game.perpetual.core.contracts.Purpose
-import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.Sex
+import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.TileIndex
 import game.perpetual.core.world.addBody
 import game.perpetual.core.world.addPlant
@@ -72,6 +74,21 @@ class HardshipTest {
         assertTrue(s.world.carrion[s.tile(17, 16)] < 2, "the carrion lies there still")
         assertTrue(s.humans.need(slot, Need.HUNGER) < 60f)
         assertEquals(4, s.biomass(plant, s.tile(16, 16)))
+    }
+
+    @Test
+    fun `light or no light, nobody gets more food than half the biomass that can be taken`() {
+        val s = peopleState()
+        s.flow(s.addBody(), s.tile(16, 17))
+        val plant = s.addPlant(edible = 8f)
+        for (y in 13..19) for (x in 13..19) if (s.world.water[s.tile(x, y)].toInt() == 0) s.grow(plant, s.tile(x, y), 4)
+        s.grow(plant, s.tile(17, 16), 6)
+        val town = s.contentTown(s.tile(16, 16), food = 0f)
+        town.aid[Aid.LIGHT.ordinal] = 0.1f
+        val slot = s.person(town.home, town) { need(it, Need.HUNGER, 50f) }
+        Village(s).days(1)
+        val got = town.stock[Good.FOOD.ordinal] + (50f - s.humans.need(slot, Need.HUNGER)) / 14f
+        assertTrue(got > 0.9f && got <= 1.001f, "$got food from 2 biomass")
     }
 
     // ---- Drinking where the walk ends
@@ -236,6 +253,28 @@ class HardshipTest {
     fun `instincts avoid a dreaded place too, unless hunger drives them`() {
         assertEquals(90, dreaded(hunger = 40f).second)
         assertTrue(dreaded(hunger = 70f).second < 90)
+    }
+
+    @Test
+    fun `nor does work take anyone to a dreaded place, unless hunger or thirst drives them`() {
+        fun chosen(hunger: Float): Int {
+            val s = peopleState()
+            s.flow(s.addBody(), s.tile(16, 17))
+            // An empty store and nothing to forage: to trade is the one way to food
+            val town = s.contentTown(s.tile(16, 16), food = 0f)
+            val rule = FakeRule(where = { state, _ -> state.tile(18, 16) })
+            val slot = s.person(town.home, town) {
+                learnTo(it, "trade")
+                home[it] = town.home
+                need(it, Need.HUNGER, hunger)
+            }
+            val v = Village(s, Mode.TRADE to rule)
+            v.parts.feelings[s.tile(18, 16)] = -500f
+            v.days(1)
+            return s.humans.action[slot].toInt()
+        }
+        assertEquals(-1, chosen(hunger = 40f))
+        assertEquals(action("trade").index, chosen(hunger = 70f))
     }
 
     @Test

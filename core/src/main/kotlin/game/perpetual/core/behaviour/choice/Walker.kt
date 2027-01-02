@@ -54,7 +54,9 @@ internal class Walker(private val parts: OtherParts) {
     /** Whether the last move went over water, and whether it was faster than on foot. */
     var crossedWater = false
         private set
-    val rides: Boolean get() = landSpeed > 1f
+
+    /** Whether a cart made today faster than on foot. Its speed is not worked out for a way that a day on foot is enough for. */
+    val rides: Boolean get() = isLandKnown && landSpeed > 1f
 
     /** While they flee a fire or a flood, both are in the way no more. */
     private var escaping = false
@@ -92,7 +94,7 @@ internal class Walker(private val parts: OtherParts) {
             queue = IntArray(side * side)
             search = 0
         }
-        map.beginDay(side) { canStandOn(s, it) }
+        map.beginDay(s)
         joined.beginDay(s)
         ways.beginDay(side, map)
         longWays.beginDay(side, map)
@@ -252,6 +254,7 @@ internal class Walker(private val parts: OtherParts) {
         prepare(s, slot, ctx)
         crossedWater = false
         escaping = true
+        foundFrom = -1
         seek(s, s.humans.tile[slot], -1, 0)
         if (steps > 0) follow(s, slot)
         escaping = false
@@ -278,10 +281,6 @@ internal class Walker(private val parts: OtherParts) {
     // ---- The ground
 
     private fun isBridge(s: SimState, t: TileIndex): Boolean = s.world.siteType[t] == BRIDGE
-
-    /** Whether anyone could stand and work here. */
-    private fun canStandOn(s: SimState, t: TileIndex): Boolean =
-        (s.world.water[t] == NOTHING || isBridge(s, t)) && s.world.fireDays[t] == NOTHING && s.world.floodDays[t] == NOTHING
 
     private fun isOpen(s: SimState, t: TileIndex): Boolean {
         if (open[t]) return true

@@ -1,6 +1,7 @@
 package game.perpetual.core.behaviour
 
 import game.perpetual.core.contracts.Limits
+import game.perpetual.core.contracts.Need
 import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.Rng
 import game.perpetual.core.contracts.SimContext
@@ -60,9 +61,16 @@ internal class Journeys(private val parts: OtherParts, private val walker: Walke
         return if (away in 1..BehaviourRates.DREAM_RANGE) home else -1
     }
 
-    /** Whether their memories of a place keep them away from it (spec 4.15). */
-    fun isBadPlace(s: SimState, slot: Int, tile: TileIndex): Boolean =
-        parts.feelingAt(s, s.humans.id[slot], tile) < BehaviourRates.BAD_PLACE
+    /**
+     * Whether their memories of a place keep them away from it (spec 4.15). Nobody avoids their own home, and whoever is driven by
+     * hunger or thirst avoids no place at all.
+     */
+    fun isBadPlace(s: SimState, slot: Int, tile: TileIndex): Boolean {
+        if (needOf(s, slot, Need.HUNGER) >= BehaviourRates.PRESSING) return false
+        if (needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST) return false
+        if (parts.feelingAt(s, s.humans.id[slot], tile) >= BehaviourRates.BAD_PLACE) return false
+        return s.settlement(s.humans.settlement[slot])?.home != tile
+    }
 
     private companion object {
         const val TOLERANCES = 5

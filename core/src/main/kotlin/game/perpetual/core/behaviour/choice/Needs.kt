@@ -25,19 +25,12 @@ internal fun needOf(day: Day, s: SimState, slot: Int, p: Purpose, ctx: SimContex
 
         Purpose.WATER -> {
             val thirst = needOf(s, slot, Need.THIRST)
-            when {
-                hasWater(day, s, slot, ctx) -> if (group >= 0 &&
-                    worksWater(s, slot)
-                ) {
-                    maxOf(thirst, BehaviourRates.WATER_WORKS_NEED)
-                } else {
-                    thirst
-                }
-
+            val least = when {
+                hasWater(day, s, slot, ctx) -> if (group >= 0 && worksWater(s, slot)) BehaviourRates.WATER_WORKS_NEED else 0f
                 thirst >= BehaviourRates.PRESSING_THIRST -> FULL
-
-                else -> maxOf(thirst, BehaviourRates.NO_WATER_NEED)
+                else -> BehaviourRates.NO_WATER_NEED
             }
+            maxOf(thirst, least)
         }
 
         Purpose.WARMTH -> {
