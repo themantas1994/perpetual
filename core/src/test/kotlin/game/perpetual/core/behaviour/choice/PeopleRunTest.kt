@@ -9,6 +9,7 @@ import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SimSystem
+import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.Stream
 import game.perpetual.core.contracts.WorldSpec
 import game.perpetual.core.engine.Simulation
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.util.concurrent.Executors
 
 /** People, settlements, weather and a stand-in for nature and birth together, for years on end. */
 class PeopleRunTest {
@@ -91,6 +93,66 @@ class PeopleRunTest {
     fun `nothing is carried from one day to the next but the state`() {
         val kept = world(3).also { run(it, 400, ::people) }
         val fresh = world(3).also { run(it, 400, { emptyList() }) }
+        assertEquals(stateHash(kept), stateHash(fresh))
+    }
+
+    /**
+     * What happens to the land of [s] as the days pass: a bridge near where people start is there from day 100 to day 200, and the
+     * 30 tiles of land at and round the home are under water from day 150 to 160. It counts the people whom that water catches.
+     */
+    private class Changes(private val s: SimState) : () -> Unit {
+        private val bridged = nearest(s.humans.tile[0]).filter { s.world.water[it].toInt() != 0 }.take(12)
+        private var flooded = emptyList<Int>()
+        var swimmers = 0
+
+        private fun nearest(from: Int) = (0 until s.world.tiles).sortedBy { apart(s, from, it) }
+
+        override fun invoke() {
+            val bridge = SiteType.BRIDGE.ordinal.toByte()
+            when (s.tick) {
+                100 -> bridged.forEach {
+                    s.world.siteType[it] = bridge
+                    s.world.siteCondition[it] = 100
+                }
+
+                150 -> {
+                    flooded = nearest(s.settlements.first().home).filter { s.world.water[it].toInt() == 0 }.take(30)
+                    flooded.forEach { s.world.water[it] = s.world.water[bridged[0]] }
+                    swimmers = (0 until s.humans.count).count { s.humans.tile[it] in flooded }
+                }
+
+                160 -> flooded.forEach { s.world.water[it] = 0 }
+
+                200 -> bridged.forEach {
+                    s.world.siteType[it] = 0
+                    s.world.siteCondition[it] = 0
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `nor when a bridge comes and goes and the land near home is under water for a while`() {
+        val kept = world(3)
+        val land = Changes(kept)
+        run(kept, 400, ::people, land)
+
+        val fresh = world(3)
+        val same = Changes(fresh)
+        val simulation = run(fresh, 0, { emptyList() })
+        // What a day is read into is kept by thread, so a new thread makes that anew as well
+        repeat(8) {
+            val thread = Executors.newSingleThreadExecutor()
+            thread.submit {
+                repeat(50) {
+                    simulation.step()
+                    same()
+                }
+            }.get()
+            thread.shutdown()
+        }
+        assertEquals(400, fresh.tick)
+        assertTrue(land.swimmers > 0, "the water came where nobody was")
         assertEquals(stateHash(kept), stateHash(fresh))
     }
 
