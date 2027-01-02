@@ -128,16 +128,19 @@ internal fun nextLesson(s: SimState, teacher: Int, learner: Int, ctx: SimContext
     val facts = transferFacts(s.tree)
     val isSpoken = h.action[teacher].toInt() != facts.signal &&
         knowsNode(h, teacher, facts.speech) && knowsNode(h, learner, facts.speech)
+    if (h.health[learner] <= 0f) return -1
+    val next = nextNodes(s.tree)
+    val at = next.of(s, learner)
     var tags = 0
     var tagsKnown = false
     var best = -1
     var bestRank = Int.MAX_VALUE
     for (word in 0 until KNOWN_LONGS) {
-        var bits = h.known[teacher * KNOWN_LONGS + word] and h.known[learner * KNOWN_LONGS + word].inv()
+        var bits = h.known[teacher * KNOWN_LONGS + word] and next.nodes[at + word]
         while (bits != 0L) {
             val node = word * Long.SIZE_BITS + java.lang.Long.numberOfTrailingZeros(bits)
             bits = bits and (bits - 1)
-            if (facts.rank[node] >= bestRank || (!isSpoken && !facts.visible[node]) || !canTake(s, facts, learner, node)) continue
+            if (facts.rank[node] >= bestRank || (!isSpoken && !facts.visible[node])) continue
             val needs = s.tree.nodes[node].needs
             if (needs.isNotEmpty()) {
                 if (!tagsKnown) {

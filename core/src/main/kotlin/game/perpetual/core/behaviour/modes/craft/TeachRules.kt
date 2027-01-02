@@ -64,7 +64,9 @@ internal class TalkRule(parts: CraftParts, day: CraftDay) : LessonRule(parts, da
             true
         }
         val signs = a.id == "signal"
+        val next = parts.nextNodes(s)
         for (i in 0 until count) {
+            if (next != null && !next.isAnyFor(s, slot, pupils[i])) continue
             val node = parts.nextLesson(s, slot, pupils[i], ctx)
             // Signs carry only what can be seen
             if (node < 0 || (signs && !s.tree.nodes[node].visible)) continue
@@ -112,10 +114,11 @@ internal class ClassRule(parts: CraftParts, day: CraftDay) : LessonRule(parts, d
             day.gathered[count++] = other
             true
         }
+        val next = parts.nextNodes(s)
         var i = 0
         while (left > 0 && i < count) {
             val other = day.gathered[i++]
-            if (!isNear(s, slot, other)) continue
+            if ((next != null && !next.isAnyFor(s, slot, other)) || !isNear(s, slot, other)) continue
             val node = parts.nextLesson(s, slot, other, ctx)
             if (node < 0) continue
             parts.teach(s, slot, other, node, ctx)

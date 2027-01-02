@@ -5,6 +5,7 @@ import game.perpetual.core.contracts.ActionDef
 import game.perpetual.core.contracts.Mode
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
+import game.perpetual.core.knowledge.NextNodes
 
 /** What the rules ask of the packages that others build. Tests give answers of their own. */
 internal interface CraftParts {
@@ -19,6 +20,9 @@ internal interface CraftParts {
     fun handle(s: SimState, slot: Int, tile: Int)
 
     fun nextLesson(s: SimState, teacher: Int, learner: Int, ctx: SimContext): Int
+
+    /** Tells whom a teacher has nothing for, so that [nextLesson] need not be asked. Null if that is not known. */
+    fun nextNodes(s: SimState): NextNodes? = null
 
     fun teach(s: SimState, teacher: Int, learner: Int, node: Int, ctx: SimContext): Boolean
 }
@@ -39,6 +43,8 @@ internal object BuiltCraftParts : CraftParts {
 
     override fun nextLesson(s: SimState, teacher: Int, learner: Int, ctx: SimContext): Int =
         game.perpetual.core.knowledge.nextLesson(s, teacher, learner, ctx)
+
+    override fun nextNodes(s: SimState): NextNodes = game.perpetual.core.knowledge.nextNodes(s.tree)
 
     override fun teach(s: SimState, teacher: Int, learner: Int, node: Int, ctx: SimContext): Boolean =
         game.perpetual.core.knowledge.teach(s, teacher, learner, node, ctx)

@@ -51,7 +51,7 @@ class DiscoverySystem internal constructor(private val parts: DiscoveryParts) : 
                 lookAround(state, slot)
                 live(state, slot, days)
                 see(state, slot, ctx)
-                discover(state, slot, days, rules, ctx, rng)
+                discover(state, slot, rules, ctx, rng)
             }
             slot += DiscoveryRates.CHECK_EVERY
         }
@@ -85,7 +85,7 @@ class DiscoverySystem internal constructor(private val parts: DiscoveryParts) : 
         }
     }
 
-    private fun discover(s: SimState, slot: Int, days: Int, rules: NodeRules, ctx: SimContext, rng: Rng) {
+    private fun discover(s: SimState, slot: Int, rules: NodeRules, ctx: SimContext, rng: Rng) {
         val h = s.humans
         val nodes = s.tree.nodes
         val curiosity = DiscoveryRates.CURIOSITY_BASE + h.traits[slot * TRAITS + Trait.CURIOSITY.ordinal]
@@ -96,21 +96,28 @@ class DiscoverySystem internal constructor(private val parts: DiscoveryParts) : 
         var tagsKnown = false
         var found = -1
         var passed = 0
-        for (i in nodes.indices) {
-            if (days < rules.minAgeDays[i] || !rules.isNext(h, slot, i) || !rules.isExposed(h, slot, i)) continue
-            val node = nodes[i]
-            if (node.needs.isNotEmpty()) {
-                if (!tagsKnown) {
-                    tags = tagsInReach(s, slot, parts.reachOf(s, slot), ctx)
-                    tagsKnown = true
+        val next = nextNodes(s.tree)
+        val first = next.of(s, slot)
+        for (word in 0 until KNOWN_LONGS) {
+            var bits = next.nodes[first + word]
+            while (bits != 0L) {
+                val i = word * Long.SIZE_BITS + java.lang.Long.numberOfTrailingZeros(bits)
+                bits = bits and (bits - 1)
+                if (!rules.isExposed(h, slot, i)) continue
+                val node = nodes[i]
+                if (node.needs.isNotEmpty()) {
+                    if (!tagsKnown) {
+                        tags = tagsInReach(s, slot, parts.reachOf(s, slot), ctx)
+                        tagsKnown = true
+                    }
+                    if (!hasEach(node.needs, tags)) continue
                 }
-                if (!hasEach(node.needs, tags)) continue
+                val daily = node.dailyChance * mind *
+                    (1 + DiscoveryRates.NEED_GAIN * need(s, slot, rules.purpose[i], ctx) / FULL) *
+                    (1 + rules.earlierSkill(h, slot, i) / DiscoveryRates.SKILL_GAIN)
+                // Each that passes takes the place of the one before with chance 1/n, so all are equally likely in the end
+                if (rng.chance(chanceOfCheck(daily)) && rng.int(++passed) == 0) found = i
             }
-            val daily = node.dailyChance * mind *
-                (1 + DiscoveryRates.NEED_GAIN * need(s, slot, rules.purpose[i], ctx) / FULL) *
-                (1 + rules.earlierSkill(h, slot, i) / DiscoveryRates.SKILL_GAIN)
-            // Each that passes takes the place of the one before with chance 1/n, so all are equally likely in the end
-            if (rng.chance(chanceOfCheck(daily)) && rng.int(++passed) == 0) found = i
         }
         if (found >= 0) learnFirst(s, slot, found, ctx)
     }

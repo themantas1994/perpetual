@@ -47,10 +47,6 @@ internal class TreeFacts(val tree: TechTree) {
     /** By action: the nodes that make it better. */
     val improvers: Array<IntArray> = Array(actions.size) { a -> nodes.filter { a in it.improves }.map { it.index }.toIntArray() }
 
-    /** By node: the nodes that must all be known before it. */
-    private val before = LongArray(nodes.size * KNOWN_WORDS)
-    private val beforeAny: Array<Array<LongArray>> = Array(nodes.size) { n -> nodes[n].knowledgeAny.map(::setOf).toTypedArray() }
-
     /** By node: the purpose of its first action, -1 if it gives none. */
     val nodePurpose: ByteArray = ByteArray(nodes.size) { n ->
         nodes[n].gives.firstOrNull()?.let { actions[it].serves.ordinal.toByte() } ?: -1
@@ -103,19 +99,6 @@ internal class TreeFacts(val tree: TechTree) {
             add(modeNodes, a.mode.ordinal, a.givenBy)
             add(purposeNodes, a.serves.ordinal, a.givenBy)
         }
-        for (n in nodes) {
-            for (earlier in n.knowledge) add(before, n.index, earlier)
-        }
-    }
-
-    /** Whether the person whose `known` begins at [at] knows what comes before [node]. */
-    fun isReadyFor(known: LongArray, at: Int, node: Int): Boolean {
-        for (w in 0 until KNOWN_WORDS) {
-            val needed = before[node * KNOWN_WORDS + w]
-            if (known[at + w] and needed != needed) return false
-        }
-        for (choice in beforeAny[node]) if (!anyKnown(known, at, choice, 0)) return false
-        return true
     }
 
     private fun setOf(indexes: IntArray): LongArray = LongArray(KNOWN_WORDS).also { set -> for (i in indexes) add(set, 0, i) }

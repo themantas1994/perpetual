@@ -1,9 +1,10 @@
 package game.perpetual.core.behaviour
 
-import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.Purpose
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
+import game.perpetual.core.knowledge.NextNodes
+import game.perpetual.core.knowledge.nextNodes
 import game.perpetual.core.contracts.TileIndex
 
 /** Who was near whom in the morning: company, and pupils for those who can teach (spec 4.5, 5.7). */
@@ -44,6 +45,7 @@ internal class Neighbours {
         val own = blocks.of(here)
         var tags = 0
         var tagsKnown = false
+        val open = nextNodes(s.tree)
         var pupils = 0
         var looks = BehaviourRates.PUPILS_LOOKED_AT
         blocks.forNear(here, BehaviourRates.PUPIL_RANGE) { block ->
@@ -61,7 +63,7 @@ internal class Neighbours {
                     looks--
                     if (!tagsKnown) tags = day.tagsAtHome(s, slot, ctx) or ctx.resources.mask(here, reachOf(s, slot))
                     tagsKnown = true
-                    if (couldLearn(s, facts, slot, other, tags)) pupils++
+                    if (couldLearn(s, facts, open, slot, other, tags)) pupils++
                 }
                 other = next[other]
             }
@@ -69,18 +71,17 @@ internal class Neighbours {
         return pupils
     }
 
-    private fun couldLearn(s: SimState, facts: TreeFacts, teacher: Int, pupil: Int, tags: Int): Boolean {
+    private fun couldLearn(s: SimState, facts: TreeFacts, open: NextNodes, teacher: Int, pupil: Int, tags: Int): Boolean {
         val known = s.humans.known
         val at = pupil * KNOWN_WORDS
         val speech = knows(s.humans, teacher, facts.talk) && knows(s.humans, pupil, facts.talk)
-        val years = ageDays(s, pupil) / Limits.DAYS_PER_YEAR
+        if (!open.isAnyFor(s, teacher, pupil)) return false
         for (w in 0 until KNOWN_WORDS) {
-            var news = known[teacher * KNOWN_WORDS + w] and known[at + w].inv()
+            var news = known[teacher * KNOWN_WORDS + w] and open.nodes[at + w]
             while (news != 0L) {
                 val node = s.tree.nodes[w * 64 + news.countTrailingZeroBits()]
                 news = news and (news - 1)
-                val canFollow = (node.visible || speech) && years >= node.minAge && facts.isReadyFor(known, at, node.index)
-                if (canFollow && meets(node.needs, tags)) return true
+                if ((node.visible || speech) && meets(node.needs, tags)) return true
             }
         }
         return false

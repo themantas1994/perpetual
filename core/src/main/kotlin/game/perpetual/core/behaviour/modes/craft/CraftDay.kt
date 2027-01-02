@@ -70,7 +70,11 @@ internal class CraftDay(val keeps: Boolean = true) {
     // Who can still have a lesson today, cell by cell: `pupilSlots` from `pupilStart[c]`, `pupilCount[c]` of them
     private var pupilStart = IntArray(0)
     private var pupilCount = IntArray(0)
-    private val pupilSlots = IntArray(Limits.MAX_HUMANS)
+    val pupilSlots = IntArray(Limits.MAX_HUMANS)
+
+    /** Of the nine cells round the teacher at hand: where their pupils begin in [pupilSlots], and how many there are. */
+    val nearStart = IntArray(NEAR_CELLS)
+    val nearCount = IntArray(NEAR_CELLS)
 
     /** By slot where they stand in `pupilSlots`, -1 if they are not there. */
     private val pupilPlace = IntArray(Limits.MAX_HUMANS)
@@ -371,28 +375,39 @@ internal class CraftDay(val keeps: Boolean = true) {
      * who moves [turn] on each day comes to everyone. [with] must not give a lesson: that changes the row.
      */
     inline fun forPupilsNear(s: SimState, slot: Int, most: Int, turn: Long, with: (Int) -> Boolean) {
+        val size = gatherCells(s, slot)
+        if (size == 0 || most <= 0) return
+        var part = 0
+        var place = (turn % size).toInt()
+        var looks = most
+        repeat(size) {
+            while (place >= nearCount[part]) {
+                place -= nearCount[part]
+                part = (part + 1) % NEAR_CELLS
+            }
+            val other = pupilSlots[nearStart[part] + place++]
+            if (other != slot) {
+                if (!with(other)) return
+                if (--looks == 0) return
+            }
+        }
+    }
+
+    /** Notes where the pupils of the nine cells round this person stand in [pupilSlots]. Returns how many there are. */
+    fun gatherCells(s: SimState, slot: Int): Int {
         grid(s)
         val side = s.world.side
         val tile = s.humans.tile[slot]
         val x = tile % side / CELL
         val y = tile / side / CELL
         var size = 0
-        for (i in 0 until NEAR_CELLS) size += pupilsIn(nearCell(x, y, i))
-        if (size == 0 || most <= 0) return
-        var part = 0
-        var place = (turn % size).toInt()
-        var looks = most
-        repeat(size) {
-            while (place >= pupilsIn(nearCell(x, y, part))) {
-                place -= pupilsIn(nearCell(x, y, part))
-                part = (part + 1) % NEAR_CELLS
-            }
-            val other = pupilAt(nearCell(x, y, part), place++)
-            if (other != slot) {
-                if (!with(other)) return
-                if (--looks == 0) return
-            }
+        for (i in 0 until NEAR_CELLS) {
+            val cell = nearCell(x, y, i)
+            nearCount[i] = if (cell < 0) 0 else pupilCount[cell]
+            nearStart[i] = if (cell < 0) 0 else pupilStart[cell]
+            size += nearCount[i]
         }
+        return size
     }
 
     fun grid(s: SimState) {
@@ -419,11 +434,6 @@ internal class CraftDay(val keeps: Boolean = true) {
     fun nextAfter(slot: Int): Int = next[slot]
 
     fun cellOfSlot(slot: Int): Int = cellOf[slot]
-
-    /** How many can have a lesson in [cell], which may be -1 for one off the map. */
-    fun pupilsIn(cell: Int): Int = if (cell < 0) 0 else pupilCount[cell]
-
-    fun pupilAt(cell: Int, place: Int): Int = pupilSlots[pupilStart[cell] + place]
 
     /** Whether the person in [slot] can have a lesson today. */
     fun isPupil(s: SimState, slot: Int): Boolean {
