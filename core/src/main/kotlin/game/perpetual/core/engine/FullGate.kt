@@ -36,7 +36,7 @@ import game.perpetual.core.world.poisonAt
  * The scenario `full` of the speed gate (spec 12.5): a world of the largest size in which 10,000 people who know 100 nodes each live
  * with 20,000 animals, under all the rules of the game. The land is a generated one after a year of nature. The people live in 60
  * settlements, from about 1,000 members down to 50, with homes, fields and stores, and each has a family, friends and as many
- * memories as an ordinary person can keep.
+ * memories as an ordinary person can keep. Not everyone knows the same nodes, so there is something to teach.
  *
  * So many would not live long off that land, and the gate takes twenty minutes, some hundred years. So [simulation] adds one system
  * that keeps the world full: whoever has died is replaced, and so are animals, and no store runs empty.
@@ -79,7 +79,12 @@ object FullGate {
 private class Crowd(tree: TechTree) : SimSystem {
     override val name: String = "crowd"
 
-    private val nodes = tree.nodes.sortedBy { it.era }.take(FullGate.NODES).map { it.index }.toIntArray()
+    /** The nodes that people know some of, and those of them that no other needs, of which each person lacks [LACKED]. */
+    private val nodes = tree.nodes.sortedBy { it.era }.take(FullGate.NODES + LACKED).map { it.index }.toIntArray()
+    private val ends = nodes.filter { node ->
+        nodes.none { tree.nodes[it].knowledge.contains(node) || tree.nodes[it].knowledgeAny.any { choice -> node in choice } }
+    }.toIntArray()
+    private val order = ends.copyOf()
 
     override fun update(state: SimState, ctx: SimContext) {
         val rng = ctx.rng(Stream.GOD)
@@ -177,7 +182,13 @@ private class Crowd(tree: TechTree) : SimSystem {
         val slot = h.slotOf(id)
         h.settlement[slot] = town.id
         h.settledTick[slot] = s.tick - age
+        ends.copyInto(order)
+        for (i in 0 until LACKED) {
+            val chosen = i + rng.int(order.size - i)
+            order[i] = order[chosen].also { order[chosen] = order[i] }
+        }
         for (node in nodes) {
+            if ((0 until LACKED).any { order[it] == node }) continue
             val at = slot * 6 + node / 64
             h.known[at] = h.known[at] or (1L shl node % 64)
             h.skill[slot * s.tree.nodes.size + node] = rng.int(100).toByte()
@@ -243,6 +254,7 @@ private class Crowd(tree: TechTree) : SimSystem {
 
     private companion object {
         const val TOWNS = 60
+        const val LACKED = 15
 
         /** Sizes fall as 1/3, 1/4, 1/5 and so on. */
         const val LARGEST = 3

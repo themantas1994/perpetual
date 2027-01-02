@@ -32,6 +32,11 @@ class DistanceResourceIndex : ResourceIndex {
     /** A map with a border of one tile, for the two passes of a distance transform. */
     private var grid = IntArray(0)
 
+    /** By reach and tile: what [mask] said since the distances last changed, [UNKNOWN] where it was not asked. */
+    private val masks = Array(REACHES) { IntArray(0) }
+    private val maskReach = IntArray(REACHES) { -1 }
+    private var nextMask = 0
+
     private var marked = BooleanArray(0)
     private var blockAnimals = IntArray(0)
     private val bodyTags = IntArray(IDS)
@@ -63,6 +68,22 @@ class DistanceResourceIndex : ResourceIndex {
 
     /** A tag that nothing supplies is in no mask, however far the reach, although its [distance] is 255. */
     override fun mask(tile: TileIndex, reach: Int): Int {
+        val kept = masksOf(reach)
+        val known = kept[tile]
+        return if (known != UNKNOWN) known else look(tile, reach).also { kept[tile] = it }
+    }
+
+    /** The answers for this [reach]. People have one of five, so there is room for all. */
+    private fun masksOf(reach: Int): IntArray {
+        for (i in 0 until REACHES) if (maskReach[i] == reach) return masks[i]
+        val i = nextMask++ % REACHES
+        maskReach[i] = reach
+        if (masks[i].size != side * side) masks[i] = IntArray(side * side)
+        masks[i].fill(UNKNOWN)
+        return masks[i]
+    }
+
+    private fun look(tile: TileIndex, reach: Int): Int {
         val tiles = side * side
         var mask = 0
         for (tag in 0 until TAGS) {
@@ -252,6 +273,8 @@ class DistanceResourceIndex : ResourceIndex {
             changed = changed or (built[t] xor state.supply[t])
             found = found or state.supply[t]
         }
+        if (changed == 0) return
+        maskReach.fill(-1)
         state.supply.copyInto(built)
         present = found
         val tiles = side * side
@@ -294,6 +317,10 @@ class DistanceResourceIndex : ResourceIndex {
         const val TAGS = 32
         const val FAR = 255
         const val IDS = 256
+        const val REACHES = 5
+
+        /** As good as never the true answer, which would be all tags at once. If it is, it is looked up again each time. */
+        const val UNKNOWN = -1
 
         fun bit(tag: ResourceTag): Int = 1 shl tag.ordinal
 
