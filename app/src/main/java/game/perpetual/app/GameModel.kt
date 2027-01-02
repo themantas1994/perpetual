@@ -8,7 +8,6 @@ import androidx.lifecycle.viewModelScope
 import game.perpetual.app.logging.DebugFileResult
 import game.perpetual.app.logging.Moment
 import game.perpetual.app.logging.writeDebugFile
-import game.perpetual.app.screens.newworld.GeneratingWorldMaker
 import game.perpetual.app.screens.newworld.WorldMaker
 import game.perpetual.app.session.ThreadedSimSession
 import kotlinx.coroutines.CancellationException
@@ -23,7 +22,7 @@ import java.time.temporal.ChronoUnit
 class GameModel(val container: AppContainer) : ViewModel() {
     /** Null if the game's data cannot be read. */
     val session: ThreadedSimSession? = container.tree?.let(container::openSession)
-    val maker: WorldMaker? = container.tree?.let { GeneratingWorldMaker(it) }
+    val maker: WorldMaker? = container.tree?.let(container::worldMaker)
 
     /** False until the screens have been shown once in this process. */
     var shown = false

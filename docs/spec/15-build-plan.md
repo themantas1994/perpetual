@@ -94,12 +94,12 @@ Signatures are in [13](13-contracts.md). Paths: `C/` = `core/src/main/kotlin/gam
 | B13 | `C/god/` | `GodHandler`, `EditTile` included | T-GOD-1 for its commands |
 | B14 | `C/inspect/`, `A/screens/inspector/` (continues A9's files) | `describe`, inspector and edit forms, the tile form only when `tileEditing` is on | Every `Ref` kind; unknown id gives "Gone"; every editable field in 8.1 reachable |
 | B15 | `A/screens/{chronicle,people,tree}/`, `A/screens/world/tools/`, `A/ui/text/EventText.kt` | Screens, with the list of Perpetuals (10.8) in `people/`; event and memory sentences (`eventText`, `memoryText`) | Every `EventKind` gives a sentence; a Perpetual is found by a former name and followed from the list; every command can be sent from some screen |
-| J2, J3, J4 | As J1 | Stages 2, 3, 4. J2 runs the 5 years of nature (2.11); J3 joins `lifeModes` and `craftModes`, calls `placeFounders`, and joins arms and guarding to the attacks of animals | Their rows of 12.6; J3 also T-KNO-7 for all 56 together |
+| J2, J3, J4 | As J1 | Stages 2, 3, 4. J2 runs the 5 years of nature (2.11), and its 200-year run passes the hard checks only and reports the species; J3 joins `lifeModes` and `craftModes`, calls `placeFounders`, and joins arms and guarding to the attacks of animals | Their rows of 12.6; J3 also T-KNO-7 for all 56 together |
 | C1 | `core/src/test/.../consequences/` | 27 tests | T-CON. Faults go to the owner |
 | C2 | Any `:core` file except `contracts/` and `*Rates.kt`; `A/map/` | Speed | 12.5; all tests still pass; results in `docs/benchmarks/` |
-| C3 | Every `*Rates.kt`, `dailyChance` values, `tools/.../balance` | Tuned numbers | 12.4 targets; a list of each number changed and why |
+| C3 | Every `*Rates.kt`, `dailyChance` values, `assets/data/species.json`, `tools/.../balance` | Tuned numbers, the survival of species included | 12.4 targets; a list of each number changed and why |
 | C4 | `core/src/test/.../eras/`; may fix `phenomena/` | Guided run | 323 of 323 nodes |
-| C5 | `A/screens/help/`, accessibility fixes in `A/screens/` | 10.11, 10.12 | T-UI-2, accessibility scanner clean |
+| C5 | `A/screens/help/`, accessibility fixes in `A/screens/`, the palette and key handling in `A/map/` (C2 changes `A/map/` in the same wave, so C5 merges first) | 10.11, 10.12 | T-UI-2, accessibility scanner clean |
 | C6 | `assets/sprites/`, launcher icon | Original atlas | Sheet matches the layout file; no outside art |
 | R1 | Release settings, `docs/release.md` | Signed-ready bundle, texts for the store | T-UI-1 on the release build; size ≤ 30 MB. **Stops before signing or uploading** |
 

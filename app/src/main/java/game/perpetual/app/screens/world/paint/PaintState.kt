@@ -29,20 +29,23 @@ class PaintState {
     var amount by mutableIntStateOf(50)
     var erase by mutableStateOf(false)
 
-    /** One stroke over [tiles] as commands. Empty while nothing is chosen. [species] are all plant ids, which erasing needs. */
-    fun commands(tiles: IntArray, species: List<Int>): List<Command> = when (tab) {
-        PaintTab.LAND -> listOf(Command.Paint(tiles, material))
+    /** One stroke over [tiles], which is one command and one step to undo. Null while nothing is chosen. */
+    fun command(tiles: IntArray): Command? = when (tab) {
+        PaintTab.LAND -> Command.Paint(tiles, material)
 
-        PaintTab.WATER -> if (body < 0) emptyList() else listOf(Command.PaintWater(tiles, body))
+        PaintTab.WATER -> if (body < 0) null else Command.PaintWater(tiles, body)
 
         PaintTab.PLANTS -> when {
-            erase -> species.map { Command.SetPlants(tiles, it, 0) }
-            plant < 0 -> emptyList()
-            else -> listOf(Command.SetPlants(tiles, plant, amount))
+            erase -> Command.SetPlants(tiles, EVERY_PLANT, 0)
+            plant < 0 -> null
+            else -> Command.SetPlants(tiles, plant, amount)
         }
     }
 
     companion object {
+        /** What stands for all plants when they are erased (spec 8.1). */
+        private const val EVERY_PLANT = -1
+
         /** So that a rotation keeps the choice. */
         val Saver = listSaver<PaintState, Int>(
             save = { listOf(it.tab.ordinal, it.brush, it.material, it.body, it.plant, it.amount, if (it.erase) 1 else 0) },

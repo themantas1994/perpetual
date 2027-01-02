@@ -17,7 +17,7 @@ in its own package.
 |---|---|
 | `speed` | The first speed gate (spec 12.5) on this computer |
 | `treecheck` | Checks the shipped tech tree (spec 5.1, 6.2); runs in CI |
-| `soak --years 500 --seeds 1..20 --side 128` | Long runs of generated worlds (spec 12.4); runs every night |
+| `soak --years 500 --seeds 1..20 --side 128` | Long runs of worlds (spec 12.4), each after its five years of nature; runs every night, and once more for 200 years at side 192 |
 
-**Status:** all but `balance` (C3) are built. `soak` fails a world on an exception, a value out of range or a passed cap. The balance
-targets and the contrast check need animals and people, so they are not judged yet.
+**Status:** all but `balance` (C3) are built. `soak` fails a world on an exception, a value out of range or a passed cap. It names the
+species that died out, but does not judge them (C3). The other balance targets and the contrast check need people.

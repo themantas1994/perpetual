@@ -3,13 +3,13 @@ package game.perpetual.app.screens
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import game.perpetual.app.R
 import game.perpetual.app.fake.FakeSession
@@ -39,8 +39,12 @@ class NewWorldScreenTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val made = CompletableDeferred<Unit>()
+    private var preview = CompletableDeferred(Unit)
     private val maker = object : WorldMaker {
-        override suspend fun preview(spec: WorldSpec): SimState = makeState()
+        override suspend fun preview(spec: WorldSpec): SimState {
+            preview.await()
+            return makeState()
+        }
 
         override suspend fun create(spec: WorldSpec, onProgress: (Float) -> Unit): SimState {
             onProgress(0.5f)
@@ -56,8 +60,8 @@ class NewWorldScreenTest {
     @Test
     fun everyFieldChangesTheForm() {
         show()
-        compose.onNodeWithText(text(R.string.newworld_name)).performTextReplacement("Away")
-        compose.onNodeWithText(text(R.string.newworld_seed)).performTextReplacement("42")
+        compose.onNodeWithText(text(R.string.newworld_name)).fill("Away")
+        compose.onNodeWithText(text(R.string.newworld_seed)).fill("42")
         compose.onNodeWithText("256").performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.newworld_low_memory)).assertIsDisplayed()
         compose.onNode(button(R.string.newworld_start_blank)).performScrollTo().performClick()
@@ -94,9 +98,34 @@ class NewWorldScreenTest {
     }
 
     @Test
+    fun theFirstPreviewMovesNothing() {
+        preview = CompletableDeferred()
+        show()
+        val create = compose.onNode(button(R.string.newworld_create)).performScrollTo()
+        val before = create.getUnclippedBoundsInRoot()
+        preview.complete(Unit)
+        compose.waitForPreview()
+        compose.onNodeWithText(text(R.string.newworld_deposits_none, ""), substring = true).assertExists()
+        assertEquals(before, create.getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun aWorldInTheMakingCanBeGivenUp() {
+        show()
+        for (giveUp in listOf({ compose.onNode(button(R.string.home_cancel)).performClick() }, { compose.back() })) {
+            compose.onNode(button(R.string.newworld_create)).performScrollTo().performClick()
+            compose.onNodeWithText(text(R.string.newworld_growing)).assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.newworld_percent, 50)).assertIsDisplayed()
+            giveUp()
+            compose.onNodeWithText(text(R.string.newworld_creating)).assertDoesNotExist()
+        }
+        compose.onNode(button(R.string.newworld_create)).performScrollTo().assertIsDisplayed()
+        assertEquals(emptyList<String>(), did)
+    }
+
+    @Test
     fun creatingShowsProgressAndThenOpensTheWorld() {
         show()
-        compose.waitForPreview()
         compose.onNode(button(R.string.newworld_create)).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.newworld_creating)).assertIsDisplayed()
         made.complete(Unit)
@@ -115,7 +144,6 @@ class NewWorldScreenTest {
         val refused = NewWorldState(full, maker, MainScope(), NewWorldForm(name = "Home", seed = "1"))
         made.complete(Unit)
         compose.setContent { NewWorldContent(refused, lowMemory = false, { did += "created" }, {}) }
-        compose.waitForPreview()
         compose.onNode(button(R.string.newworld_create)).performScrollTo().performClick()
         compose.waitForIdle()
         val why = text(R.string.world_save_error_io) + "\n" + text(R.string.world_space_needed, 3)
@@ -126,7 +154,7 @@ class NewWorldScreenTest {
     @Test
     fun aWorldWithoutANameCannotBeMadeAndBackLeaves() {
         show()
-        compose.onNodeWithText(text(R.string.newworld_name)).performTextReplacement("")
+        compose.onNodeWithText(text(R.string.newworld_name)).fill("")
         compose.onNode(button(R.string.newworld_create)).performScrollTo().assertIsNotEnabled()
         compose.onNodeWithContentDescription(text(R.string.settings_back)).performScrollTo().performClick()
         assertEquals(listOf("back"), did)

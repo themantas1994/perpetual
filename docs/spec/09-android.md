@@ -58,6 +58,7 @@ The loop runs ticks against a clock; if it falls behind, it does not try to catc
 - **Ground:** one quad with a `side × side` colour texture, updated from `Snapshot.tileColour`, nearest sampling, plus an 8×8-pixel detail pattern when zoomed in. A second texture holds the overlay (fire, flood, sites).
 - **Animals and people:** instanced quads from one 1024×1024 atlas, at most 30,000, only those in view. Between ticks positions are blended at speeds DAY and WEEK. When a tile is under 6 pixels, people become coloured dots, and at under 3 pixels a density tint.
 - **Colours:** ground = material colour, blended up to 70% towards the strongest plant's colour by biomass; water by salt and poison; snow tint below freezing. Map modes replace these: Normal, Fertility, Poison, Moisture, Warmth, Settlements, Knowledge (count of known nodes), one Deposit.
+- **Colour-blind safe palette:** the ground colour `c` (0–1 per channel) is drawn as `clamp(c − 0.5 × (c.red − c.green), 0, 1)` on all three channels (T), in every map mode. What differs only between red and green then differs in brightness: reds become darker, greens lighter, greys stay. The New World preview uses the same formula. Sprites and dots tell sick, child, Perpetual and followed apart by shape, not by colour alone.
 - All art is made for this project. Style: flat, 16×16-pixel sprites. No art is copied from the reference repositories.
 - Target 60 frames a second; render only when a new snapshot or camera change exists, so a paused still view draws nothing.
 
