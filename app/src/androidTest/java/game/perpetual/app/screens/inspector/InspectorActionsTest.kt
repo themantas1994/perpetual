@@ -34,7 +34,6 @@ import game.perpetual.app.fake.FakeSession
 import game.perpetual.app.fake.FakeSettings
 import game.perpetual.app.screens.fill
 import game.perpetual.app.settings.Settings
-import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.core.contracts.Command
 import game.perpetual.core.contracts.CommandResult
 import game.perpetual.core.contracts.DeathCause
@@ -67,7 +66,6 @@ class InspectorActionsTest {
     private val follower = Follower()
     private var chronicle: SimEvent? = null
     private var givenTo: Int? = null
-    private var perpetuals = true
 
     private fun show(
         ref: Ref,
@@ -82,7 +80,6 @@ class InspectorActionsTest {
             val density = LocalDensity.current.density
             CompositionLocalProvider(
                 LocalInspectorHooks provides hooks,
-                LocalPerpetuals provides perpetuals,
                 LocalDensity provides Density(density, fontScale),
             ) {
                 MaterialTheme {
@@ -208,15 +205,6 @@ class InspectorActionsTest {
         tapInList("Give knowledge")
 
         assertEquals(id, givenTo)
-    }
-
-    @Test
-    fun withoutPerpetualsNothingIsSaidOfThem() {
-        perpetuals = false
-        show(Ref.Human(session.state.makeHuman()))
-
-        scrollTo("End life")
-        compose.onNodeWithText("Make Perpetual").assertDoesNotExist()
     }
 
     @Test

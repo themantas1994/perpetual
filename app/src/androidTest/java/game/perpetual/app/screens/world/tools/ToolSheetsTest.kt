@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -37,6 +39,9 @@ class ToolSheetsTest {
         compose.onNode(button(R.string.tool_perpetual)).performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(listOf(Sex.M, 40, true), listOf(state.sex, state.age, state.perpetual))
+        // The game chooses the age of a Perpetual, so the slider gives way to saying it
+        compose.onNodeWithTag(text(R.string.tool_age)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.tool_perpetual_age, 20)).assertExists()
     }
 
     @Test

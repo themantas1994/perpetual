@@ -27,7 +27,6 @@ import game.perpetual.app.map.MapTool
 import game.perpetual.app.screens.world.ExtraTool
 import game.perpetual.app.ui.Choices
 import game.perpetual.app.ui.LabelledSlider
-import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.app.ui.SwitchRow
 import game.perpetual.app.ui.TouchSize
 import game.perpetual.core.contracts.Command
@@ -37,6 +36,9 @@ import kotlin.math.roundToInt
 
 /** The oldest that the player can place (spec 8.1). */
 private const val MAX_AGE = 100
+
+/** The age of a Perpetual that the player places (spec 7.5). The command's age is not used for one. */
+private const val PERPETUAL_AGE = 20
 
 /** Who the next tap places. */
 @Stable
@@ -78,14 +80,18 @@ fun PeopleSheet(state: PlaceState, onDone: () -> Unit, modifier: Modifier = Modi
     ) {
         Text(stringResource(R.string.tool_people), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         Choices(Sex.entries, state.sex, { stringResource(if (it == Sex.F) R.string.tool_woman else R.string.tool_man) }, { state.sex = it })
-        LabelledSlider(
-            label = stringResource(R.string.tool_age),
-            value = state.age.toFloat(),
-            range = 0f..MAX_AGE.toFloat(),
-            valueText = stringResource(R.string.world_value_whole, state.age),
-            onChange = { state.age = it.roundToInt() },
-        )
-        if (LocalPerpetuals.current) SwitchRow(stringResource(R.string.tool_perpetual), state.perpetual, { state.perpetual = it })
+        if (state.perpetual) {
+            Text(stringResource(R.string.tool_perpetual_age, PERPETUAL_AGE))
+        } else {
+            LabelledSlider(
+                label = stringResource(R.string.tool_age),
+                value = state.age.toFloat(),
+                range = 0f..MAX_AGE.toFloat(),
+                valueText = stringResource(R.string.world_value_whole, state.age),
+                onChange = { state.age = it.roundToInt() },
+            )
+        }
+        SwitchRow(stringResource(R.string.tool_perpetual), state.perpetual, { state.perpetual = it })
         Text(stringResource(R.string.tool_place_hint))
         Button(onDone, Modifier.heightIn(min = TouchSize)) { Text(stringResource(R.string.world_done)) }
     }

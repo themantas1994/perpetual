@@ -53,7 +53,6 @@ import game.perpetual.app.R
 import game.perpetual.app.session.SimSession
 import game.perpetual.app.ui.Choices
 import game.perpetual.app.ui.LabelledSlider
-import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.app.ui.ScreenTitle
 import game.perpetual.app.ui.TouchSize
 import game.perpetual.app.ui.saveFailureText
@@ -82,13 +81,11 @@ fun NewWorldScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val perpetuals = LocalPerpetuals.current
     val defaultName = stringResource(R.string.newworld_default_name)
     val model = viewModel<NewWorldModel>(
         factory = viewModelFactory {
             initializer {
-                val form = NewWorldForm(name = defaultName, seed = randomSeed())
-                NewWorldModel(session, maker, if (perpetuals) form else form.copy(perpetuals = 0))
+                NewWorldModel(session, maker, NewWorldForm(name = defaultName, seed = randomSeed()))
             }
         },
     )
@@ -203,7 +200,6 @@ private fun PeopleSettings(state: NewWorldState) {
         valueText = stringResource(R.string.world_value_whole, form.founders),
         onChange = { v -> state.change { it.copy(founders = v.roundToInt()) } },
     )
-    if (!LocalPerpetuals.current) return
     LabelledSlider(
         label = stringResource(R.string.newworld_perpetuals),
         value = minOf(form.perpetuals, form.founders).toFloat(),

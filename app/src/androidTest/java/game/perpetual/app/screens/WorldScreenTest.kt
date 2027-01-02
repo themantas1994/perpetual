@@ -113,6 +113,13 @@ class WorldScreenTest {
     }
 
     @Test
+    fun whenNobodyIsLeftTheWaitingSoulsAreToldOf() {
+        session.latest.set(Snapshot(16).also { it.stats = WorldStats(0, 0, 0, 2, 0, 0, 0) })
+        show()
+        compose.onNodeWithText("2 souls are waiting.").assertIsDisplayed()
+    }
+
+    @Test
     fun newNewsIsShownForAWhile() {
         session.latest.set(snapshot())
         show()

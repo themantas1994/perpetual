@@ -74,10 +74,22 @@ private const val RATE_SLACK = 0.9f
 fun showRate(speed: Speed, measured: Float): Boolean = speed != Speed.PAUSED && measured < speed.ticksPerSecond * RATE_SLACK
 
 /** What the lines around the map show, copied out of a snapshot, which may not be kept. */
-data class Hud(val tick: Tick, val people: Int, val perpetuals: Int, val animals: Int, val ticksPerSecond: Float, val newest: SimEvent?)
+data class Hud(
+    val tick: Tick,
+    val people: Int,
+    val perpetuals: Int,
+    val waitingSouls: Int,
+    val animals: Int,
+    val ticksPerSecond: Float,
+    val newest: SimEvent?,
+) {
+    /** The souls to tell of (spec 7.5): those that wait while nobody is left alive, otherwise 0. */
+    val soulsLeftWaiting: Int get() = if (people == 0) waitingSouls else 0
+}
 
-fun hudOf(s: Snapshot?): Hud? =
-    s?.let { Hud(it.tick, it.stats.people, it.stats.perpetuals, it.stats.animals, it.ticksPerSecond, it.news.lastOrNull()) }
+fun hudOf(s: Snapshot?): Hud? = s?.let {
+    Hud(it.tick, it.stats.people, it.stats.perpetuals, it.stats.waitingSouls, it.stats.animals, it.ticksPerSecond, it.news.lastOrNull())
+}
 
 /** Picks out the news that arrived since the player opened the screen. */
 class NewsTracker {

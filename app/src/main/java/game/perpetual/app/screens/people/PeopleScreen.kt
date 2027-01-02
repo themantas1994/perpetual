@@ -27,7 +27,6 @@ import game.perpetual.app.screens.chronicle.readWorld
 import game.perpetual.app.session.SimSession
 import game.perpetual.app.ui.Choices
 import game.perpetual.app.ui.CommandSender
-import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.app.ui.MessageBar
 import game.perpetual.app.ui.ScreenTitle
 import game.perpetual.core.contracts.Ref
@@ -79,8 +78,7 @@ fun PeopleScreen(
                         Heading(R.string.people_sort)
                         Choices(PeopleSort.entries, sort, { stringResource(sortName(it)) }, { sort = it })
                         Heading(R.string.people_show)
-                        val filters = if (LocalPerpetuals.current) PeopleFilter.entries else PeopleFilter.entries - PeopleFilter.PERPETUAL
-                        Choices(filters, filter, { stringResource(filterName(it)) }, { filter = it })
+                        Choices(PeopleFilter.entries, filter, { stringResource(filterName(it)) }, { filter = it })
                     }
                 }
                 if (read.failed) item { Text(stringResource(R.string.laws_unreadable), Modifier.padding(16.dp)) }

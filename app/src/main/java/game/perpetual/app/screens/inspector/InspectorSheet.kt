@@ -36,7 +36,6 @@ import game.perpetual.app.R
 import game.perpetual.app.session.SimSession
 import game.perpetual.app.settings.Settings
 import game.perpetual.app.ui.CommandSender
-import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.app.ui.MessageBar
 import game.perpetual.app.ui.Notice
 import game.perpetual.app.ui.TouchSize
@@ -267,14 +266,12 @@ private fun Actions(
             is Ref.Human -> {
                 if (onGive != null) Action(R.string.inspector_give) { onGive(ref.id) }
                 Action(R.string.inspector_heal) { sender.send(Command.Heal(ref.id)) }
-                if (LocalPerpetuals.current) {
-                    if (facts.perpetual) {
-                        Action(R.string.inspector_remove_perpetual) {
-                            ask(Question(askRemovePerpetual) { sender.send(Command.SetPerpetual(ref.id, false)) })
-                        }
-                    } else {
-                        Action(R.string.inspector_make_perpetual) { sender.send(Command.SetPerpetual(ref.id, true)) }
+                if (facts.perpetual) {
+                    Action(R.string.inspector_remove_perpetual) {
+                        ask(Question(askRemovePerpetual) { sender.send(Command.SetPerpetual(ref.id, false)) })
                     }
+                } else {
+                    Action(R.string.inspector_make_perpetual) { sender.send(Command.SetPerpetual(ref.id, true)) }
                 }
                 Action(R.string.inspector_end_life) {
                     val kill = { sender.send(Command.Kill(ref.id)) }

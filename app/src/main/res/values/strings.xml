@@ -140,6 +140,11 @@
     <string name="world_painting">Painting</string>
     <string name="world_placing">Placing</string>
     <string name="world_heat_notice">The device is very hot, so time runs slowly.</string>
+    <!-- On the map when everyone is dead and Perpetuals' souls wait for a body -->
+    <plurals name="world_souls_waiting">
+        <item quantity="one">%1$d soul is waiting.</item>
+        <item quantity="other">%1$d souls are waiting.</item>
+    </plurals>
     <!-- Paint sheet -->
     <string name="world_paint_land">Land</string>
     <string name="world_paint_water">Water</string>
@@ -1365,6 +1370,8 @@
     <string name="tool_man">Man</string>
     <string name="tool_age">Age</string>
     <string name="tool_perpetual">Perpetual</string>
+    <!-- In place of the age slider: the game chooses the age of a placed Perpetual -->
+    <string name="tool_perpetual_age">A Perpetual is placed aged %1$d.</string>
     <string name="tool_place_hint">Tap the map to place them.</string>
     <string name="tool_storm">Storm</string>
     <string name="tool_drought">Drought</string>
