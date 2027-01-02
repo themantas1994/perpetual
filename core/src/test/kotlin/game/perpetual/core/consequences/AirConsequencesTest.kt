@@ -15,8 +15,10 @@ import game.perpetual.core.contracts.DeathCause
 import game.perpetual.core.contracts.DisasterKind
 import game.perpetual.core.contracts.Phenomenon
 import game.perpetual.core.contracts.Refusal
+import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.world.addBody
 import game.perpetual.core.world.addMaterial
+import game.perpetual.core.world.canBurn
 import game.perpetual.core.world.effectiveWarmth
 import game.perpetual.core.world.fill
 import game.perpetual.core.world.flowRow
@@ -37,6 +39,12 @@ class AirConsequencesTest {
             setAir { copy(oxygen = oxygen) }
             fill(addMaterial(fuel = 5f))
         }.run {
+            // The world's own rules, before the god command, which has a guard of its own (2.8)
+            simulation.context.resources.rebuild(s)
+            val canBurnThere = canBurn(s, middle)
+            val fireThere = simulation.context.resources.distance(ResourceTag.FIRE, middle) == 0
+            assertEquals(oxygen >= 5f, canBurnThere, "can burn at oxygen $oxygen")
+            assertEquals(oxygen >= 5f, fireThere, "fire supplied at oxygen $oxygen")
             val result = simulation.apply(Command.Disaster(DisasterKind.FIRE, middle, 2))
             var burning = 0
             days(10) { burning += s.world.fireDays.count { it > 0 } }
@@ -125,7 +133,7 @@ class AirConsequencesTest {
         val dry = year(1f)
         val wet = year(9f)
         assertTrue(wet.moisture > dry.moisture, "moisture ${dry.moisture} and ${wet.moisture}")
-        assertTrue(wet.lightning > dry.lightning, "lightning ${dry.lightning} and ${wet.lightning}")
+        assertTrue(wet.lightning > 3 * dry.lightning, "lightning ${dry.lightning} and ${wet.lightning}")
         assertEquals(0, dry.floods)
         assertTrue(wet.floods > 0)
     }
