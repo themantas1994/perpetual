@@ -35,6 +35,9 @@ class PerpetualRow(
 ) {
     val living: Boolean get() = human >= 0
 
+    /** A soul on the way into a child is not waiting, so `RemoveSoul` would be refused (spec 8.1). */
+    val removable: Boolean get() = !living && !onTheWay
+
     /** What the inspector opens for it. */
     val ref: Ref get() = if (living) Ref.Human(human) else Ref.Soul(soul)
 }

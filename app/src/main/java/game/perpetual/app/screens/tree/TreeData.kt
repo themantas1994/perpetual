@@ -192,8 +192,9 @@ private fun tagsInReach(s: SimState, ctx: SimContext, slot: Int, reach: Int): In
 private fun met(s: SimState, slot: Int, exposure: Exposure): Boolean {
     val h = s.humans
     fun best(handled: Boolean, at: Int): Int {
-        val values = if (handled) h.bestHandled else h.bestSeen
-        return values[slot * SENSES + at].toInt() and 0xFF
+        val inHand = h.bestHandled[slot * SENSES + at].toInt() and 0xFF
+        // What was handled was seen as well
+        return if (handled) inHand else maxOf(inHand, h.bestSeen[slot * SENSES + at].toInt() and 0xFF)
     }
     fun tenths(value: Float) = kotlin.math.round(value * 10).toInt()
     return when (exposure) {

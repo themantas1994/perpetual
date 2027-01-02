@@ -22,9 +22,16 @@ class TestResources : Resources(null, null, null) {
             for (i in 0 until list.length) {
                 val node = list.item(i)
                 val name = node.attributes.getNamedItem("name").nodeValue
-                strings[name] = node.textContent.replace("\\'", "'").replace("\\\"", "\"").replace("\\n", "\n").replace("\\?", "?")
+                strings[name] = asAndroid(node.textContent)
             }
         }
+    }
+
+    /** Unquoted text loses its outer spaces and has each run of them made one, as AAPT2 does. */
+    private fun asAndroid(raw: String): String {
+        val quoted = raw.length > 1 && raw.startsWith('"') && raw.endsWith('"') && !raw.endsWith("\\\"")
+        val text = if (quoted) raw.substring(1, raw.length - 1) else raw.trim().replace(Regex("\\s+"), " ")
+        return text.replace("\\'", "'").replace("\\\"", "\"").replace("\\n", "\n").replace("\\?", "?")
     }
 
     override fun getString(id: Int): String = strings.getValue(names.getValue(id))

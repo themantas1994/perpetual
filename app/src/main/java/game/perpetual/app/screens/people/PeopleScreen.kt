@@ -34,11 +34,17 @@ import game.perpetual.core.contracts.Ref
 /** The tag of the list, for tests. */
 const val PEOPLE_LIST = "peopleList"
 
-/** The people (spec 10.8): search, sort and filter, with the waiting souls on top. */
+/** The people (spec 10.8): search, sort and filter, with the waiting souls on top. [onFollow] as in [ListActions]. */
 @Composable
-fun PeopleScreen(session: SimSession, onOpen: (Ref) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PeopleScreen(
+    session: SimSession,
+    onOpen: (Ref) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    onFollow: (human: Int, on: Boolean) -> Unit = { _, _ -> },
+) {
     val sender = remember(session) { CommandSender(session) }
-    val actions = rememberActions(sender)
+    val actions = rememberActions(sender, onFollow)
     var query by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(PeopleSort.NAME) }
     var filter by rememberSaveable { mutableStateOf(PeopleFilter.ALL) }

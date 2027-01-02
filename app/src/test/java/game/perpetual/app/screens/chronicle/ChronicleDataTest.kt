@@ -48,6 +48,28 @@ class ChronicleDataTest {
     }
 
     @Test
+    fun `firsts leave out foundings and later flights`() {
+        val s = makeState()
+        s.chronicle += SimEvent(1, EventKind.SETTLEMENT_FOUNDED, keep = true)
+        s.chronicle += SimEvent(2, EventKind.JOURNEY, tag = "crewOrbit", keep = true)
+        s.chronicle += SimEvent(3, EventKind.JOURNEY, tag = "mineSpace", keep = true)
+        s.chronicle += SimEvent(4, EventKind.JOURNEY, tag = "crewOrbit", keep = true)
+        val years = chronicleYears(readChronicle(s), ChronicleFilter.FIRSTS)
+        assertEquals(listOf(3, 2), years.flatMap { it.entries }.map { it.tick })
+    }
+
+    @Test
+    fun `an entry keeps its key when newer ones are added`() {
+        val s = world()
+        val before = readChronicle(s)
+        val old = before.entries.associateWith { before.keyOf(it) }
+        s.chronicle += SimEvent(500, EventKind.DISASTER, keep = true)
+        val after = readChronicle(s)
+        assertEquals(old.values.toList(), old.keys.map { after.keyOf(it) })
+        assertEquals(after.entries.size, after.entries.map { after.keyOf(it) }.toSet().size)
+    }
+
+    @Test
     fun `the entry about something that is gone`() {
         val entries = readChronicle(world()).entries
         assertEquals(400, entries.first { isAbout(it, Ref.Human(3)) }.tick)

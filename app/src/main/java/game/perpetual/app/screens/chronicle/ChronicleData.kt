@@ -5,6 +5,7 @@ import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.Ref
 import game.perpetual.core.contracts.SimEvent
 import game.perpetual.core.contracts.SimState
+import java.util.IdentityHashMap
 
 /** The filters of spec 10.8, and no filter. */
 enum class ChronicleFilter { ALL, FIRSTS, PINNED_DEATHS, DISASTERS, LOSSES, PERPETUALS }
@@ -13,7 +14,19 @@ enum class ChronicleFilter { ALL, FIRSTS, PINNED_DEATHS, DISASTERS, LOSSES, PERP
 class YearTotals(val births: Int, val deaths: Int)
 
 /** A copy of the chronicle: [entries] newest first, [totals] by year from year 1. */
-class ChronicleData(val entries: List<SimEvent>, val totals: List<YearTotals>, val pinned: Set<Int>)
+class ChronicleData(val entries: List<SimEvent>, val totals: List<YearTotals>, val pinned: Set<Int>) {
+    private val numbers by lazy {
+        IdentityHashMap<SimEvent, Int>().also { map -> entries.forEachIndexed { i, e -> map[e] = entries.size - i } }
+    }
+
+    /** The earliest kept `JOURNEY` of each mission: every success is kept, so the later ones are no firsts. */
+    val firstFlights: Set<SimEvent> by lazy {
+        entries.asReversed().filter { it.kind == EventKind.JOURNEY }.distinctBy { it.tag }.toHashSet()
+    }
+
+    /** The place of [e] counted from the oldest entry, which stays when newer ones are added: the chronicle only grows. */
+    fun keyOf(e: SimEvent): Int = numbers.getValue(e)
+}
 
 /** A year and what happened in it. */
 class ChronicleYear(val year: Int, val totals: YearTotals?, val entries: List<SimEvent>)
@@ -24,15 +37,13 @@ fun readChronicle(s: SimState): ChronicleData = ChronicleData(
     s.pins.toHashSet(),
 )
 
-fun ChronicleFilter.takes(e: SimEvent, pinned: Set<Int>): Boolean = when (this) {
+fun ChronicleFilter.takes(e: SimEvent, data: ChronicleData): Boolean = when (this) {
     ChronicleFilter.ALL -> true
 
-    // The chronicle keeps a discovery or a gift only the first time (spec 13.4); a kept journey is the first flight to space
-    ChronicleFilter.FIRSTS ->
-        e.kind == EventKind.DISCOVERY || e.kind == EventKind.GIFT || e.kind == EventKind.JOURNEY ||
-            e.kind == EventKind.SETTLEMENT_FOUNDED
+    // The chronicle keeps a discovery or a gift only the first time (spec 13.4). Foundings are listed apart from firsts (10.8)
+    ChronicleFilter.FIRSTS -> e.kind == EventKind.DISCOVERY || e.kind == EventKind.GIFT || e in data.firstFlights
 
-    ChronicleFilter.PINNED_DEATHS -> e.kind == EventKind.DEATH && e.actor in pinned
+    ChronicleFilter.PINNED_DEATHS -> e.kind == EventKind.DEATH && e.actor in data.pinned
 
     ChronicleFilter.DISASTERS -> e.kind == EventKind.DISASTER || e.kind == EventKind.EPIDEMIC
 
@@ -50,7 +61,7 @@ fun ChronicleFilter.takes(e: SimEvent, pinned: Set<Int>): Boolean = when (this) 
  * seen.
  */
 fun chronicleYears(data: ChronicleData, filter: ChronicleFilter): List<ChronicleYear> {
-    val byYear = data.entries.filter { filter.takes(it, data.pinned) }.groupBy { yearOf(it.tick) }
+    val byYear = data.entries.filter { filter.takes(it, data) }.groupBy { yearOf(it.tick) }
     val years = HashSet(byYear.keys)
     if (filter == ChronicleFilter.ALL) {
         data.totals.forEachIndexed { i, t -> if (t.births > 0 || t.deaths > 0) years += i + 1 }

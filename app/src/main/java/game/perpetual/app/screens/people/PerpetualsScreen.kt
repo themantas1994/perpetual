@@ -32,12 +32,18 @@ const val PERPETUALS_LIST = "perpetualsList"
 
 /**
  * Every Perpetual, living or waiting (spec 10.8), searched by present and former names. [onOpen] opens one in the inspector; the
- * star follows a living one.
+ * star follows a living one. [onFollow] as in [ListActions].
  */
 @Composable
-fun PerpetualsScreen(session: SimSession, onOpen: (Ref) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PerpetualsScreen(
+    session: SimSession,
+    onOpen: (Ref) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    onFollow: (human: Int, on: Boolean) -> Unit = { _, _ -> },
+) {
     val sender = remember(session) { CommandSender(session) }
-    val actions = rememberActions(sender)
+    val actions = rememberActions(sender, onFollow)
     var query by rememberSaveable { mutableStateOf("") }
     val read = readWorld(session, actions.changes) { s, _ -> readPerpetuals(s) }
     val all = read.value

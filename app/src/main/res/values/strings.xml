@@ -1186,7 +1186,7 @@
     <string name="people_none">There is nobody yet.</string>
     <string name="people_none_found">Nobody matches.</string>
     <!-- Between the facts under a name -->
-    <string name="people_separator"> · </string>
+    <string name="people_separator">" · "</string>
     <!-- Age -->
     <plurals name="people_years">
         <item quantity="one">%1$d year old</item>
@@ -1274,8 +1274,8 @@
         <item quantity="one">At least %1$d year old</item>
         <item quantity="other">At least %1$d years old</item>
     </plurals>
-    <string name="tree_or"> or </string>
-    <string name="tree_and"> and </string>
+    <string name="tree_or">" or "</string>
+    <string name="tree_and">" and "</string>
     <string name="tree_near">Present near %1$s</string>
     <string name="tree_not_near">Not present near %1$s</string>
     <string name="tree_no_settlement">There is no settlement yet</string>

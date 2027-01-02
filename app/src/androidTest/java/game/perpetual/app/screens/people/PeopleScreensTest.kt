@@ -40,7 +40,7 @@ class PeopleScreensTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    /** Ona (101) is a Perpetual who was once Tarek; Bero (402) is a soul with no body. */
+    /** Ona (101) is a Perpetual who was once Tarek; Bero (402) is a soul on the way into a child, Lumi (403) one that waits. */
     private val session = FakeSession(
         makeFullState().apply {
             pins.clear()
@@ -56,12 +56,16 @@ class PeopleScreensTest {
 
     @Test
     fun aPerpetualIsFoundByAFormerNameAndFollowedFromTheList() {
-        compose.setContent { PerpetualsScreen(session, { opened += it }, {}) }
+        val followed = ArrayList<Pair<Int, Boolean>>()
+        compose.setContent {
+            PerpetualsScreen(session, { opened += it }, {}, onFollow = { human, on -> followed += human to on })
+        }
         search().fill("tarek")
         compose.onNodeWithText("Bero").assertDoesNotExist()
         compose.onNodeWithContentDescription(text(R.string.people_follow, "Ona")).performClick()
         compose.onNodeWithText("Ona").performClick()
         assertEquals(listOf("pin 101 true"), session.calls)
+        assertEquals(listOf(101 to true), followed)
         assertEquals(listOf<Ref>(Ref.Human(101)), opened)
     }
 
@@ -69,14 +73,16 @@ class PeopleScreensTest {
     fun aSoulIsRemovedOnlyAfterAsking() {
         compose.setContent { PerpetualsScreen(session, { opened += it }, {}) }
         search().fill("Bero")
-        val remove = compose.onNodeWithContentDescription(text(R.string.people_remove_soul_label, "Bero"))
+        compose.onNodeWithContentDescription(text(R.string.people_remove_soul_label, "Bero")).assertDoesNotExist()
+        search().fill("Lumi")
+        val remove = compose.onNodeWithContentDescription(text(R.string.people_remove_soul_label, "Lumi"))
         remove.performClick()
         compose.onNode(button(R.string.home_cancel)).performClick()
         assertEquals(0, session.sent.size)
         remove.performClick()
         // The row's button reads the same, so the answer is looked for in the dialog
         compose.onNode(button(R.string.people_remove_soul) and hasAnyAncestor(isDialog())).performClick()
-        assertEquals(402, (session.sent.single() as Command.RemoveSoul).soul)
+        assertEquals(403, (session.sent.single() as Command.RemoveSoul).soul)
     }
 
     @Test

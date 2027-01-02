@@ -69,7 +69,7 @@ fun ChroniclePanel(session: SimSession, onGoTo: (TileIndex) -> Unit, modifier: M
     val data = read.value
     val years = remember(data, filter) { data?.let { chronicleYears(it, filter) }.orEmpty() }
     val list = rememberLazyListState()
-    var scrolled by rememberSaveable { mutableStateOf(false) }
+    var scrolled by rememberSaveable(about?.toString()) { mutableStateOf(false) }
     LaunchedEffect(data != null, about) {
         if (about == null || data == null || scrolled) return@LaunchedEffect
         // Item 0 is the filters; then each year has a heading before its entries
@@ -87,7 +87,7 @@ fun ChroniclePanel(session: SimSession, onGoTo: (TileIndex) -> Unit, modifier: M
     }
     val res = LocalResources.current
     LazyColumn(modifier.fillMaxWidth().testTag(CHRONICLE_LIST), list) {
-        item {
+        item(key = "filters") {
             Choices(
                 ChronicleFilter.entries,
                 filter,
@@ -96,11 +96,11 @@ fun ChroniclePanel(session: SimSession, onGoTo: (TileIndex) -> Unit, modifier: M
                 Modifier.padding(horizontal = 12.dp),
             )
         }
-        if (read.failed) item { Line(stringResource(R.string.laws_unreadable)) }
-        if (data != null && years.isEmpty()) item { Line(stringResource(R.string.chronicle_empty)) }
+        if (read.failed) item(key = "failed") { Line(stringResource(R.string.laws_unreadable)) }
+        if (data != null && years.isEmpty()) item(key = "empty") { Line(stringResource(R.string.chronicle_empty)) }
         for (year in years) {
-            item { YearHeading(year) }
-            items(year.entries) { Entry(eventText(res, it), it, data?.pinned.orEmpty(), onGoTo) }
+            item(key = "year ${year.year}") { YearHeading(year) }
+            items(year.entries, key = { data!!.keyOf(it) }) { Entry(eventText(res, it), it, data?.pinned.orEmpty(), onGoTo) }
         }
     }
 }

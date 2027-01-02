@@ -1,7 +1,10 @@
 package game.perpetual.app.screens.tree
 
+import game.perpetual.app.R
 import game.perpetual.app.ui.text.TestResources
+import game.perpetual.core.contracts.Deposit
 import game.perpetual.core.contracts.EventKind
+import game.perpetual.core.contracts.Exposure
 import game.perpetual.core.contracts.Record
 import game.perpetual.core.contracts.RecordMaterial
 import game.perpetual.core.contracts.ResourceTag
@@ -76,6 +79,28 @@ class TreeDataTest {
         assertEquals(listOf(false), readNode(s, makeContext(), 2, id)!!.experiences.map { it.met })
         s.humans.bestHandled[s.humans.slotOf(id) * 18 + 17] = 60
         assertEquals(listOf(true), readNode(s, makeContext(), 2, id)!!.experiences.map { it.met })
+    }
+
+    @Test
+    fun `what was handled was seen as well`() {
+        val tree = TreeLoader.load(javaClass.getResourceAsStream("/tech-tree.json")!!.use { it.readBytes().decodeToString() })
+        val node = tree.nodes.first { it.id == "ore-finding" }
+        val s = makeState(tree = tree)
+        val id = s.makeHuman { slot -> for (at in 5 until 17) bestHandled[slot * 18 + at] = 100 }
+        val page = readNode(s, makeContext(), node.index, id)!!
+        val deposits = page.experiences.filter { it.exposure is Exposure.DepositSeen }
+        assertTrue(deposits.isNotEmpty())
+        assertTrue(deposits.all { it.met == true })
+    }
+
+    @Test
+    fun `parts of a sentence are joined with their spaces`() {
+        val res = TestResources()
+        val material = Exposure.MaterialSeen(handled = true, min = mapOf("hardness" to 4f, "edge" to 4f))
+        assertTrue(" and " in exposureText(res, material, emptyList()))
+        val deposits = Exposure.DepositSeen(anyOf = listOf(Deposit.COPPER, Deposit.TIN), handled = false, min = 1f)
+        assertTrue(" or " in exposureText(res, deposits, emptyList()))
+        assertEquals(" · ", res.getString(R.string.people_separator))
     }
 
     @Test

@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,21 +34,32 @@ import game.perpetual.core.contracts.Command
 
 /**
  * What the two lists share: following with the star, and removing a waiting soul after asking. [changes] grows when the list must
- * be read again.
+ * be read again. [onFollow] is told when a pin or an unpin is taken, so that the camera follows or stops (spec 10.6); when
+ * unpinning, the caller stops only if that person is the one followed.
  */
-class ListActions(val sender: CommandSender) {
+class ListActions(val sender: CommandSender, private val onFollow: (human: Int, on: Boolean) -> Unit = { _, _ -> }) {
     private var pins by mutableIntStateOf(0)
     var asked by mutableStateOf<PerpetualRow?>(null)
 
     val changes: Int get() = pins + sender.changes
 
     fun pin(human: Int, on: Boolean) {
-        sender.session.pin(human, on) { done -> if (done) pins++ else sender.say(R.string.people_pins_full) }
+        sender.session.pin(human, on) { done ->
+            if (done) {
+                onFollow(human, on)
+                pins++
+            } else {
+                sender.say(R.string.people_pins_full)
+            }
+        }
     }
 }
 
 @Composable
-fun rememberActions(sender: CommandSender): ListActions = remember(sender) { ListActions(sender) }
+fun rememberActions(sender: CommandSender, onFollow: (human: Int, on: Boolean) -> Unit): ListActions {
+    val follow by rememberUpdatedState(onFollow)
+    return remember(sender) { ListActions(sender) { human, on -> follow(human, on) } }
+}
 
 /** The question of spec 10.5 before a soul is removed. */
 @Composable
@@ -119,7 +131,7 @@ fun PerpetualLine(p: PerpetualRow, actions: ListActions, onOpen: () -> Unit) {
     NameRow(p.name, details, onOpen) {
         if (p.living) {
             Star(p.name, p.pinned) { actions.pin(p.human, it) }
-        } else {
+        } else if (p.removable) {
             val label = stringResource(R.string.people_remove_soul_label, p.name)
             TextButton({ actions.asked = p }, Modifier.heightIn(min = TouchSize).semantics { contentDescription = label }) {
                 Text(stringResource(R.string.people_remove_soul))

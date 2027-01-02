@@ -58,6 +58,25 @@ class PeopleDataTest {
     }
 
     @Test
+    fun `a soul in a womb is not offered for removal`() {
+        val rows = readPerpetuals(world())
+        assertEquals(listOf(403, 404), rows.filter { it.removable }.map { it.soul })
+    }
+
+    @Test
+    fun `the star tells the caller to follow, and to stop, only when the pin is taken`() {
+        val session = FakeSession(world())
+        val followed = ArrayList<Pair<Int, Boolean>>()
+        val actions = ListActions(CommandSender(session)) { human, on -> followed += human to on }
+        actions.pin(101, true)
+        actions.pin(101, false)
+        assertEquals(listOf(101 to true, 101 to false), followed)
+        session.canPin = false
+        actions.pin(5, true)
+        assertEquals(2, followed.size)
+    }
+
+    @Test
     fun `a twenty first pin is said to be refused`() {
         val session = FakeSession().apply { canPin = false }
         val sender = CommandSender(session)
