@@ -43,12 +43,19 @@ class EventTextTest {
 
     private fun tagOf(kind: EventKind): String? = when (kind) {
         EventKind.DEATH, EventKind.INJURY -> DeathCause.HUNGER.name
+
         EventKind.DISCOVERY, EventKind.LESSON, EventKind.GIFT, EventKind.RECORD_LOST, EventKind.KNOWLEDGE_LOST,
-        EventKind.KNOWLEDGE_DORMANT -> "make-fire"
+        EventKind.KNOWLEDGE_DORMANT,
+        -> "make-fire"
+
         EventKind.FIRST_SIGHT -> "naturalFire"
+
         EventKind.DISASTER -> DisasterKind.FLOOD.name
+
         EventKind.EPIDEMIC -> "Grey cough"
+
         EventKind.EXTINCTION -> "Wolf"
+
         else -> null
     }
 
