@@ -35,8 +35,8 @@ import game.perpetual.core.world.DistanceResourceIndex
 import game.perpetual.core.world.EnvironmentSystem
 import game.perpetual.core.world.addBody
 import game.perpetual.core.world.flow
-import game.perpetual.core.world.tile
 import game.perpetual.core.world.generateWorld
+import game.perpetual.core.world.tile
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
