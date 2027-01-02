@@ -29,7 +29,8 @@ internal fun keep(mind: Mind, soul: Int, m: Memory) {
 fun feelingAt(s: SimState, human: Int, tile: TileIndex): Float {
     val list = s.minds[human]?.memories ?: return 0f
     var total = 0f
-    for (m in list) if (m.tile == tile) total += m.feeling.toFloat()
+    // By index: an iterator for every question is an allocation wherever the compiler does not do away with it
+    for (i in list.indices) if (list[i].tile == tile) total += list[i].feeling.toFloat()
     return total
 }
 
