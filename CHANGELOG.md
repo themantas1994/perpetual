@@ -35,7 +35,8 @@ The layout follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 - New World: nothing moves any more when the first preview appears, so a tap on Create cannot land on another button. Giving up a world
   before the preview showed the last change draws it then.
-- Forms for a building or a body of water no longer undo what changed in the world while they were open.
+- Forms for a building or a body of water no longer undo what changed in the world while they were open, and a rotation keeps an open form
+  with what was typed.
 
 ### Removed
 - None yet.

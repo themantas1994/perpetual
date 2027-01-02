@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -67,10 +69,16 @@ class InspectorActionsTest {
     private var givenTo: Int? = null
     private var perpetuals = true
 
-    private fun show(ref: Ref, settings: Settings = Settings(), fontScale: Float = 1f, width: Int? = null) {
+    private fun show(
+        ref: Ref,
+        settings: Settings = Settings(),
+        fontScale: Float = 1f,
+        width: Int? = null,
+        place: (@Composable () -> Unit) -> Unit = { compose.setContent(it) },
+    ) {
         session.inspect.value = describe(session.state, ref)
         val hooks = InspectorHooks(FakeSettings(settings), follower, onGive = { givenTo = it }, onChronicle = { chronicle = it })
-        compose.setContent {
+        place {
             val density = LocalDensity.current.density
             CompositionLocalProvider(
                 LocalInspectorHooks provides hooks,
@@ -273,6 +281,19 @@ class InspectorActionsTest {
         val command = sent<Command.EditTile>()
         assertEquals(60, command.moisture)
         assertEquals(true, command.hold)
+    }
+
+    @Test
+    fun aRotationKeepsTheFormAndWhatWasTyped() {
+        val tester = StateRestorationTester(compose)
+        show(Ref.Human(session.state.makeHuman())) { tester.setContent(it) }
+        compose.onNodeWithContentDescription("Edit").performClick()
+        compose.onNodeWithTag(fieldTag("name")).performScrollTo().fill("Ona")
+
+        tester.emulateSavedInstanceStateRestore()
+
+        apply()
+        assertEquals("Ona", sent<Command.EditHuman>().patch.name)
     }
 
     @Test
