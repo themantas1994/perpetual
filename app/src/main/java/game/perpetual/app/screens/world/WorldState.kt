@@ -11,7 +11,20 @@ import game.perpetual.core.contracts.Tick
 import game.perpetual.core.contracts.TileIndex
 
 /** The entries of the ☰ menu (spec 10.4). Only those that the caller offers are shown. */
-enum class WorldMenuItem { CHRONICLE, PEOPLE, TECH_TREE, WORLD_LAWS, MAP_MODES, SAVE, EXPORT, SETTINGS, HELP, DEBUG_FILE, HOME }
+enum class WorldMenuItem {
+    CHRONICLE,
+    PEOPLE,
+    PERPETUALS,
+    TECH_TREE,
+    WORLD_LAWS,
+    MAP_MODES,
+    SAVE,
+    EXPORT,
+    SETTINGS,
+    HELP,
+    DEBUG_FILE,
+    HOME,
+}
 
 /**
  * A tool beside Look and Paint: Life, People, Events. [sheet] is drawn while the tool is on, and [onTap] gets the taps on the map.

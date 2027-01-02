@@ -155,6 +155,37 @@ class PeopleCommandsTest {
     }
 
     @Test
+    fun `a name that is taken gets that of a living parent first`() {
+        val god = God()
+        val s = god.s
+        val mother = s.makeHuman { name[it] = "Ireka" }
+        val child = s.makeHuman { this.mother[it] = mother }
+        s.makeHuman { name[it] = "Tamu" }
+        god.ok(Command.EditHuman(child, HumanPatch(name = "Tamu")))
+        assertEquals("Tamu of Ireka", s.humans.name[s.humans.slotOf(child)])
+        s.makeHuman { name[it] = "Ona" }
+        s.makeHuman { name[it] = "Ona of Ireka" }
+        god.ok(Command.EditHuman(child, HumanPatch(name = "Ona")))
+        assertEquals("Ona 2", s.humans.name[s.humans.slotOf(child)])
+    }
+
+    @Test
+    fun `whoever is put somewhere else plans anew, and the dead have no memories to edit`() {
+        val god = God()
+        val s = god.s
+        val id = s.makeHuman { purpose[it] = 3 }
+        god.ok(Command.EditHuman(id, HumanPatch(name = "Ona")))
+        assertEquals(3, s.humans.purpose[0].toInt())
+        god.ok(Command.EditHuman(id, HumanPatch(tile = god.tile(3, 3))))
+        assertEquals(-1, s.humans.purpose[0].toInt())
+
+        s.minds.getValue(id).memories += Memory(0, EventKind.JOURNEY, -1, 0, null, 10, 30f)
+        god.ok(Command.Kill(id))
+        assertTrue(id in s.minds, "until MemorySystem has run")
+        god.refused(Refusal.NOT_FOUND, Command.EditMemory(id, 0))
+    }
+
+    @Test
     fun `T-GOD-1 EditHuman is refused for nobody, a bad value, water and an empty name`() {
         val id = s.makeHuman()
         god.refused(Refusal.NOT_FOUND, Command.EditHuman(999, HumanPatch(health = 1f)))

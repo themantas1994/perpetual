@@ -24,4 +24,7 @@ Rules worth knowing before a change:
 - A place is judged by what people can gather on foot from it, not by what grows there. Bands starved beside food across a river.
   What foragers leave standing does not count, a new home is at most 5 tiles on foot from its founders, and a place that takes more
   than 64 steps to walk to is passed over.
+- A settlement without fields that has nothing in store and little around it leaves even its buildings: bands that had put up a store
+  starved beside it. Those whom the heat harms leave too.
+- More than 6 dry tiles on the way cost lives at each crossing, so what is behind them has to be twice as good.
 - Most settlements look around or try to split on their own day of the month, so that no day has all the searches.

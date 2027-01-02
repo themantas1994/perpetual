@@ -27,6 +27,12 @@ internal class RecordWear {
     fun wear(s: SimState, ctx: SimContext) {
         if (lostAt.size != s.tree.nodes.size) lostAt = IntArray(s.tree.nodes.size)
         lostAt.fill(-1)
+        // The player may have destroyed some since yesterday
+        for (i in ctx.events.indices) {
+            val event = ctx.events[i]
+            if (event.kind != EventKind.RECORD_LOST) continue
+            for (node in s.tree.nodes.indices) if (s.tree.nodes[node].id == event.tag) lostAt[node] = event.tile
+        }
         val records = s.records
         if (records.isEmpty()) return
         markWarned(s)

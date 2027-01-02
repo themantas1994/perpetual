@@ -56,6 +56,24 @@ internal class FarmRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally)
         }
     }
 
+    override fun foodOf(s: SimState, slot: Int, g: Int, town: Settlement, a: ActionDef, e: Float, later: Boolean, ctx: SimContext): Float {
+        val kind = variant(a)
+        val t = find(s, slot, g, town, a, ctx)
+        if (kind == Variant.GATHER) return if (t < 0) 0f else takeable(s, t, LifeModeRates.SEEDS_PER_E * e)
+        val count = (LifeModeRates.FIELDS_PER_E * e).toInt()
+        if (t < 0 || count == 0) return 0f
+        val full = LifeModeRates.YIELD_PER_GROWTH * growth(s, town, t) *
+            (LifeModeRates.YIELD_BASE + LifeModeRates.YIELD_PER_LEVEL * levelOf(e))
+        return count * when {
+            kind == Variant.FERTILISE -> if (later) full * LifeModeRates.FERTILISE / 100f else 0f
+
+            isSite(s, t, SiteType.FIELD) && inWindow(s, t) ->
+                full * minOf(1f, s.world.tended[t] / LifeModeRates.FULL_TENDING.toFloat())
+
+            else -> if (later) full / LifeModeRates.FULL_TENDING else 0f
+        }
+    }
+
     // ---- Fields
 
     /** A field to harvest or to tend, or the ground where the next one goes. */
@@ -197,7 +215,19 @@ internal class FarmRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally)
 
     // ---- Wild plants and tired soil
 
-    private fun isWildFood(s: SimState, t: TileIndex): Boolean = isLand(s, t) && biomass(s, t, tally.plants.edible(s)) >= SEEN_BIOMASS
+    /** What is left standing does not count: [pick] never takes it. */
+    private fun isWildFood(s: SimState, t: TileIndex): Boolean =
+        isLand(s, t) && unitsOn(s, t, tally.plants.edible(s)) * LifeModeRates.BIOMASS_PER_UNIT >= SEEN_BIOMASS
+
+    /** What [gather] would get from [at], at most [most]. */
+    private fun takeable(s: SimState, at: TileIndex, most: Float): Float {
+        var left = most
+        val plants = tally.plants.edible(s)
+        forTiles(s.world.side, at, LifeModeRates.GATHER_RANGE) { t ->
+            if (left > 0f && isLand(s, t)) left -= unitsOn(s, t, plants)
+        }
+        return most - maxOf(0f, left)
+    }
 
     private fun isTired(s: SimState, t: TileIndex): Boolean = isSite(s, t, SiteType.FIELD) && s.world.fatigue[t] >= LifeModeRates.FERTILISE
 
@@ -232,7 +262,7 @@ internal class FarmRule(parts: LifeParts, tally: Tally) : LifeRule(parts, tally)
         /** Where the score of a ranked tile begins in its key, above the distance and the tile. */
         const val SCORE_BITS = 40
 
-        /** Biomass from which plants count as there (spec 2.13). */
+        /** Biomass to be had from which plants count as there (spec 2.13). */
         const val SEEN_BIOMASS = 20
     }
 }

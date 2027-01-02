@@ -21,7 +21,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +36,7 @@ import game.perpetual.app.R
 import game.perpetual.app.session.SimSession
 import game.perpetual.app.settings.Settings
 import game.perpetual.app.ui.CommandSender
+import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.app.ui.MessageBar
 import game.perpetual.app.ui.Notice
 import game.perpetual.app.ui.TouchSize
@@ -46,7 +46,6 @@ import game.perpetual.core.contracts.Ref
 import game.perpetual.core.contracts.Row
 import game.perpetual.core.contracts.SimState
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Row as Line
 
 /** The tag of the list of rows, for tests. */
@@ -65,6 +64,26 @@ fun InspectorSheet(session: SimSession, onClose: () -> Unit) {
     key(view.ref) { Inspector(session, view, onClose) }
 }
 
+/** The forms there are. Which one is open is kept through a rotation, and the form itself is made anew from the world. */
+private enum class FormKind { THING, SITE, WATER, GROUND }
+
+private fun formOf(kind: FormKind, ref: Ref, s: SimState): Form? = when (ref) {
+    is Ref.Human -> humanForm(s, ref.id)
+
+    is Ref.Animal -> animalForm(s, ref.id)
+
+    is Ref.Settlement -> settlementForm(s, ref.id)
+
+    is Ref.Tile -> when (kind) {
+        FormKind.THING -> null
+        FormKind.SITE -> siteForm(s, ref.index)
+        FormKind.WATER -> waterForm(s, ref.index)
+        FormKind.GROUND -> groundForm(s, ref.index)
+    }
+
+    is Ref.Record, is Ref.Soul -> null
+}
+
 /** A question that is asked before [action] runs. */
 private class Question(val text: String, val action: () -> Unit)
 
@@ -73,12 +92,11 @@ private fun Inspector(session: SimSession, view: InspectView, onClose: () -> Uni
     val hooks = LocalInspectorHooks.current
     val options by remember(hooks) { hooks.settings?.current ?: MutableStateFlow(Settings()) }.collectAsStateWithLifecycle()
     val sender = remember(session) { CommandSender(session) }
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var facts by remember { mutableStateOf<Facts?>(null) }
     var pins by remember { mutableIntStateOf(0) }
+    var opened by rememberSaveable { mutableStateOf<FormKind?>(null) }
     var form by remember { mutableStateOf<Form?>(null) }
-    var giving by remember { mutableStateOf(false) }
     var question by remember { mutableStateOf<Question?>(null) }
 
     LaunchedEffect(view, sender.changes, pins) { facts = session.query { s, _ -> factsOf(s, view.ref) } }
@@ -87,17 +105,18 @@ private fun Inspector(session: SimSession, view: InspectView, onClose: () -> Uni
     val names = remember(context, known?.nodes?.ids) { TreeNames(context, known?.nodes ?: Nodes.NONE) }
     val title = title(view, names)
 
-    fun open(read: (SimState) -> Form?) {
-        scope.launch {
-            giving = false
-            form = session.query { s, _ -> read(s) }
-        }
+    LaunchedEffect(opened) {
+        form = opened?.let { kind -> session.query { s, _ -> formOf(kind, view.ref, s) } }
+        // What went away meanwhile has no form
+        if (form == null) opened = null
     }
 
-    BackHandler(form != null || giving) {
+    fun close() {
+        opened = null
         form = null
-        giving = false
     }
+
+    BackHandler(form != null, ::close)
 
     Surface(Modifier.fillMaxWidth()) {
         Column {
@@ -119,11 +138,9 @@ private fun Inspector(session: SimSession, view: InspectView, onClose: () -> Uni
                         }
                     }
                 },
-                onEdit = when (val ref = view.ref) {
-                    is Ref.Human -> ({ open { humanForm(it, ref.id) } })
-                    is Ref.Animal -> ({ open { animalForm(it, ref.id) } })
-                    is Ref.Settlement -> ({ open { settlementForm(it, ref.id) } })
-                    else -> null
+                onEdit = when (view.ref) {
+                    is Ref.Human, is Ref.Animal, is Ref.Settlement -> ({ opened = FormKind.THING })
+                    is Ref.Tile, is Ref.Record, is Ref.Soul -> null
                 },
                 onClose = {
                     session.select(null)
@@ -134,17 +151,7 @@ private fun Inspector(session: SimSession, view: InspectView, onClose: () -> Uni
             val human = (view.ref as? Ref.Human)?.id
             val open = form
             when {
-                open != null -> FormView(open, sender, Modifier.weight(1f, fill = false)) { form = null }
-
-                giving && human != null && known != null -> NodePicker(
-                    title = title,
-                    nodes = known.nodes,
-                    owned = view.sections.flatMap { it.second }.mapNotNull { (it as? Row.Bar)?.label }.toSet(),
-                    names = names,
-                    onPick = { node -> sender.send(Command.GrantNode(human, node)) { giving = false } },
-                    onCancel = { giving = false },
-                    modifier = Modifier.weight(1f, fill = false),
-                )
+                open != null -> FormView(open, sender, Modifier.weight(1f, fill = false), ::close)
 
                 else -> Body(
                     view = view,
@@ -163,8 +170,8 @@ private fun Inspector(session: SimSession, view: InspectView, onClose: () -> Uni
                         settings = options,
                         sender = sender,
                         ask = { question = it },
-                        onGive = { giving = true },
-                        open = ::open,
+                        onGive = hooks.onGive,
+                        open = { opened = it },
                     )
                 }
             }
@@ -249,8 +256,8 @@ private fun Actions(
     settings: Settings,
     sender: CommandSender,
     ask: (Question) -> Unit,
-    onGive: () -> Unit,
-    open: ((SimState) -> Form?) -> Unit,
+    onGive: ((Int) -> Unit)?,
+    open: (FormKind) -> Unit,
 ) {
     val askEndLife = stringResource(R.string.inspector_ask_end_life, title)
     val askRemoveSoul = stringResource(R.string.inspector_ask_remove_soul, title)
@@ -258,14 +265,16 @@ private fun Actions(
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
         when (val ref = view.ref) {
             is Ref.Human -> {
-                Action(R.string.inspector_give, onGive)
+                if (onGive != null) Action(R.string.inspector_give) { onGive(ref.id) }
                 Action(R.string.inspector_heal) { sender.send(Command.Heal(ref.id)) }
-                if (facts.perpetual) {
-                    Action(R.string.inspector_remove_perpetual) {
-                        ask(Question(askRemovePerpetual) { sender.send(Command.SetPerpetual(ref.id, false)) })
+                if (LocalPerpetuals.current) {
+                    if (facts.perpetual) {
+                        Action(R.string.inspector_remove_perpetual) {
+                            ask(Question(askRemovePerpetual) { sender.send(Command.SetPerpetual(ref.id, false)) })
+                        }
+                    } else {
+                        Action(R.string.inspector_make_perpetual) { sender.send(Command.SetPerpetual(ref.id, true)) }
                     }
-                } else {
-                    Action(R.string.inspector_make_perpetual) { sender.send(Command.SetPerpetual(ref.id, true)) }
                 }
                 Action(R.string.inspector_end_life) {
                     val kill = { sender.send(Command.Kill(ref.id)) }
@@ -284,9 +293,9 @@ private fun Actions(
             }
 
             is Ref.Tile -> {
-                Action(R.string.inspector_edit_site) { open { siteForm(it, ref.index) } }
-                if (facts.water) Action(R.string.inspector_edit_water) { open { waterForm(it, ref.index) } }
-                if (settings.tileEditing && !facts.water) Action(R.string.inspector_edit_ground) { open { groundForm(it, ref.index) } }
+                Action(R.string.inspector_edit_site) { open(FormKind.SITE) }
+                if (facts.water) Action(R.string.inspector_edit_water) { open(FormKind.WATER) }
+                if (settings.tileEditing && !facts.water) Action(R.string.inspector_edit_ground) { open(FormKind.GROUND) }
             }
 
             is Ref.Settlement -> Unit

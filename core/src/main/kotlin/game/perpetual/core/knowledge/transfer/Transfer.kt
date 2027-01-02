@@ -11,7 +11,7 @@ import game.perpetual.core.humans.changeBond
 
 /**
  * The player's gift (spec 5.9): [node] and every earlier node that the person lacks, the first listed of a choice of which they know
- * none. Neither age nor resources are asked. Returns the nodes given, each after those it needs, empty if there was nothing to give.
+ * none. Neither age nor resources are asked. Each raises a GIFT; `other` is [node] for those that only came along with it. Returns the nodes given, each after those it needs, empty if there was nothing to give.
  */
 fun grant(s: SimState, human: Int, node: Int, ctx: SimContext): IntArray {
     val h = s.humans
@@ -29,6 +29,7 @@ fun grant(s: SimState, human: Int, node: Int, ctx: SimContext): IntArray {
             s.tick,
             EventKind.GIFT,
             actor = human,
+            other = if (next == node) -1 else node,
             tile = h.tile[slot],
             tag = wanted.id,
             actorName = h.name[slot],

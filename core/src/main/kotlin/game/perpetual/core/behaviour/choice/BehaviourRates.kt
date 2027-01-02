@@ -19,7 +19,16 @@ object BehaviourRates {
     /** What a well, a channel or clean water is worth to those who know how, though there is fresh water (B3). */
     const val WATER_WORKS_NEED = 10f
     const val HOMELESS_NEED = 60f
+
+    /** The need for shelter of someone without a home who is by their own people already and knows no better. */
+    const val SHELTERED_NEED = 15f
     const val FOOD_DAYS_NEED = 10f
+
+    /** With less food in store than for so many days, only the food of the same day counts (4.5). */
+    const val SAFE_FOOD_DAYS = 3f
+
+    /** With more, this share of the plans for food is for the practice of what people know. */
+    const val PRACTICE = 0.2f
     const val DANGER_NEED = 90f
     const val DANGER_RANGE = 3
     const val HUNGRY_ANIMAL = 40f

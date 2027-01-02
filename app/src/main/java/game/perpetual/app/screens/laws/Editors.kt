@@ -210,7 +210,6 @@ internal fun AnimalEditor(
     var d by remember(initial) { mutableStateOf(initial) }
     Editor({ onApply(d) }, onCancel, sender, canApply = d.build() != null) {
         NameField(d.name) { d = d.copy(name = it) }
-        ColourField(d.colour) { d = d.copy(colour = it) }
         Diet(R.string.laws_eats_plants, data.plants.map { it.id to it.name }, d.eatsPlants) { d = d.copy(eatsPlants = it) }
         Diet(R.string.laws_eats_animals, data.animals.map { it.id to it.name }, d.eatsAnimals) { d = d.copy(eatsAnimals = it) }
         if (d.eatsPlants.isEmpty() && d.eatsAnimals.isNotEmpty()) Text(stringResource(R.string.laws_hunter_note))

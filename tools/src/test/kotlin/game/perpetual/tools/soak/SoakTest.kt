@@ -12,6 +12,7 @@ import game.perpetual.core.contracts.SimSystem
 import game.perpetual.core.engine.Simulation
 import game.perpetual.core.fixtures.FakeResources
 import game.perpetual.core.fixtures.FakeSigns
+import game.perpetual.core.fixtures.makeHuman
 import game.perpetual.core.fixtures.makeState
 import game.perpetual.tools.printed
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -34,7 +35,10 @@ class SoakTest {
 
     @Test
     fun `a wrong option fails`() {
-        for (bad in listOf("--fast 1", "--years", "--years 0", "--years x", "--side 100", "--seeds 3..1", "--seeds a")) {
+        val wrong = listOf(
+            "--fast 1", "--years", "--years 0", "--years x", "--side 100", "--seeds 3..1", "--seeds a", "--founders 61", "--oxygen 11",
+        )
+        for (bad in wrong) {
             assertEquals(2, soak(bad.split(" ")), bad)
         }
     }
@@ -45,6 +49,7 @@ class SoakTest {
         val out = printed { code = soak("--years 1 --seeds 4..5 --side 128".split(" ")) }
         assertEquals(0, code, out)
         assertTrue("species-kept" in out && out.lines().count { "animals lost:" in it } == 2, out)
+        assertTrue("Lost all people: 0 of 2 worlds" in out, out)
         assertEquals(listOf("4", "5"), out.lines().map { it.trim().substringBefore(' ') }.filter { it.toIntOrNull() != null })
     }
 
@@ -59,6 +64,24 @@ class SoakTest {
         assertTrue("moisture" in outcome(65) { s, _ -> s.world.moisture[4] = 101 }.fault!!)
         assertEquals("day 0: 10001 people and unborn children", outcome(65) { s, _ -> s.unborn = 10_001 }.fault)
         assertEquals("day 0: 20001 animals", outcome(65) { s, _ -> s.animals.count = 20_001 }.fault)
+    }
+
+    @Test
+    fun `fire in air in which nothing burns fails`() {
+        fun fault(oxygen: Float) = outcome(3) { s, _ ->
+            s.world.air = s.world.air.copy(oxygen = oxygen)
+            s.firstKnown[s.tree.node("make-fire").index] = 1
+        }.fault
+        assertEquals("day 0: somebody makes fire where nothing burns", fault(4.9f))
+        assertNull(fault(5f))
+    }
+
+    @Test
+    fun `it counts the people on the way`() {
+        val state = makeState { tree.nodes.forEach { firstKnown[it.index] = 5 } }
+        val result = outcome(51 * 365, state) { s, _ -> if (s.tick == 26 * 365) s.makeHuman() }
+        assertEquals(listOf(0, 1), result.peopleThen)
+        assertEquals(listOf(1, 1, 6), listOf(result.mostPeople, result.people, result.nodesFound))
     }
 
     @Test

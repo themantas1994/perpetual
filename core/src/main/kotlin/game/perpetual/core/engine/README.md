@@ -20,4 +20,4 @@ The tick loop, randomness and snapshots.
 | `SnapshotPainter.kt` | `Simulation.fill`: the colours of spec 9.5 and the map modes |
 | `SpeedGate.kt` | Stand-in people and the world of the first speed gate (spec 12.5), run by `tools` and the app |
 
-**Status:** built. `newSimulation` has the systems of stages 1 and 2: `EnvironmentSystem` and `NatureSystem`, `PaintHandler` and `NatureHandler`, and no signs. The speed gate [passed on a phone](../../../../../../../../docs/benchmarks/README.md).
+**Status:** built. `newSimulation` has every system but `PerpetualSystem` (J4), and the three handlers, which take every command. `growLife` gives a new world its five years and its founders. The speed gate [passed on a phone](../../../../../../../../docs/benchmarks/README.md).

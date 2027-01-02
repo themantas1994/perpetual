@@ -38,6 +38,24 @@ internal abstract class LifeRule(parts: LifeParts, tally: Tally) : ReachingRule(
         if (g >= 0) work(s, slot, g, s.settlements[g], a, e, ctx)
     }
 
+    final override fun food(s: SimState, slot: Int, a: ActionDef, e: Float, later: Boolean, ctx: SimContext): Float {
+        tally.begin(s)
+        val g = tally.townOf(s, slot)
+        return if (g < 0) 0f else foodOf(s, slot, g, s.settlements[g], a, e, later, ctx)
+    }
+
+    /** As [ModeRule.food], for a member of a settlement. */
+    protected open fun foodOf(
+        s: SimState,
+        slot: Int,
+        g: Int,
+        town: Settlement,
+        a: ActionDef,
+        e: Float,
+        later: Boolean,
+        ctx: SimContext,
+    ): Float = 0f
+
     /**
      * Where to stand for a day of [a], -1 if it would do nothing, so that nobody goes on for ever. It is asked very often: it costs
      * the same however many live there, after the first question of the day.

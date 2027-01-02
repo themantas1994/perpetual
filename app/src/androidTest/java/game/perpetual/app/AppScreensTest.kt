@@ -3,33 +3,43 @@ package game.perpetual.app
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import game.perpetual.app.fake.FakeSession
 import game.perpetual.app.fake.FakeSettings
 import game.perpetual.app.screens.back
 import game.perpetual.app.screens.button
+import game.perpetual.app.screens.fill
+import game.perpetual.app.screens.inspector.INSPECTOR_LIST
 import game.perpetual.app.screens.newworld.WorldMaker
 import game.perpetual.app.screens.text
 import game.perpetual.app.session.SaveSlot
+import game.perpetual.core.contracts.Command
 import game.perpetual.core.contracts.EventKind
+import game.perpetual.core.contracts.Ref
 import game.perpetual.core.contracts.SimEvent
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.Snapshot
 import game.perpetual.core.contracts.WorldSpec
+import game.perpetual.core.fixtures.makeHuman
 import game.perpetual.core.fixtures.makeState
+import game.perpetual.core.inspect.describe
 import game.perpetual.core.save.SaveHeader
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The ways between the screens (spec 10.1), and that stage 2 offers nothing that has nothing behind it. */
+/** The ways between the screens (spec 10.1), and that stage 3 offers nothing that has nothing behind it. */
 @RunWith(AndroidJUnit4::class)
 class AppScreensTest {
     @get:Rule
@@ -59,8 +69,24 @@ class AppScreensTest {
 
     private fun menu(id: Int) {
         compose.onNodeWithContentDescription(text(R.string.world_menu)).performClick()
-        click(id)
+        // The tool is called People too, and stands before the menu
+        compose.onAllNodes(button(id)).apply { get(fetchSemanticsNodes().lastIndex).performScrollTo().performClick() }
         compose.waitForIdle()
+    }
+
+    private fun assertMap() = compose.onNodeWithContentDescription(text(R.string.world_map)).assertIsDisplayed()
+
+    /** A person of the fake world, who is in its newest picture too. */
+    private fun person(): Int {
+        val id = session.state.makeHuman()
+        session.latest.set(
+            Snapshot(16).also {
+                it.humanId[0] = id
+                it.humanTile[0] = 20
+                it.humanCount = 1
+            },
+        )
+        return id
     }
 
     private fun assertHome() = compose.onNode(button(R.string.home_new_world)).assertIsDisplayed()
@@ -86,8 +112,14 @@ class AppScreensTest {
         }
 
         continueWorld()
-        for (title in listOf(R.string.laws_title, R.string.settings_title)) {
-            menu(title)
+        for ((way, title) in listOf(
+            R.string.world_menu_chronicle to R.string.world_menu_chronicle,
+            R.string.world_menu_people to R.string.world_menu_people,
+            R.string.world_menu_tech_tree to R.string.tree_title,
+            R.string.laws_title to R.string.laws_title,
+            R.string.settings_title to R.string.settings_title,
+        )) {
+            menu(way)
             compose.onNodeWithText(text(title)).assertIsDisplayed()
             compose.back()
             compose.onNodeWithContentDescription(text(R.string.world_map)).assertIsDisplayed()
@@ -101,36 +133,42 @@ class AppScreensTest {
     fun aNewWorldOpensAndBackLeadsHomeNotToTheForm() {
         compose.setContent { Screens() }
         click(R.string.home_new_world)
-        compose.onNodeWithText(text(R.string.newworld_people), substring = true).assertDoesNotExist()
+        compose.onNodeWithTag(text(R.string.newworld_people)).assertExists()
+        compose.onNodeWithTag(text(R.string.newworld_perpetuals)).assertDoesNotExist()
         click(R.string.newworld_create)
         compose.waitForIdle()
-        assertEquals(0, asked?.founders)
+        assertEquals(30 to 0, asked?.founders to asked?.perpetualFounders)
         compose.onNodeWithContentDescription(text(R.string.world_map)).assertIsDisplayed()
         compose.back()
         assertHome()
     }
 
     @Test
-    fun whatStageTwoDoesNotHaveIsNotOffered() {
+    fun whatStageThreeHasIsOfferedAndPerpetualsAreNot() {
+        session.latest.set(Snapshot(16))
         compose.setContent { Screens() }
         compose.onNode(button(R.string.home_help)).assertDoesNotExist()
         continueWorld()
+        compose.onNodeWithContentDescription(text(R.string.world_stat_people_label, 0)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.world_stat_perpetuals_label, 0)).assertDoesNotExist()
         compose.onNodeWithContentDescription(text(R.string.world_menu)).performClick()
-        for (id in listOf(
-            R.string.world_menu_chronicle,
-            R.string.world_menu_people,
-            R.string.world_menu_tech_tree,
-            R.string.world_menu_help,
-        )) {
-            compose.onNode(button(id)).assertDoesNotExist()
-        }
+        for (id in listOf(R.string.perpetuals_title, R.string.world_menu_help)) compose.onNode(button(id)).assertDoesNotExist()
         click(R.string.world_menu_map_modes)
-        compose.onNode(button(R.string.world_mode_deposit)).assertExists()
-        compose.onNode(button(R.string.world_mode_settlements)).assertDoesNotExist()
-        compose.onNode(button(R.string.world_mode_knowledge)).assertDoesNotExist()
+        for (id in listOf(R.string.world_mode_deposit, R.string.world_mode_settlements, R.string.world_mode_knowledge)) {
+            compose.onNode(button(id)).assertExists()
+        }
         compose.onNode(button(R.string.world_done)).performClick()
         menu(R.string.settings_title)
-        compose.onNodeWithText(text(R.string.settings_news_line)).assertDoesNotExist()
+        for (id in listOf(
+            R.string.settings_news_line,
+            R.string.settings_pause_discovery,
+            R.string.settings_pause_last_death,
+            R.string.settings_confirm_end_life,
+            R.string.settings_tile_editing,
+        )) {
+            compose.onNodeWithText(text(id)).assertExists()
+        }
+        compose.onNodeWithText(text(R.string.settings_pause_perpetual_death)).assertDoesNotExist()
         compose.back()
         menu(R.string.laws_title)
         for (id in listOf(R.string.laws_tab_land, R.string.laws_tab_plants, R.string.laws_tab_animals)) {
@@ -142,11 +180,59 @@ class AppScreensTest {
         compose.onNode(button(R.string.world_paint_plants)).assertExists()
         compose.onNode(button(R.string.world_tool_life)).performClick()
         compose.onNode(button(R.string.laws_new_animal)).assertExists()
-        compose.onNode(button(R.string.world_menu_people)).assertDoesNotExist()
+        compose.onNode(button(R.string.tool_people)).performClick()
+        compose.onNode(button(R.string.tool_woman)).assertExists()
+        compose.onNodeWithText(text(R.string.tool_perpetual)).assertDoesNotExist()
+        compose.onNode(button(R.string.tool_events)).performClick()
+        compose.onNode(button(R.string.tool_storm)).assertExists()
     }
 
     @Test
-    fun newsWaitsUntilItHasSentences() {
+    fun aPersonIsFoundInTheListOpenedAndFollowed() {
+        val id = person()
+        compose.setContent { Screens() }
+        continueWorld()
+        menu(R.string.world_menu_people)
+        compose.onNodeWithContentDescription(text(R.string.people_follow, "Person $id")).performScrollTo().performClick()
+        compose.onNodeWithText("Person $id").performClick()
+        compose.waitForIdle()
+        assertMap()
+        assertTrue(session.calls.containsAll(listOf("pin $id true", "select ${Ref.Human(id)}")))
+
+        val sign = compose.onNodeWithContentDescription(text(R.string.world_following_label, "Person $id"))
+        sign.assertIsDisplayed().performClick()
+        sign.assertDoesNotExist()
+    }
+
+    @Test
+    fun knowledgeIsGivenInTheTechTree() {
+        val id = person()
+        compose.setContent { Screens() }
+        continueWorld()
+        session.inspect.value = describe(session.state, Ref.Human(id))
+        compose.onNodeWithTag(INSPECTOR_LIST).performScrollToNode(hasText(text(R.string.inspector_give)))
+        compose.onNode(button(R.string.inspector_give)).performClick()
+        compose.onNodeWithText(text(R.string.tree_title)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.tree_search)).fill("spee")
+        compose.onNodeWithText("Speech", substring = true).performClick()
+        compose.onNodeWithText(text(R.string.tree_give, "Person $id")).performScrollTo().performClick()
+        val sent = session.sent.single() as Command.GrantNode
+        assertEquals(id to session.state.tree.node("speech").index, sent.human to sent.node)
+    }
+
+    @Test
+    fun anEntryOfTheChronicleLeadsToItsPlace() {
+        session.state.chronicle += SimEvent(1, EventKind.DISASTER, tile = 3, tag = "FLOOD", keep = true)
+        compose.setContent { Screens() }
+        continueWorld()
+        menu(R.string.world_menu_chronicle)
+        compose.onNodeWithText(text(R.string.event_disaster_flood)).performClick()
+        compose.waitForIdle()
+        assertMap()
+    }
+
+    @Test
+    fun newsIsToldInSentences() {
         fun snapshot(vararg news: SimEvent) = Snapshot(16).also { it.news = news.toList() }
         session.latest.set(snapshot())
         compose.setContent { Screens() }
@@ -154,7 +240,7 @@ class AppScreensTest {
         compose.mainClock.advanceTimeBy(300)
         session.latest.set(snapshot(SimEvent(1, EventKind.DISASTER, tile = 3, tag = "FLOOD")))
         compose.mainClock.advanceTimeBy(300)
-        compose.onNodeWithText(EventKind.DISASTER.name, substring = true).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.world_news, text(R.string.event_disaster_flood))).assertIsDisplayed()
     }
 
     @Test

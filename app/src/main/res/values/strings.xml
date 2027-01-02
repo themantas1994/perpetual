@@ -55,10 +55,12 @@
     <string name="newworld_richness">Richness</string>
     <string name="newworld_people">People</string>
     <string name="newworld_perpetuals">Perpetuals</string>
+    <!-- In place of the number of people when the player makes a world with no water on it -->
+    <string name="newworld_blank_people">A blank world has no water, so nobody starts there. Paint it, then place plants, animals and people.</string>
     <string name="newworld_create">Create</string>
     <string name="newworld_creating">Making the world…</string>
     <!-- Under the title above, over the progress bar: why it takes a while -->
-    <string name="newworld_growing">Plants and animals get five years before you arrive. This can take a minute.</string>
+    <string name="newworld_growing">Plants and animals get five years before people and you arrive. This can take a minute.</string>
     <string name="newworld_failed">The world could not be made.</string>
     <!-- The world that was open before could not be saved: why -->
     <string name="newworld_refused">The world that is open could not be saved, so the new one was not started. %1$s</string>
@@ -112,6 +114,11 @@
     <string name="world_zoom_out">Zoom out</string>
     <!-- The line that shows new chronicle entries -->
     <string name="world_news">news: %1$s</string>
+    <!-- On the map while the camera stays with a person; a tap ends it. What a screen reader says for it -->
+    <string name="world_following">Following %1$s  ✕</string>
+    <string name="world_following_label">Following %1$s. Stop following</string>
+    <!-- Button that takes the chronicle away from beside the map -->
+    <string name="world_close_chronicle">Close</string>
     <!-- Speed buttons and what a screen reader says -->
     <string name="world_speed_pause">⏸</string>
     <string name="world_speed_day">1</string>
@@ -979,12 +986,6 @@
     <string name="inspector_cancel">Cancel</string>
     <!-- Shown when the follow button is refused -->
     <string name="inspector_pins_full">You follow 20 living people already.</string>
-    <!-- Title of the list of nodes that can be given -->
-    <string name="inspector_give_title">Give to %1$s</string>
-    <!-- Search box of the list of nodes -->
-    <string name="inspector_search">Search</string>
-    <!-- Shown when every node is known or none matches -->
-    <string name="inspector_no_nodes">Nothing to give.</string>
     <!-- Button that sends the changed values of a form -->
     <string name="inspector_apply">Apply</string>
     <!-- Shown when a text box holds no number that can be used -->
@@ -1016,7 +1017,7 @@
     <!-- Form field -->
     <string name="inspector_field_kind">Kind</string>
     <!-- Form field: keeps the edited values of a tile -->
-    <string name="inspector_field_hold">Hold these values</string>
+    <string name="inspector_field_hold">Hold the values I move, or all three if I move none</string>
     <!-- A length of time in whole years, for example an age -->
     <plurals name="inspector_years">
         <item quantity="one">%1$d year</item>

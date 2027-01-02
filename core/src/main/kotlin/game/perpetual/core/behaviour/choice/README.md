@@ -13,11 +13,11 @@ One day of every person's life: they eat, drink, choose a purpose, go there and 
 | File | Holds |
 |---|---|
 | `BehaviourSystem.kt` | The day of a person, and the work and instincts of it |
-| `Chooser.kt`, `Journeys.kt` | A plan: purpose, action, target. Where to travel |
+| `Chooser.kt`, `Journeys.kt` | A plan: purpose, action, target; for food what brings the most of it. Where to travel |
 | `Needs.kt` | How much each purpose is needed |
 | `Ability.kt` | Who can do what, and how well |
 | `Day.kt`, `Neighbours.kt`, `Dangers.kt` | What a choice asks about everyone else, read once a day |
-| `Walker.kt`, `WaysTo.kt`, `StepMap.kt`, `JoinedLand.kt`, `Shore.kt` | Movement, and the ways round obstacles |
+| `Walker.kt`, `WaysTo.kt`, `WaysHome.kt`, `StepMap.kt`, `JoinedLand.kt`, `Shore.kt` | Movement, and the ways round obstacles; home however far it is |
 | `HomeSides.kt` | Which tiles by a home are on its side of the water |
 | `Forage.kt`, `Gathering.kt`, `HomeGround.kt`, `Meals.kt`, `Drinking.kt`, `Upkeep.kt` | Food, water and mending |
 | `TreeFacts.kt` | What is looked up in the tech tree all the time, as bit masks |
@@ -40,3 +40,10 @@ Rules that keep bands alive, each learnt from bands that died:
 - Nobody is at home who could only reach it by going further than 5 tiles from it.
 - The thirsty do not turn back if the way home comes to water about as soon, and a parched mother may go to water.
 - Nobody who is driven by hunger or thirst avoids a place for what they remember of it.
+- A known action for food is done only if it is expected to bring more than gathering (`ModeRule.food`). Beginners who hunted all day starved.
+- The way home is never only "nearer": bands walked to and fro before a river until they died.
+- Of ways of the same length the straighter one is taken, so `leadsOnFoot` checks the very way that a band walks.
+- Whoever is on the way home eats of the store: a band takes it along.
+- The parched see to water before anything but danger. With the gain for a trade, hunger weighed more, and whole bands ate beside a
+  river until they died of thirst.
+- Who is at the only shelter there is does other things, or nobody would ever make anything.

@@ -16,7 +16,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.mapSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -31,6 +34,7 @@ import game.perpetual.app.ui.CommandSender
 import game.perpetual.app.ui.LabelledSlider
 import game.perpetual.app.ui.SwitchRow
 import game.perpetual.app.ui.TouchSize
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** The tag of the scrolling form, for tests. */
@@ -39,11 +43,30 @@ internal const val INSPECTOR_FORM = "inspectorForm"
 /** The tag of one field of a form. */
 internal fun fieldTag(id: String) = "field:$id"
 
+/** What was typed and moved, which a rotation keeps. */
+private val FormValues = mapSaver<SnapshotStateMap<String, Any>>(
+    save = { it.toMap() },
+    restore = { kept -> mutableStateMapOf<String, Any>().apply { for ((id, value) in kept) if (value != null) put(id, value) } },
+)
+
 /** [form] with its fields. Apply sends one command for what was changed; a refusal keeps the form open. */
 @Composable
 internal fun FormView(form: Form, sender: CommandSender, modifier: Modifier = Modifier, onDone: () -> Unit) {
-    val values = remember(form) { mutableStateMapOf<String, Any>() }
+    val values = rememberSaveable(saver = FormValues) { mutableStateMapOf() }
     val locale = LocalConfiguration.current.locales[0]
+    val scope = rememberCoroutineScope()
+
+    fun apply() {
+        scope.launch {
+            val now = form.again?.let { again -> sender.session.query { s, _ -> again(s) } } ?: form
+            when (val outcome = now.outcome(if (now === form) values else form.changed(values))) {
+                is Outcome.Send -> sender.send(outcome.command) { onDone() }
+                Outcome.Unchanged -> onDone()
+                Outcome.NotANumber -> sender.say(R.string.inspector_not_a_number)
+            }
+        }
+    }
+
     Column(modifier.testTag(INSPECTOR_FORM).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         Text(
             stringResource(form.title),
@@ -89,16 +112,7 @@ internal fun FormView(form: Form, sender: CommandSender, modifier: Modifier = Mo
             }
         }
         FlowRow(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    when (val outcome = form.outcome(values)) {
-                        is Outcome.Send -> sender.send(outcome.command) { onDone() }
-                        Outcome.Unchanged -> onDone()
-                        Outcome.NotANumber -> sender.say(R.string.inspector_not_a_number)
-                    }
-                },
-                modifier = Modifier.heightIn(min = TouchSize),
-            ) { Text(stringResource(R.string.inspector_apply)) }
+            Button(::apply, Modifier.heightIn(min = TouchSize)) { Text(stringResource(R.string.inspector_apply)) }
             TextButton(onDone, Modifier.heightIn(min = TouchSize)) { Text(stringResource(R.string.inspector_cancel)) }
         }
     }

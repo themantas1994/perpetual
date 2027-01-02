@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -32,6 +34,7 @@ import game.perpetual.app.fake.FakeSession
 import game.perpetual.app.fake.FakeSettings
 import game.perpetual.app.screens.fill
 import game.perpetual.app.settings.Settings
+import game.perpetual.app.ui.LocalPerpetuals
 import game.perpetual.core.contracts.Command
 import game.perpetual.core.contracts.CommandResult
 import game.perpetual.core.contracts.DeathCause
@@ -63,13 +66,25 @@ class InspectorActionsTest {
     private val session = FakeSession()
     private val follower = Follower()
     private var chronicle: SimEvent? = null
+    private var givenTo: Int? = null
+    private var perpetuals = true
 
-    private fun show(ref: Ref, settings: Settings = Settings(), fontScale: Float = 1f, width: Int? = null) {
+    private fun show(
+        ref: Ref,
+        settings: Settings = Settings(),
+        fontScale: Float = 1f,
+        width: Int? = null,
+        place: (@Composable () -> Unit) -> Unit = { compose.setContent(it) },
+    ) {
         session.inspect.value = describe(session.state, ref)
-        val hooks = InspectorHooks(FakeSettings(settings), follower, onChronicle = { chronicle = it })
-        compose.setContent {
+        val hooks = InspectorHooks(FakeSettings(settings), follower, onGive = { givenTo = it }, onChronicle = { chronicle = it })
+        place {
             val density = LocalDensity.current.density
-            CompositionLocalProvider(LocalInspectorHooks provides hooks, LocalDensity provides Density(density, fontScale)) {
+            CompositionLocalProvider(
+                LocalInspectorHooks provides hooks,
+                LocalPerpetuals provides perpetuals,
+                LocalDensity provides Density(density, fontScale),
+            ) {
                 MaterialTheme {
                     Box(if (width == null) Modifier else Modifier.width(width.dp)) { InspectorSheet(session) {} }
                 }
@@ -186,19 +201,22 @@ class InspectorActionsTest {
     }
 
     @Test
-    fun knowledgeIsGivenFromAListOfWhatIsNotKnown() {
+    fun givingKnowledgeOpensTheTechTreeForThePerson() {
         val id = session.state.makeHuman()
-        session.state.humans.known[session.state.humans.slotOf(id) * 6] = 1L
         show(Ref.Human(id))
 
         tapInList("Give knowledge")
-        compose.onNodeWithText("Gestures").assertDoesNotExist()
-        compose.onNodeWithTag(NODE_SEARCH).fill("spee")
-        compose.onNodeWithText("Speech").performClick()
 
-        val command = sent<Command.GrantNode>()
-        assertEquals(id, command.human)
-        assertEquals(1, command.node)
+        assertEquals(id, givenTo)
+    }
+
+    @Test
+    fun withoutPerpetualsNothingIsSaidOfThem() {
+        perpetuals = false
+        show(Ref.Human(session.state.makeHuman()))
+
+        scrollTo("End life")
+        compose.onNodeWithText("Make Perpetual").assertDoesNotExist()
     }
 
     @Test
@@ -257,12 +275,25 @@ class InspectorActionsTest {
 
         tapInList("Edit ground")
         slide("moisture", 60f)
-        compose.onNodeWithText("Hold these values").performScrollTo().performClick()
+        compose.onNodeWithText("Hold the values I move, or all three if I move none").performScrollTo().performClick()
         apply()
 
         val command = sent<Command.EditTile>()
         assertEquals(60, command.moisture)
         assertEquals(true, command.hold)
+    }
+
+    @Test
+    fun aRotationKeepsTheFormAndWhatWasTyped() {
+        val tester = StateRestorationTester(compose)
+        show(Ref.Human(session.state.makeHuman())) { tester.setContent(it) }
+        compose.onNodeWithContentDescription("Edit").performClick()
+        compose.onNodeWithTag(fieldTag("name")).performScrollTo().fill("Ona")
+
+        tester.emulateSavedInstanceStateRestore()
+
+        apply()
+        assertEquals("Ona", sent<Command.EditHuman>().patch.name)
     }
 
     @Test

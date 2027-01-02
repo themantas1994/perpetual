@@ -169,9 +169,11 @@ The player gives any node to anyone. All missing earlier nodes come with it; fro
 ## 5.10 Records
 A record is an object on a tile: node id, language id, material (`clay, stone, hide, paper, print, digital`), condition 0–100, tick, author.
 - `draw` can record only `visible` nodes and needs no reading. `write` and later need `writing`.
+- `draw` makes stone; `makePaper` paper; `stamp`, `typeset`, `print` and `photograph` print. `write` makes a digital record for someone who knows a `COMPUTE` node while `power` is within reach of the settlement's home, else paper if they know it, else clay.
 - Wear per year: clay 0.2, stone 0.05, hide 1, paper 0.8, print 0.8, digital 5. Fire −50 a day (clay and stone −5), flood −30, acid water beside it −`acid × 0.05` a day. Within 5 tiles of the home of a warned settlement (4.8 `FORESEE`) half of all this. In a library site ×0.3 wear.
 - `print` makes 5 copies; `archive` and `compile` recopy the settlement's most worn record to 100. Digital records can be read only where `power` is within reach.
 - At 0 it is destroyed: `RECORD_LOST`.
+- Records wear after the world has had its turn, which has counted the fire down by then: a fire wears a record one day less than it burns, and a flood takes its −30 once, on the first day.
 - At 4,000 records the most worn is dropped, never the last one of a node.
 
 ## 5.11 Losing knowledge

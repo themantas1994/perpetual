@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.math.abs
 
 /** Moving, as spec 4.5 has it. */
 class MovementTest {
@@ -37,6 +38,135 @@ class MovementTest {
     }
 
     private fun Village.tile() = s.humans.tile[0]
+
+    @Test
+    fun `the way home is found however long it is, and nobody walks to and fro before an obstacle`() {
+        // A river from the top of the map almost to the bottom, and the home just across
+        val s = peopleState(96)
+        val river = s.addBody()
+        for (y in 0..90) s.flow(river, s.tile(48, y))
+        val town = s.contentTown(s.tile(52, 20))
+        val slot = s.person(s.tile(44, 20), town)
+        val village = Village(s)
+        var left = Int.MAX_VALUE
+        repeat(40) {
+            s.humans.busy(slot, Purpose.TRAVEL, target = town.home)
+            village.days(1) { state -> for (need in Need.entries) state.humans.need(slot, need, 0f) }
+            val y = s.humans.tile[slot] / 96
+            val now = if (s.humans.tile[slot] % 96 < 48) 2 * 91 - y else y
+            assertTrue(now < left || s.humans.tile[slot] == town.home, "turned back on day $it")
+            left = now
+        }
+        assertEquals(town.home, s.humans.tile[slot])
+    }
+
+    /** Walks [slot] home day by day, calling [each] after every day. Returns how many of the days went over water. */
+    private fun walkHome(s: SimState, ctx: MapContext, walker: Walker, slot: Int, home: TileIndex, each: () -> Unit = {}): Int {
+        var wet = 0
+        repeat(60) {
+            if (s.humans.tile[slot] == home) return wet
+            walker.beginDay(s)
+            walker.go(s, slot, home, ctx, isHome = true)
+            if (walker.crossedWater) wet++
+            each()
+        }
+        assertEquals(home, s.humans.tile[slot], "not home after 60 days")
+        return wet
+    }
+
+    @Test
+    fun `a sailor goes home over the water, not round it`() {
+        /** The days that it takes to get from [from] to [to], and those of them on the water, past a lake of [water]. */
+        fun sails(from: Int, to: Int, speed: Float, range: Int, water: (x: Int, y: Int) -> Boolean): Pair<Int, Int> {
+            val s = peopleState(96)
+            val lake = s.addBody()
+            for (y in 0 until 96) for (x in 0 until 96) if (water(x, y)) s.flow(lake, s.tile(x, y))
+            val slot = s.person(s.tile(from, 20)) { learnTo(it, "sail") }
+            val others = FakeOthers().apply {
+                waterSpeed = speed
+                waterRange = range
+            }
+            var days = 0
+            val wet = walkHome(s, s.mapContext(), Walker(others), slot, s.tile(to, 20)) { days++ }
+            return days to wet
+        }
+
+        // A lake 11 wide that ends far in the south: 42 tiles over it, some 150 round it
+        val (days, wet) = sails(14, 56, speed = 10f, range = 15) { x, y -> x in 30..40 && y <= 84 }
+        assertTrue(days <= 12 && wet > 0, "$days days, $wet on the water")
+
+        // A lake too wide to sail right in the way, with narrows a little to the north of it
+        val (far, across) = sails(28, 46, speed = 4f, range = 3) { x, y ->
+            y <= 84 && x in (if (y in 10..14) 34..39 else 30..43)
+        }
+        assertTrue(far <= 8 && across > 0, "$far days, $across on the water")
+    }
+
+    @Test
+    fun `a boat that is no use on the way home changes nothing`() {
+        fun path(sails: Boolean): List<Int> {
+            val s = peopleState(96)
+            val sea = s.addBody(salt = 8f)
+            for (y in 0..84) for (x in 40..50) s.flow(sea, s.tile(x, y))
+            val slot = s.person(s.tile(6, 20)) { if (sails) learnTo(it, "sail") }
+            val path = ArrayList<Int>()
+            val others = FakeOthers().apply {
+                waterSpeed = 10f
+                waterRange = 0
+            }
+            walkHome(s, s.mapContext(), Walker(others), slot, s.tile(66, 20)) {
+                path += s.humans.tile[slot]
+            }
+            return path
+        }
+        assertEquals(path(sails = false), path(sails = true))
+    }
+
+    @Test
+    fun `the way home does not swing wide of the straight line`() {
+        /** The furthest that a walk of 60 tiles strays from its line, with a puddle [puddle] tiles along it if that is not 0. */
+        fun strays(dx: Int, dy: Int, puddle: Int = 0): Int {
+            val s = peopleState(96)
+            val x = 48 - 30 * dx
+            val y = 48 - 30 * dy
+            if (puddle > 0) s.flow(s.addBody(), s.tile(x + puddle * dx, y + puddle * dy))
+            val slot = s.person(s.tile(x, y))
+            var most = 0
+            walkHome(s, s.mapContext(), Walker(FakeOthers()), slot, s.tile(x + 60 * dx, y + 60 * dy)) {
+                val t = s.humans.tile[slot]
+                most = maxOf(most, if (dx == 0) abs(t % 96 - x) else abs(t / 96 - y))
+            }
+            return most
+        }
+        for ((dx, dy) in listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)) {
+            assertEquals(0, strays(dx, dy), "open land, going $dx, $dy")
+            assertEquals(1, strays(dx, dy, puddle = 40), "round a puddle, going $dx, $dy")
+        }
+    }
+
+    @Test
+    fun `the dry land that is counted for a band is that on the way it will walk`() {
+        val s = peopleState(64)
+        // A salt creek runs east just north of them and then turns south. Round its northern side is shorter, and dry
+        val creek = s.addBody(salt = 8f)
+        for (x in 12..42) s.flow(creek, s.tile(x, 31))
+        for (y in 31..44) s.flow(creek, s.tile(42, y))
+        val ponds = s.addBody()
+        for (x in 10..46 step 9) s.flow(ponds, s.tile(x, 36))
+        val ctx = s.mapContext()
+        val from = s.tile(10, 32)
+        val home = s.tile(46, 32)
+        val walker = Walker(FakeOthers()).also { it.beginDay(s) }
+        assertFalse(walker.leadsOnFoot(s, from, home, ctx, 12))
+        assertTrue(walker.leadsOnFoot(s, from, home, ctx, 40))
+
+        val slot = s.person(from)
+        var dry = 0
+        walkHome(s, ctx, walker, slot, home) {
+            if (ctx.resources.distance(ResourceTag.FRESH_WATER, s.humans.tile[slot]) > 5) dry++
+        }
+        assertTrue(dry > 3, "the walk has only $dry days without water")
+    }
 
     @Test
     fun `4 tiles a day on foot, also at a slant`() {

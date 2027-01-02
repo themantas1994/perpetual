@@ -25,7 +25,7 @@ interface WorldMaker {
     suspend fun create(spec: WorldSpec, onProgress: (Float) -> Unit): SimState
 }
 
-/** [generateWorld], then [growLife]: plants, animals and their first five years (spec 2.11, step 6). Founders come with stage 3. */
+/** [generateWorld], then [growLife]: plants, animals, their first five years, and the founders (spec 2.11, steps 6 and 7). */
 class GeneratingWorldMaker(
     private val tree: TechTree,
     private val log: Log? = null,

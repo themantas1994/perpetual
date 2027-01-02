@@ -8,6 +8,7 @@ import game.perpetual.core.contracts.SimEvent
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.Soul
 import game.perpetual.core.fixtures.FakeContext
+import game.perpetual.core.god.removeRecord
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -133,6 +134,30 @@ class LossTest {
         val lost = s.news().single()
         assertEquals(EventKind.KNOWLEDGE_LOST, lost.kind)
         assertEquals(record.tile, lost.tile)
+    }
+
+    @Test
+    fun `a last record that the player destroyed loses it where the record was`() {
+        val s = transferState()
+        s.record("keep-fire", language = s.language())
+        s.day()
+        val record = s.records.single()
+        val ctx = s.everywhere()
+        s.events.clear()
+        removeRecord(s, record.id, ctx)
+        s.run(system, ctx, 1)
+        val lost = s.news().single()
+        assertEquals(EventKind.KNOWLEDGE_LOST to record.tile, lost.kind to lost.tile)
+    }
+
+    @Test
+    fun `a node that only a new record holds was not remembered before, so nothing is told`() {
+        val s = transferState()
+        s.day()
+        s.record("keep-fire", language = s.language())
+        s.day()
+        assertEquals(2, s.nodeState[s.node("keep-fire")].toInt())
+        assertTrue(s.news().isEmpty())
     }
 
     @Test

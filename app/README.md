@@ -29,8 +29,8 @@ The Android shell: screens, map drawing and the running session.
 | `AppScreens` | The screens and the ways between them, and what the stage has something behind |
 | `MainActivity` | The window, the lifecycle and the theme |
 
-**Status:** stages 1 and 2 are joined: home, new world with its five years of nature, map, painting of land, water and plants, placing of
-animals (Life), all world laws, tile inspector, settings, saving. A tap on an animal shows its tile: the inspector of animals comes with B14.
-People, events, the tech tree, the chronicle and help are not there, and their controls are hidden. The map is drawn with
-placeholder pictures. The news line waits for its sentences (B15). In the `speed` build, Home has a speed
-test; it and the `debug` build have a debug file ([decision 0004](../docs/decisions/0004-debug-file.md)).
+**Status:** stages 1 to 3 are joined: home, new world with its five years of nature and its founders, map, painting, the tools Life, People
+and Events, the inspector for everything with its edit forms, following a person, the chronicle, the people, the tech tree, all world laws,
+settings and saving. What has to do with Perpetuals is hidden until stage 4 (`LocalPerpetuals`); the help, the colour-blind palette and the
+tutorial come with C5. In the `speed` build, Home has a speed test; it and the `debug` build have a debug file
+([decision 0004](../docs/decisions/0004-debug-file.md)).

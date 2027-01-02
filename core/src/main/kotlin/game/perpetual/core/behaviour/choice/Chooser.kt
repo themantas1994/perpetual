@@ -36,7 +36,11 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         val danger = isInDanger(day, s, slot)
         val pressed = danger || needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST || stopsToEat(s, slot, day)
         if (!pressed && (goHome(s, slot, day, ctx, rng) || sleepOut(s, slot, day))) return
-        if (!danger && drinksAtHome(s, slot, day, ctx) && goHome(s, slot, day, ctx, rng)) return
+        if (!danger && needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST && !hasWater(day, s, slot, ctx)) {
+            if (drinksAtHome(s, slot, day, ctx) && goHome(s, slot, day, ctx, rng)) return
+            // Thirst kills within three days and hunger takes weeks. To weigh them let those whose trade is food die beside a river
+            if (seesToWater(s, slot, kept, day, ctx, rng)) return
+        }
 
         weigh(s, slot, day, ctx, rng)
         var guessed = true
@@ -67,20 +71,21 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
             }
             utility[best] = 0f
             val purpose = PURPOSES[best]
-            if (chooseAction(s, slot, purpose, danger, kept, day, ctx, rng) ||
-                chooseInstinct(s, slot, purpose, danger, kept, day, ctx, rng)
-            ) {
-                return
+            val chosen = if (purpose == Purpose.FOOD) {
+                chooseFood(s, slot, danger, kept, day, ctx, rng)
+            } else {
+                chooseAction(s, slot, purpose, danger, kept, day, ctx, rng) || chooseInstinct(s, slot, purpose, danger, kept, day, ctx, rng)
             }
-            if (purpose == Purpose.WATER && !danger && needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST &&
-                !hasWater(day, s, slot, ctx) && goHome(s, slot, day, ctx, rng)
-            ) {
-                return
-            }
+            if (chosen) return
         }
         // What presses them cannot be had here. At home there may be more, and to lie down would be the end of them
         if (!pressed || danger || !goHome(s, slot, day, ctx, rng)) rest(s, slot)
     }
+
+    private fun seesToWater(s: SimState, slot: Int, kept: TileIndex, day: Day, ctx: SimContext, rng: Rng): Boolean =
+        chooseAction(s, slot, Purpose.WATER, false, kept, day, ctx, rng) ||
+            chooseInstinct(s, slot, Purpose.WATER, false, kept, day, ctx, rng) ||
+            goHome(s, slot, day, ctx, rng)
 
     /** A child who can speak or make signs may teach, though it does no work yet (spec 4.7, 7.3). */
     fun planInfant(s: SimState, slot: Int, day: Day, ctx: SimContext, rng: Rng): Boolean {
@@ -114,6 +119,7 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
             val need = when {
                 i == TEACH -> mostTeachingNeed(s, slot)
                 urgent && i == Purpose.FOOD.ordinal -> needOf(s, slot, Need.HUNGER)
+                i == Purpose.SHELTER.ordinal && isSheltered(s, slot, day) -> BehaviourRates.SHELTERED_NEED
                 else -> needOf(day, s, slot, PURPOSES[i], ctx)
             }
             // Everyone draws the same number of times, whatever they need
@@ -127,6 +133,13 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
             favourTrade(s, slot)
             utility[Purpose.TRAVEL.ordinal] += BehaviourRates.DREAM_GAIN
         }
+    }
+
+    /** Whether they are among their own people already and know no better shelter: then there is time for other things. */
+    private fun isSheltered(s: SimState, slot: Int, day: Day): Boolean {
+        val g = day.groupOf[slot]
+        return g >= 0 && s.humans.tile[slot] == day.town(g).home && !isHome(s, s.humans.home[slot]) &&
+            !anyKnown(s.humans.known, slot * KNOWN_WORDS, factsOf(s.tree).purposeNodes, Purpose.SHELTER.ordinal * KNOWN_WORDS)
     }
 
     /** Whether [utility] has the gain of the trade yet. That is at most half as much again, so it matters only between close ones. */
@@ -187,6 +200,67 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         rng: Rng,
     ): Boolean {
         val count = collect(s, slot, purpose, danger, day, factsOf(s.tree), ctx)
+        return chooseBest(s, slot, purpose, count, effects, kept, day, ctx, rng)
+    }
+
+    /**
+     * For food people do what is expected to bring the most of it, gathering included (spec 4.5). With little in store only the food of
+     * today counts; with enough, they also do now and then what they know best, for the practice.
+     */
+    private fun chooseFood(s: SimState, slot: Int, danger: Boolean, kept: TileIndex, day: Day, ctx: SimContext, rng: Rng): Boolean {
+        val count = collect(s, slot, Purpose.FOOD, danger, day, factsOf(s.tree), ctx)
+        if (count == 0) return chooseInstinct(s, slot, Purpose.FOOD, danger, kept, day, ctx, rng)
+        val group = day.groupOf[slot]
+        val isSafe = foodDays(day, group) >= BehaviourRates.SAFE_FOOD_DAYS
+        val practises = isSafe && rng.chance(BehaviourRates.PRACTICE)
+        if (practises && chooseBest(s, slot, Purpose.FOOD, count, effects, kept, day, ctx, rng)) return true
+
+        // To look for what could be gathered takes long, and is for nothing where an action brings more than gathering ever does
+        val enough = forage.most() * outputOf(s, slot, day, physical = true)
+        var some = false
+        var plenty = false
+        for (c in 0 until count) {
+            food[c] = 0f
+            plentiful[c] = 0f
+            if (effects[c] <= 0f) continue
+            val a = s.tree.actions[candidates[c]]
+            val e = effects[c] * outputOf(s, slot, day, isPhysical(a.mode))
+            val brings = checkNotNull(rules[a.mode.ordinal]).food(s, slot, a, e, isSafe, ctx)
+            if (brings > enough) {
+                plentiful[c] = brings
+                plenty = true
+            } else if (brings > 0f) {
+                food[c] = brings
+                some = true
+            }
+        }
+        if (plenty && chooseBest(s, slot, Purpose.FOOD, count, plentiful, kept, day, ctx, rng)) return true
+        if (some) {
+            val wild = forage.find(s, day, slot, kept)
+            val gathered = if (wild < 0) 0f else forage.expected(s, slot, day, wild)
+            for (c in 0 until count) if (food[c] <= gathered) food[c] = 0f
+        }
+        return (some && chooseBest(s, slot, Purpose.FOOD, count, food, kept, day, ctx, rng)) ||
+            chooseInstinct(s, slot, Purpose.FOOD, danger, kept, day, ctx, rng) ||
+            chooseBest(s, slot, Purpose.FOOD, count, effects, kept, day, ctx, rng)
+    }
+
+    /** The food that each of the [candidates] brings: [plentiful] is more than gathering ever does, [food] more than it does today. */
+    private var food = FloatArray(0)
+    private var plentiful = FloatArray(0)
+
+    /** Of the first [count] candidates that can be done now, the one with the highest [score]. */
+    private fun chooseBest(
+        s: SimState,
+        slot: Int,
+        purpose: Purpose,
+        count: Int,
+        score: FloatArray,
+        kept: TileIndex,
+        day: Day,
+        ctx: SimContext,
+        rng: Rng,
+    ): Boolean {
         if (count == 0) return false
 
         // Equal effects are common among beginners. Each begins to look somewhere else, so they do not all take the same one
@@ -194,9 +268,9 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         var left = 0
         for (c in 0 until count) {
             // What is not within reach was only counted
-            if (effects[c] <= 0f) continue
+            if (score[c] <= 0f) continue
             val turn = if (c >= start) c - start else c - start + count
-            order[left++] = ((Int.MAX_VALUE - effects[c].toRawBits()).toLong() shl 32) or (turn.toLong() shl 16) or c.toLong()
+            order[left++] = ((Int.MAX_VALUE - score[c].toRawBits()).toLong() shl 32) or (turn.toLong() shl 16) or c.toLong()
         }
         heapify(left)
         while (left > 0) {
@@ -238,6 +312,8 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         if (candidates.size < s.tree.actions.size) {
             candidates = IntArray(s.tree.actions.size)
             effects = FloatArray(s.tree.actions.size)
+            food = FloatArray(s.tree.actions.size)
+            plentiful = FloatArray(s.tree.actions.size)
             order = LongArray(s.tree.actions.size)
         }
         val days = ageDays(s, slot)
@@ -423,12 +499,12 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
     }
 
     /**
-     * Whether the thirsty do better to go on home than to turn to the nearest water: if home has water and is no more than a day further.
+     * Whether the thirsty, who have no water here, do better to go on home than to turn to the nearest water: if home has water and is no more than a day further.
      * Those who turned back on every way through dry land would never get across it.
      */
     private fun drinksAtHome(s: SimState, slot: Int, day: Day, ctx: SimContext): Boolean {
         val g = day.groupOf[slot]
-        if (g < 0 || needOf(s, slot, Need.THIRST) < BehaviourRates.PRESSING_THIRST || hasWater(day, s, slot, ctx)) return false
+        if (g < 0) return false
         val home = day.town(g).home
         val here = s.humans.tile[slot]
         if (here == home) return false

@@ -66,6 +66,17 @@ class PlaceFoundersTest {
     }
 
     @Test
+    fun `founders get the land with the most places to live, not the best tile on a small one`() {
+        val s = world(1, 0)
+        // A river from top to bottom cuts off a strip with the richest spot of all
+        val river = List(32) { it * 32 + 8 }
+        val rich = List(9) { (4 + it / 3) * 32 + 3 + it % 3 }
+        val poor = List(30) { it * 32 + 11 }
+        val tile = place(s, river, rich + poor).single()
+        assertTrue(tile % 32 > 8) { "tile $tile" }
+    }
+
+    @Test
     fun `poisoned land is passed by`() {
         val s = world(1, 0)
         val water = 20 * 32 + 20

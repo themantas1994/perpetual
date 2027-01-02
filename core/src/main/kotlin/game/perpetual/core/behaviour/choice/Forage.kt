@@ -153,6 +153,17 @@ internal class Forage {
         return spare / BehaviourRates.BIOMASS_PER_FOOD
     }
 
+    /** The food that this person may expect of a day of gathering at [tile], which [find] gave. */
+    fun expected(s: SimState, slot: Int, day: Day, tile: TileIndex): Float {
+        val here = s.humans.tile[slot]
+        val group = day.groupOf[slot]
+        val stand = if (group < 0) here else standFor(s, tile, here, day.town(group).home, group)
+        return dayAt(s, stand, tile) * outputOf(s, slot, day, physical = true)
+    }
+
+    /** The most that a day of gathering gives a grown person anywhere in this world, before what they manage of a day (4.7). */
+    fun most(): Float = maxOf(BehaviourRates.CARRION_A_DAY, if (kinds == 0) 0f else worth[0])
+
     /** The food that a grown person gets in a day around [here], where [best] is the best tile. */
     private fun dayAt(s: SimState, here: TileIndex, best: TileIndex): Float {
         if (best < 0) return 0f

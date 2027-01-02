@@ -163,11 +163,12 @@ private class PlaceholderAtlas {
 
                 SiteType.SCHOOL -> draw(cell, home, WATER, PAPER)
 
+                // A heart, because a red cross on white is a protected emblem
                 SiteType.HOSPITAL -> draw(
                     cell,
-                    listOf("++++++++", "+++##+++", "+++##+++", "+######+", "+######+", "+++##+++", "+++##+++", "++++++++"),
-                    0xFFC4262E.toInt(),
+                    listOf("++++++++", "+##++##+", "########", "########", "+######+", "++####++", "+++##+++", "++++++++"),
                     PAPER,
+                    0xFF2A8C82.toInt(),
                 )
             }
         }

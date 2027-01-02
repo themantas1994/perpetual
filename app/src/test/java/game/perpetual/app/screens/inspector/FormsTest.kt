@@ -188,6 +188,22 @@ class FormsTest {
     }
 
     @Test
+    fun `what was not touched is what it is when the form is sent, not when it was opened`() {
+        val s = makeState()
+        s.world.siteType[4] = SiteType.HUT.ordinal.toByte()
+        s.world.siteLevel[4] = 2
+        s.world.siteCondition[4] = 90
+        val opened = siteForm(s, 4)
+        // The world goes on meanwhile
+        s.world.siteType[4] = SiteType.HOUSE.ordinal.toByte()
+        s.world.siteCondition[4] = 60
+        // The level was moved, the condition touched and put back
+        val changed = opened.changed(mapOf("level" to 6f, "condition" to 90f))
+        val command = opened.again!!(s)!!.outcome(changed).let { (it as Outcome.Send).command as Command.EditSite }
+        assertEquals(listOf(SiteType.HOUSE, 6, 60), listOf(command.type, command.level, command.condition))
+    }
+
+    @Test
     fun `ground values are set once without hold`() {
         val s = makeState()
         val form = groundForm(s, 3)

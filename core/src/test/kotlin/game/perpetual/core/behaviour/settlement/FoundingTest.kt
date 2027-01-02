@@ -2,6 +2,7 @@ package game.perpetual.core.behaviour
 
 import game.perpetual.core.contracts.Bond
 import game.perpetual.core.contracts.BondKind
+import game.perpetual.core.contracts.DeathCause
 import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Job
@@ -16,12 +17,14 @@ import game.perpetual.core.world.addBody
 import game.perpetual.core.world.addMaterial
 import game.perpetual.core.world.addPlant
 import game.perpetual.core.world.build
+import game.perpetual.core.world.effectiveWarmth
 import game.perpetual.core.world.flow
 import game.perpetual.core.world.flowRow
 import game.perpetual.core.world.grow
 import game.perpetual.core.world.paint
 import game.perpetual.core.world.tile
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -329,7 +332,55 @@ class FoundingTest {
         assertTrue(leaveBareGround(5) in 21..31)
         assertTrue(leaveBareGround(10) in 26..36, "drier than anyone likes, but they are fed and strong")
         assertEquals(10, leaveBareGround(18), "nobody would arrive")
+        // Where a little still grows at home, the land behind the dry stretch is not worth those who die on the way
+        fun aLittleLeft(dry: Int) = leaveBareGround(dry) { town ->
+            town.edibleAverage = 10_000f
+            for (t in 0 until world.tiles) if (t % 64 < 16 && world.water[t].toInt() == 0) grow(0, t, 32)
+        }
+        assertTrue(aLittleLeft(5) in 21..31)
+        assertEquals(10, aLittleLeft(10))
         assertTrue(leaveBareGround(5, 26) in 21..31)
+    }
+
+    @Test
+    fun `those whom the heat harms go where it is cooler`() {
+        // It is hottest in the middle of the map, and as good to live everywhere
+        fun homeAfter(harm: Float): Float {
+            val s = peopleState(64)
+            val plant = s.addPlant(edible = 8f)
+            val river = s.addBody()
+            for (y in 0 until 64) s.flow(river, s.tile(30, y))
+            for (t in 0 until s.world.tiles) if (s.world.water[t].toInt() == 0) s.grow(plant, t, 60)
+            val town = s.town(s.tile(32, 32), food = 100f)
+            repeat(5) { s.person(town.home, town) { slot -> this.harm[slot * DeathCause.entries.size + DeathCause.HEAT.ordinal] = harm } }
+            Towns(s).days(10)
+            return effectiveWarmth(s, town.home)
+        }
+        assertTrue(homeAfter(harm = 10f) > 8.9f)
+        assertTrue(homeAfter(harm = 20f) < 8.6f, "${homeAfter(harm = 20f)}")
+    }
+
+    @Test
+    fun `those who have nothing in store and little around them leave even houses, unless they have sown`() {
+        fun homeAfter(food: Float, there: Int, field: Boolean = false): Boolean {
+            val s = peopleState(64)
+            val plant = s.addPlant(edible = 8f)
+            val river = s.addBody()
+            for (y in 0 until 64) s.flow(river, s.tile(30, y))
+            // Almost nothing is left here
+            for (t in 0 until s.world.tiles) if (s.world.water[t].toInt() == 0) s.grow(plant, t, if (t / 64 < 36) there else 5)
+            val home = s.tile(32, 50)
+            s.build(SiteType.STORE, s.tile(33, 50))
+            if (field) s.build(SiteType.FIELD, s.tile(34, 50))
+            val town = s.town(home)
+            repeat(10) { s.person(home, town) }
+            Towns(s).days(10) { town.stock[Good.FOOD.ordinal] = food }
+            return town.home == home
+        }
+        assertFalse(homeAfter(food = 0f, there = 90))
+        assertTrue(homeAfter(food = 0f, there = 5), "it is no better anywhere")
+        assertTrue(homeAfter(food = 0f, there = 90, field = true), "a harvest is to come")
+        assertTrue(homeAfter(food = 50f, there = 90), "they have enough")
     }
 
     @Test

@@ -8,11 +8,14 @@ import game.perpetual.core.contracts.Need
 import game.perpetual.core.contracts.PlantSpecies
 import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.Rng
+import game.perpetual.core.contracts.Signs
 import game.perpetual.core.contracts.SimContext
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SimSystem
 import game.perpetual.core.contracts.Stream
 import game.perpetual.core.contracts.TechTree
+import game.perpetual.core.contracts.Tick
+import game.perpetual.core.contracts.TileIndex
 import game.perpetual.core.contracts.WaterBody
 import game.perpetual.core.contracts.WaterKind
 import game.perpetual.core.contracts.WorldSpec
@@ -190,4 +193,13 @@ class StandInPeople : SimSystem {
         const val TILES_A_DAY = 4
         const val ROAM = 16
     }
+}
+
+/** The stand-ins see nothing, so nothing that happens leaves a sign. */
+private object NoSigns : Signs {
+    override fun raise(tile: TileIndex, phenomenon: Int) = Unit
+
+    override fun near(tile: TileIndex): Long = 0
+
+    override fun roll(tick: Tick) = Unit
 }

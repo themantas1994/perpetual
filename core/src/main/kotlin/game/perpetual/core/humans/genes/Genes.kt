@@ -69,8 +69,10 @@ private object NameParts {
  * parent, and then "<name> 2", "<name> 3" and so on. The parent is named by the parent's own first name: the text before
  * " of " and without a trailing number, so names do not chain.
  */
-fun makeName(rng: Rng, taken: (String) -> Boolean, parent: String?): String {
-    val base = newName(rng)
+fun makeName(rng: Rng, taken: (String) -> Boolean, parent: String?): String = freeName(newName(rng), taken, parent)
+
+/** [base], with what [makeName] adds to it if it is [taken]. */
+internal fun freeName(base: String, taken: (String) -> Boolean, parent: String?): String {
     if (!taken(base)) return base
     if (parent != null) {
         val withParent = "$base of ${firstNameOf(parent)}"

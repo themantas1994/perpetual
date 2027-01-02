@@ -10,4 +10,4 @@ Land, water, air, fire, weather, generation and resource tags.
 | Built by | A3, A4 |
 | Test with | `./gradlew :core:test` |
 
-**Status:** built, except the marks that people leave on air and land (2.10), which come with B4. Each folder has a README of its own.
+**Status:** built. The marks that people leave on air and land (2.10) are made by the craft modes in `behaviour`. Each folder has a README of its own.

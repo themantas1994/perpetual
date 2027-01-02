@@ -27,6 +27,12 @@ object SettlementRates {
     const val FURTHEST_WALK = 64
     const val NOMADS_LEAVE = 0.3f
 
+    /** Little grows where it feeds them for less than so many days. With less than a day's food in store, they then leave their houses. */
+    const val LEAN_DAYS = 10f
+
+    /** How much better the other place has to be. */
+    const val WORTH_LEAVING_FOR = 2f
+
     /** Each settlement measures the plants around it, and thinks of moving, once in so many days. */
     const val LOOK_EVERY = 10
 
@@ -54,9 +60,13 @@ object SettlementRates {
     const val STONE_GAIN = 0.2f
     const val FAR_LOSS = 0.6f
     const val COLD_LOSS = 0.1f
+    const val HEAT_LOSS = 1.5f
     const val POISON_LIMIT = 2f
     const val WARM_FROM = 3.5f
     const val WARM_TO = 8.5f
+
+    /** The mean health that heat has lately cost the members of a settlement when they look for a cooler place. */
+    const val HEAT_HARM = 15f
 
     /** How far a home that is under water may be from the land it goes to. */
     const val RETREAT = 10

@@ -339,7 +339,8 @@ fun infect(s: SimState, slot: Int, strain: Int): Boolean            // false if 
 // core.behaviour
 class BehaviourSystem(modes: Map<Mode, ModeRule>) : SimSystem
 interface ModeRule { fun canStart(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): Boolean; fun work(s: SimState, slot: Int, a: ActionDef, e: Float, ctx: SimContext)
-    fun target(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): TileIndex }   // where to work; -1 = nothing to do
+    fun target(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): TileIndex   // where to work; -1 = nothing to do
+    fun food(s: SimState, slot: Int, a: ActionDef, e: Float, later: Boolean, ctx: SimContext): Float = 0f }   // food a day is expected to bring or save (4.5)
 val lifeModes: Map<Mode, ModeRule>;  val craftModes: Map<Mode, ModeRule>             // B3 and B4; J3 joins them
 fun canDo(s: SimState, slot: Int, a: ActionDef, ctx: SimContext): Boolean;  fun effect(s: SimState, slot: Int, a: ActionDef): Float
 fun reachOf(s: SimState, slot: Int): Int;  class SettlementSystem : SimSystem
@@ -451,13 +452,13 @@ A save slot is a file name of `a`–`z`, `0`–`9` and `-`, chosen by the screen
 | REBIRTH | B12 | child | soul id (`otherName` = first name) | | yes |
 | INJURY | B1, B3, B5, B6 | victim | attacker or −1 | `DeathCause` name | no |
 | DISCOVERY | B10 | person | | node id | first ever |
-| GIFT | B11 `grant` | person | | node id | first ever |
+| GIFT | B11 `grant` | person | −1, or the index of the node that was asked for when this one came along with it | node id | first ever |
 | LESSON | B11 | learner | teacher, −1 for a record or watching | node id | no |
 | FIRST_SIGHT | B10 | person | | phenomenon id | no |
-| JOURNEY | B2 | person | | | no |
+| JOURNEY | B2; B4 for a mission that succeeds | person | | none; B4: the action's id | no; B4: yes |
 | DISASTER | A3 (drought, natural flood), B13 | −1 | radius; −1 = whole world | `DisasterKind` name | yes; a natural flood only the first of its body in a year (2.6) |
 | PARTNERED | B8 | one | the other | | no |
-| RECORD_LOST | B11; tile = the record's tile, or −1 | −1 | record id | node id | yes |
+| RECORD_LOST | B11, B13 (`RemoveRecord`); tile = the record's tile, or −1 | −1 | record id | node id | yes |
 | KNOWLEDGE_LOST, KNOWLEDGE_DORMANT | B11; tile = the record's tile, or −1 | −1 | | node id | yes |
 | SETTLEMENT_FOUNDED, SETTLEMENT_ENDED | B2 | a founder / −1 | settlement id | | yes |
 | EPIDEMIC | B6 | −1 | settlement id | strain name | yes |

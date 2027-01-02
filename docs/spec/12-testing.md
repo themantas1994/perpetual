@@ -65,10 +65,10 @@ Each runs two copies of a small world for up to 10 years.
 That is 5 + 12 + 5 + 5 = 27 tests: T-CON-1 to T-CON-27.
 
 ## 12.4 Long runs
-`./gradlew :tools:run --args="soak --years 500 --seeds 1..20 --side 128"` prints per seed: people, animals, species lost, year of first fire, farming, writing, smelting, deaths by cause, slowest tick. Exit code 1 if any check fails:
+`./gradlew :tools:run --args="soak --years 500 --seeds 1..20 --side 128 --founders 30 --oxygen 7"` prints per seed: people (now, most, and every 25 years), settlements, nodes found, animals, species lost, year of first fire, farming, writing, smelting, deaths by cause, slowest tick. The balance targets are told and do not fail a run until C3 has tuned them. Exit code 1 if any check fails:
 - no exception, no value out of range, caps never passed;
 - **Balance targets for default worlds (T, untested):** under 20% of seeds lose all people in 500 years; at least 70% have fire by year 500; at least 90% keep 10 of 14 animal species for 200 years without people; no seed reaches steel by year 500.
-- **Contrast check:** with oxygen 4, no seed ever has `make-fire`.
+- **Contrast check:** with oxygen below 5, no seed ever has `make-fire`. This one fails the run.
 
 ## 12.5 Speed gate
 Scenario `full`: side 256, 10,000 people each knowing 100 nodes, 20,000 animals, speed MAX, 20 minutes on the reference phone, unplugged, room temperature. Pass = the table in 9.8. Record model, Android version and temperature in `docs/benchmarks/`.

@@ -36,7 +36,9 @@ data class NewWorldForm(
 
     fun spec(): WorldSpec? {
         val number = seed.toLongOrNull() ?: return null
-        return WorldSpec(number, side, seaLevel, latitude, richness, air, founders, minOf(perpetuals, founders), blank)
+        // Nobody could live on a blank world before the player has painted it
+        val people = if (blank) 0 else founders
+        return WorldSpec(number, side, seaLevel, latitude, richness, air, people, minOf(perpetuals, people), blank)
     }
 
     /** The part of the form that the preview shows: the air and the people change nothing of the land. */
@@ -106,12 +108,15 @@ class NewWorldState(
     /** True while giving up leaves everything as it was: until the new world takes the place of the open one. */
     var canCancel by mutableStateOf(false)
         private set
+
+    /** The land that [preview] shows. */
+    private var drawn: WorldSpec? = null
     private var drawing: Job? = null
     private var making: Job? = null
 
-    /** Draws the first preview, if it is not there or on its way. */
+    /** Draws the preview, unless it shows this land already or is on its way. */
     fun start() {
-        if (preview == null && drawing == null) draw()
+        if (drawing == null && (preview == null || drawn != form.land())) draw()
     }
 
     fun change(edit: (NewWorldForm) -> NewWorldForm) {
@@ -155,7 +160,7 @@ class NewWorldState(
             } finally {
                 creating = false
                 canCancel = false
-                // Back at the form, which may not have had its preview yet
+                // Back at the form, whose preview may not have been drawn since the last change
                 if (createdSlot == null) start()
             }
         }
@@ -179,6 +184,7 @@ class NewWorldState(
             try {
                 val state = maker.preview(spec)
                 preview = Preview(state.world.side, previewColours(state), depositsIn(state))
+                drawn = form.land()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
