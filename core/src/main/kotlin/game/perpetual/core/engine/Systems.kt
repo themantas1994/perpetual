@@ -32,12 +32,16 @@ import game.perpetual.core.world.PaintHandler
  * Give [rng] from the save for a loaded world, and null for a new one. A world without species, as those saved in stage 1, gets the
  * default ones.
  */
-fun newSimulation(state: SimState, rng: Map<Stream, LongArray>? = null, log: Log? = null, strict: Boolean = false): Simulation {
+fun newSimulation(state: SimState, rng: Map<Stream, LongArray>? = null, log: Log? = null, strict: Boolean = false): Simulation =
+    simulationWith(emptyList(), state, rng, log, strict)
+
+/** [newSimulation] with [more] systems after those of the game. */
+internal fun simulationWith(more: List<SimSystem>, state: SimState, rng: Map<Stream, LongArray>?, log: Log?, strict: Boolean): Simulation {
     if (state.plantSpecies.isEmpty() && state.animalSpecies.isEmpty()) addDefaultSpecies(state)
     val resources = DistanceResourceIndex()
     val simulation = Simulation(
         state,
-        systems = gameSystems(),
+        systems = gameSystems() + more,
         handlers = listOf(PaintHandler(), NatureHandler(), GodHandler()),
         signs = PhenomenonSigns(state),
         resources = resources,
