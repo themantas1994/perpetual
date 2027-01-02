@@ -29,7 +29,7 @@ internal fun factsOf(s: SimState, ref: Ref): Facts {
                 nodes,
                 perpetual = slot >= 0 && s.humans.soul[slot] >= 0,
                 pinned = ref.id in s.pins,
-                end = lastEntry(s) { (it.kind == EventKind.DEATH || it.kind == EventKind.REBIRTH) && it.actor == ref.id },
+                end = lastEntry(s) { it.kind == EventKind.DEATH && it.actor == ref.id },
             )
         }
 
