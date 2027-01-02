@@ -7,6 +7,7 @@ import game.perpetual.core.contracts.Command
 import game.perpetual.core.contracts.WaterKind
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class PaintStateTest {
@@ -15,7 +16,7 @@ class PaintStateTest {
     @Test
     fun `a stroke of land is one Paint`() {
         val state = PaintState().apply { material = 3 }
-        val c = state.commands(tiles, emptyList()).single() as Command.Paint
+        val c = state.command(tiles) as Command.Paint
         assertEquals(3, c.material)
         assertArrayEquals(tiles, c.tiles)
     }
@@ -26,22 +27,27 @@ class PaintStateTest {
             tab = PaintTab.WATER
             body = 0
         }
-        assertEquals(0, (state.commands(tiles, emptyList()).single() as Command.PaintWater).body)
+        assertEquals(0, (state.command(tiles) as Command.PaintWater).body)
         state.body = 4
-        assertEquals(4, (state.commands(tiles, emptyList()).single() as Command.PaintWater).body)
+        assertEquals(4, (state.command(tiles) as Command.PaintWater).body)
     }
 
     @Test
-    fun `plants are set, and erased for every species`() {
+    fun `a stroke of plants is one SetPlants, also when it erases them all`() {
         val state = PaintState().apply {
             tab = PaintTab.PLANTS
             plant = 2
             amount = 40
         }
-        val c = state.commands(tiles, listOf(0, 2)).single() as Command.SetPlants
-        assertEquals(2 to 40, c.species to c.biomass)
+        fun sent() = (state.command(tiles) as Command.SetPlants).run { species to biomass }
+        assertEquals(2 to 40, sent())
         state.erase = true
-        assertEquals(listOf(0 to 0, 2 to 0), state.commands(tiles, listOf(0, 2)).map { (it as Command.SetPlants).species to it.biomass })
+        assertEquals(-1 to 0, sent())
+    }
+
+    @Test
+    fun `while no water or plant is chosen a stroke is nothing`() {
+        for (tab in listOf(PaintTab.WATER, PaintTab.PLANTS)) assertNull(PaintState().also { it.tab = tab }.command(tiles))
     }
 
     @Test

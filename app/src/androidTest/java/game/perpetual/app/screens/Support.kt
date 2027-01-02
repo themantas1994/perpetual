@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.AnnotatedString
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -33,6 +34,14 @@ fun button(id: Int) = hasText(text(id)) and hasClickAction()
 fun ScreenRule.slide(tag: String, value: Float): SemanticsNodeInteraction =
     onNodeWithTag(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
 
+/**
+ * Replaces what is in a text field. Not `performTextReplacement`, which gives the field the focus and so brings up the keyboard. That
+ * comes at its own pace, which Compose's waiting does not see, and on Android 10 it then shrinks the window or dialog: the button that
+ * the test has just scrolled to is out of sight when the tap arrives, and the tap does nothing.
+ */
+fun SemanticsNodeInteraction.fill(text: String): SemanticsNodeInteraction =
+    performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(text)) }
+
 fun ScreenRule.back() {
     // The screen turns its back handler on only when it has recomposed
     waitForIdle()
@@ -42,11 +51,7 @@ fun ScreenRule.back() {
 
 private const val PREVIEW_WAIT_MS = 30_000L
 
-/**
- * Waits for the New World screen's preview; call it before a tap on anything under the map. The preview starts after a delay that
- * the test's own waiting does not see, and the lines that come with it push the rows below down, so that a tap meant for Create
- * can land on the row above it.
- */
+/** Waits for the New World screen's preview. It starts after a delay that the test's own waiting does not see. */
 fun ComposeTestRule.waitForPreview() = waitUntil("the preview is drawn", PREVIEW_WAIT_MS) {
     onAllNodesWithContentDescription(text(R.string.newworld_preview)).fetchSemanticsNodes().isNotEmpty()
 }

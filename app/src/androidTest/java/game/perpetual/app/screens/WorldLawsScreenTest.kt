@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import game.perpetual.app.R
 import game.perpetual.app.fake.FakeSession
@@ -59,7 +58,7 @@ class WorldLawsScreenTest {
         show()
         tab(R.string.laws_tab_water)
         compose.onNodeWithText("Ona River").performClick()
-        compose.onNodeWithText(text(R.string.laws_name)).performTextReplacement("Far River")
+        compose.onNodeWithText(text(R.string.laws_name)).fill("Far River")
         compose.onNode(button(R.string.laws_flow_lake)).performClick()
         compose.slide(text(R.string.laws_salt), 2f)
         compose.slide(text(R.string.laws_poison), 1f)
@@ -78,7 +77,7 @@ class WorldLawsScreenTest {
         show()
         tab(R.string.laws_tab_land)
         compose.onNodeWithText("Loam").performClick()
-        compose.onNodeWithText(text(R.string.laws_colour)).performTextReplacement("#102030")
+        compose.onNodeWithText(text(R.string.laws_colour)).fill("#102030")
         for (id in listOf(R.string.laws_hardness, R.string.laws_edge, R.string.laws_fertility, R.string.laws_poison, R.string.laws_fuel)) {
             compose.slide(text(id), 4f)
         }
@@ -107,7 +106,7 @@ class WorldLawsScreenTest {
         show()
         tab(R.string.laws_tab_plants)
         compose.onNode(button(R.string.laws_new_plant)).performClick()
-        compose.onNodeWithText(text(R.string.laws_name)).performTextReplacement("Fern")
+        compose.onNodeWithText(text(R.string.laws_name)).fill("Fern")
         compose.slide(text(R.string.laws_growth), 0.5f)
         for (id in listOf(R.string.laws_woody, R.string.laws_fibre, R.string.laws_edible, R.string.laws_sap)) compose.slide(text(id), 2f)
         compose.onNode(button(R.string.laws_habitat_shore)).performScrollTo().performClick()
@@ -122,7 +121,7 @@ class WorldLawsScreenTest {
         show()
         tab(R.string.laws_tab_animals)
         compose.onNode(button(R.string.laws_new_animal)).performClick()
-        compose.onNodeWithText(text(R.string.laws_name)).performTextReplacement("Elk")
+        compose.onNodeWithText(text(R.string.laws_name)).fill("Elk")
         for (id in listOf(R.string.laws_size, R.string.laws_temper, R.string.laws_speed, R.string.laws_litter)) compose.slide(text(id), 3f)
         compose.slide(text(R.string.laws_gestation), 200f)
         compose.slide(text(R.string.laws_mature), 500f)
@@ -148,7 +147,7 @@ class WorldLawsScreenTest {
         show()
         tab(R.string.laws_tab_animals)
         compose.onNode(button(R.string.laws_new_animal)).performClick()
-        compose.onNodeWithText(text(R.string.laws_name)).performTextReplacement("Lynx")
+        compose.onNodeWithText(text(R.string.laws_name)).fill("Lynx")
         compose.onNodeWithText("Meadow grass").performScrollTo().performClick()
         compose.onNodeWithText("Deer").performScrollTo().performClick()
         apply()

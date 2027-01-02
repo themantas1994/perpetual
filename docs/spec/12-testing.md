@@ -78,7 +78,7 @@ A first gate runs in stage 1 with stand-in people (needs, movement, one tag chec
 | Stage | Player can | Passes when |
 |---|---|---|
 | 1 World | Make, paint, change air and water, save, load | T-ENG, T-SAV, T-WLD, T-UI-1 without people; first speed gate |
-| 2 Nature | Watch plants and animals | T-NAT, T-CON for land, water, air; 200-year run |
+| 2 Nature | Watch plants and animals | T-NAT, T-CON for land, water, air as far as they show without people; a 200-year run that passes the hard checks of 12.4 (no exception, no value out of range, caps never passed) and reports the species. How many species live on is tuned by C3 |
 | 3 People | Follow unique people; tech tree works | T-HUM, T-KNO; 300 years on 5 seeds, never over the cap; fire in some seeds and not others |
 | 4 Perpetuals | See one reborn and use an old skill | T-PER |
 | 5 Later eras | Metals to space | A guided run in which the test supplies exposures and resources reaches 323 of 323 nodes |

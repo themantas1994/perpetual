@@ -5,7 +5,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import game.perpetual.app.R
 import game.perpetual.app.fake.FakeSession
@@ -50,7 +49,7 @@ class PaintSheetTest {
         compose.onNodeWithText("Loam").performClick()
         compose.slide(text(R.string.world_brush), 3f)
         compose.onNode(button(R.string.laws_new_material)).performScrollTo().performClick()
-        compose.onNodeWithText(text(R.string.laws_name)).performTextReplacement("Ash")
+        compose.onNodeWithText(text(R.string.laws_name)).fill("Ash")
         compose.onNode(button(R.string.laws_apply)).performScrollTo().performClick()
         compose.onNode(button(R.string.world_done)).performScrollTo().performClick()
         assertEquals("Ash", (session.sent.single() as Command.DefineMaterial).material.name)
@@ -87,12 +86,13 @@ class PaintSheetTest {
     fun plantsCanBeChosenOrErased() {
         show()
         compose.onNode(button(R.string.world_paint_plants)).performClick()
-        compose.onNodeWithText("Meadow grass").performClick()
+        compose.onNodeWithText("Meadow grass").performScrollTo().performClick()
         compose.slide(text(R.string.world_plant_amount), 70f)
         compose.waitForIdle()
         assertEquals(0 to 70, state.plant to state.amount)
         compose.onNode(button(R.string.world_erase_plants)).performScrollTo().performClick()
         assertEquals(true, state.erase)
-        compose.onNodeWithText(text(R.string.world_undo)).assertDoesNotExist()
+        compose.onNode(button(R.string.world_undo)).performScrollTo().performClick()
+        assertEquals(listOf<Command>(Command.UndoPaint), session.sent)
     }
 }

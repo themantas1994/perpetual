@@ -4,8 +4,11 @@ import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.WaterBody
 
-/** What the tiles of one paint stroke held before it: material, water, plants, site and what was mined (spec 2.12). */
-internal class Stroke(state: SimState, painted: IntArray) {
+/**
+ * What the tiles of one paint stroke held before it: material, water, plants, site and what was mined (spec 2.12). A stroke of
+ * plants is [plantsOnly]: taking it back changes nothing else.
+ */
+internal class Stroke(state: SimState, painted: IntArray, private val plantsOnly: Boolean = false) {
     val tiles = painted.copyOf()
     private val material = ByteArray(tiles.size) { state.world.material[tiles[it]] }
     private val water = ByteArray(tiles.size) { state.world.water[tiles[it]] }
@@ -29,6 +32,8 @@ internal class Stroke(state: SimState, painted: IntArray) {
         val turned = BooleanArray(world.tiles)
         for (i in tiles.indices) {
             val t = tiles[i]
+            plants.copyInto(state.plants, t * PLANTS, i * PLANTS, (i + 1) * PLANTS)
+            if (plantsOnly) continue
             val body = bodies[i]?.let { bringBack(state, it, history) }
             if (body != null && world.water[t] == 0.toByte()) turned[t] = true
             world.material[t] = material[i]
@@ -45,7 +50,6 @@ internal class Stroke(state: SimState, painted: IntArray) {
                 world.litByPerson[t] = 0
                 body.emptyDays = 0
             }
-            plants.copyInto(state.plants, t * PLANTS, i * PLANTS, (i + 1) * PLANTS)
         }
         return turned
     }

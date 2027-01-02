@@ -140,7 +140,7 @@ Body strength factor: 0 at birth, rising in a line to 1 at 18; 1 to 40; falling 
 | `MOVE_FAST` | Travel speed × `(1 + E/2)`; `navigate` and `map` stop lost targets and add 50% to travel range |
 | `BUILD_WAY` | Road site: 5 worker-days / E per tile; movement ×2 on it. Bridge or tunnel: 30 / E per tile; crosses water or hardness ≥ 7 |
 | `SPACE` | A mission: 50 people-days, 20 oil, 20 bauxite. Success `min(0.98, 0.5 + 0.05 × E)`. Success is a chronicle event and +20 study days for each of the crew; `mineSpace` returns 50 iron and 5 preciousMetal; failure kills the crew of up to 3 when crewed |
-| `EXTRACT` | `2 × E × 2/(1 + hardness/2)` units per day of stone, clay, sand or a mineral from tiles within reach, raising `mined`. `mine` tiles have accident chance 0.0005 per day |
+| `EXTRACT` | `2 × E × 2/(1 + hardness/2)` units per day of stone, clay, sand or a mineral from tiles within reach, raising `mined`. Accidents follow 4.12, with × 5 for `mine` and `mineCoal` |
 | `CRAFT` | `0.5 × E` tools from 0.2 wood, stone, fibre, hide or clay |
 | `SMELT` | `1.0 × E` tools from 0.2 metal and 0.5 fuel (wood or coal) |
 | `FACTORY` | `2.0 × E` tools from 0.2 iron and `power` or `machinePower`; adds pollution (2.10) |
@@ -250,7 +250,7 @@ Causes: `HUNGER, THIRST, COLD, HEAT, POISON, SUFFOCATION, DISEASE, ACCIDENT, VIO
 | Suffocation | Oxygen below 3: −(10 + 10 × (3 − oxygen)) health |
 | Poison | Land: −`1.5 × max(0, poisonAt − poisonMax)`. Air: −`2 × max(0, air.poison − poisonMax)`. Water: −`20 × waterHarm` when drunk |
 | Disease | 4.13 |
-| Accident | 0.00001 base; ×5 mining, ×4 hunting, ×3 building; ×0.5 with `order` over 50. Three in four cause a wound (30–80 health) instead of death. Also drowning, fire and attacks by animals (3.4) |
+| Accident | 0.00001 base; ×5 for `mine` and `mineCoal`, ×4 hunting, ×3 building; ×0.5 with `order` over 50. Three in four cause a wound (30–80 health) instead of death. Also drowning, fire and attacks by animals (3.4) |
 | Violence | 4.14 |
 | Childbirth | 4.11 |
 | Age | Chance `0.00012 × e^(0.075 × years) / 365 × care`; `care` = `1/(1 + 0.15 × best TREAT E)` (the best `bestEffect` among living members on that day), at least 0.3, × 0.5 with SLOW_AGEING. At `maxAgeYears`, death is certain. Zero for Perpetuals |
@@ -318,6 +318,7 @@ Text is built by the app from the kind and its values, in simple sentences: "Yea
 - Below `speech`, no language: only `callOut` and imitation.
 - Each settlement has a language id. A new settlement keeps its parent's language and notes the split tick.
 - Understanding between two languages of one root: `max(0.2, 1 − yearsApart/800)`; different roots 0.2. After 5 years in a settlement a person speaks its language fully.
+- Where people speak several languages, their understanding is the best over all pairs of one language of each. It is 0.2 if one of them speaks none.
 - Understanding multiplies teaching chance. Reading a record needs understanding of at least 0.5.
 - Reborn Perpetuals keep every language they spoke.
 
@@ -334,5 +335,7 @@ Where two parts touch the same thing, one system does it. The letters are the as
 | Yearly and daily site decay (4.8) | `SettlementSystem` (B2) |
 | Hunger and thirst down (eating, sharing, drinking, water harm); choosing homes; the rest of fields and the end of the harvest window | `BehaviourSystem` and `SettlementSystem` (B2) |
 | All needs up; fatigue, cold and company; harm at 100; suffocation, heat, poison of land and air (4.12); daily health back (4.3); clothing wear (3/730 a day) | `LifecycleSystem` (B5) |
+| Accidents at work (4.12), mining included, from `Humans.doing`. The mode rules (B3, B4) roll none | `LifecycleSystem` (B5) |
+| Languages (4.16): what a settlement speaks, and who has learned it | `SettlementSystem` (B2); understanding is worked out by `TransferSystem` (B11) |
 | Partners, daily bond drift, family bonds from BIRTH, ending bonds on DEATH | `MemorySystem` (B8) |
 | Bonds: healing +10 / teaching +5 / famine sharing +8 / dispute −15 | B3 / B11 / B2 / B6 |

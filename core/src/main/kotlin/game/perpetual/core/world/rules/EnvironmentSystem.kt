@@ -156,7 +156,7 @@ class EnvironmentSystem(private val reach: (SimState, Int) -> Int = ::reachOf) :
         }
     }
 
-    /** Floods the land around a stretch of [body] and tells of it. */
+    /** Floods the land around a stretch of [body] and tells of it. Only the first flood of a body in a year stays in the chronicle. */
     private fun flood(state: SimState, ctx: SimContext, rng: Rng, body: WaterBody) {
         val world = state.world
         val id = body.id.toByte()
@@ -191,8 +191,23 @@ class EnvironmentSystem(private val reach: (SimState, Int) -> Int = ::reachOf) :
             }
         }
         if (radius < 0) return
-        ctx.events +=
-            SimEvent(state.tick, EventKind.DISASTER, other = radius, tile = start, tag = DisasterKind.FLOOD.name, keep = true)
+        val keep = !hasFloodThisYear(state, id)
+        ctx.events += SimEvent(state.tick, EventKind.DISASTER, other = radius, tile = start, tag = DisasterKind.FLOOD.name, keep = keep)
+    }
+
+    /**
+     * Whether the chronicle tells of a flood of this year on water that is now of the same body. The events that still wait to go
+     * there need no look: a body floods once a day at most.
+     */
+    private fun hasFloodThisYear(state: SimState, body: Byte): Boolean {
+        val firstDay = state.tick - state.tick % Limits.DAYS_PER_YEAR
+        for (i in state.chronicle.indices.reversed()) {
+            val entry = state.chronicle[i]
+            if (entry.tick < firstDay) return false
+            val isFlood = entry.kind == EventKind.DISASTER && entry.tag == DisasterKind.FLOOD.name
+            if (isFlood && entry.tile >= 0 && state.world.water[entry.tile] == body) return true
+        }
+        return false
     }
 
     /** One pass over the map: floods take effect, power fades, and the fires and the water tiles are counted. */

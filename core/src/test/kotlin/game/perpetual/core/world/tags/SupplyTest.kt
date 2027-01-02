@@ -218,11 +218,11 @@ class SupplyTest {
         assertEquals(tags(ResourceTag.OIL, ResourceTag.FIRE, ResourceTag.HOT_FIRE), store(Good.OIL))
         assertEquals(tags(ResourceTag.OIL), store(Good.OIL, oxygen = 4.9f))
         val asTag = listOf(
-            Good.FIBRE, Good.STONE, Good.CLAY, Good.COPPER, Good.TIN, Good.LEAD, Good.IRON, Good.PRECIOUS_METAL, Good.LODESTONE,
-            Good.SULFUR, Good.SALTPETRE, Good.BAUXITE, Good.URANIUM,
+            Good.FIBRE, Good.STONE, Good.CLAY, Good.SAND, Good.COPPER, Good.TIN, Good.LEAD, Good.IRON, Good.PRECIOUS_METAL,
+            Good.LODESTONE, Good.SULFUR, Good.SALTPETRE, Good.BAUXITE, Good.URANIUM,
         )
         for (good in asTag) assertEquals(tags(ResourceTag.valueOf(good.name)), store(good), good.name)
-        for (good in listOf(Good.FOOD, Good.WATER, Good.HIDE, Good.SAND, Good.TOOLS, Good.MEDICINE)) {
+        for (good in listOf(Good.FOOD, Good.WATER, Good.HIDE, Good.TOOLS, Good.MEDICINE)) {
             assertEquals(tags(), store(good, amount = 100f), good.name)
         }
     }

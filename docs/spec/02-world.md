@@ -123,6 +123,7 @@ moisture += clamp(target − moisture, −15, 15);  clamp 0..100
 ```
 - **Drought:** on day 1 of each year, chance `0.04 + 0.04 × max(0, 5 − rain)` (T), lasting 120 days with `droughtFactor = 0.4`.
 - **Flood:** each day each river or lake body floods with chance `0.0015 × max(0, rain − 4)^1.5` (T). Tiles within 1 of a random stretch of 20 body tiles (within 2 when rain is 8+) get `floodDays = 5`. Each flooded tile: fire out, fatigue −20, site condition −20, records condition −30, 0.5% daily drowning chance for people who stay (they try to leave). Tiles within 5 of the home of a warned settlement (4.8 `FORESEE`) take half of this damage. The wear of records is applied in 5.10.
+  Every natural flood raises its DISASTER event, so people feel and remember it. It has `keep` only if the chronicle holds no `FLOOD` entry of the same year (`tick / 365`) whose tile is now water of the same body. `Disaster(FLOOD)` by the player and droughts are always kept.
 
 ## 2.7 Storms and wind
 - Storm chance per day `0.01 × rain`. It has a random centre, radius 6 and one lightning strike. Fires inside it are put out with chance 0.5.
@@ -163,7 +164,7 @@ Input: `WorldSpec(seed, side, seaLevel 0..1 = 0.45, latitude = 2, richness = 1.0
 3. **Rivers:** `side/16` sources from the top 15% of heights, at least 12 tiles apart. Each walks to the lowest unvisited neighbour until it meets water or an edge; if it is stuck for 30 steps, end it as a 9-tile lake. Tiles become a `RIVER` body. Joining rivers share the first one's body.
 4. **Base land:** second noise `w` for wetness plus nearness to water. Height above 0.85: Granite, or Basalt where a third noise > 0.6. Above 0.7: Limestone or Gravel. Within 1 of sea: Sand. Within 2 of a river or lake: Clay (30%), Black soil (40%), else Loam. Elsewhere: Loam, with Peat where `w` > 0.8 and Sand where `w` < 0.2.
 5. **Special rock:** for each of materials 9–23, place `n` patches, `n` = Poisson(`mean × (side/192)² × richness`), using a random blob of radius 1–4. Means (T): flint 6, obsidian 2, copper 4, tin 2, lead-silver 3, gold 2, ironstone 5, bog iron 3, lodestone 1.5, sulfur 2, saltpetre 2, coal 4, oil 3, bauxite 2, uranium 1. Rock types prefer height > 0.5; bog iron, saltpetre, oil and bauxite prefer lower land. Counts can be zero: a world without tin or lodestone is allowed.
-6. **Life:** seed plants (3.3) and animals (3.4), then run 5 years of nature only. `tick` is not set back afterwards.
+6. **Life:** seed plants (3.3) and animals (3.4), then run 5 years of nature only. `tick` is not set back afterwards. The screen shows how far it is and lets the player give up. A blank world gets the species and no years. When the player's simulation takes over, its random streams start anew from the seed and the day, so that it does not draw the numbers of the first days again.
 7. **People:** after those 5 years, the New World screen places 0–60 founders (default 30, 2 of them Perpetual) on the best tile: fresh water within 3, edible biomass, no poison.
 
 `richness` 0–3 is a player setting. The start is not altered to guarantee any mineral. The New World screen lists which deposits exist.
@@ -172,7 +173,7 @@ Input: `WorldSpec(seed, side, seaLevel 0..1 = 0.45, latitude = 2, richness = 1.0
 Brush: circle, radius 0–8. Tools: Land (material), Water (existing body, new body, or remove), Plants (species and amount), Erase plants. Painting works paused or running. One finger stroke is one command with a list of tiles.
 - Water painted on land removes land plants and the site, and drains `fireDays`. People and land animals on it move to the nearest land within 3 tiles, or drown that day.
 - New bodies copy the defaults for their kind. A body with no tiles left for one day is deleted.
-- **Undo:** the last 20 paint strokes, restoring material, water, plants and site of those tiles only. It does not bring back the dead. The button says so.
+- **Undo:** the last 20 strokes, whether of land, water or plants. Undoing land or water restores material, water, plants and site of those tiles only. Undoing a plant stroke restores only the plants of those tiles. It does not bring back the dead. The button says so.
 
 ## 2.13 Resource tags
 Computed for every tile every 30 ticks, and at once within 10 tiles of a paint stroke.
@@ -197,6 +198,6 @@ Computed for every tile every 30 ticks, and at once within 10 tiles of a paint s
 | `animal`, `bigAnimal`, `tameAnimal` | a land animal in the block; size ≥ 5; temper ≤ 3 |
 | `power` | a power works that ran within the last 30 days |
 
-**Stores count too:** a settlement store holding 1 or more units of a good supplies its tag (`wood`, `fibre`, `clay`, `stone` and each mineral) on the home tile. This is how carried or traded tin can reach a town. Wood, coal or oil in store also supply `fire`, and coal or oil supply `hotFire`, if oxygen is 5 or more.
+**Stores count too:** a settlement store holding 1 or more units of a good supplies its tag (`wood`, `fibre`, `clay`, `stone`, `sand` and each mineral) on the home tile. This is how carried or traded tin can reach a town. Wood, coal or oil in store also supply `fire`, and coal or oil supply `hotFire`, if oxygen is 5 or more.
 
 **Distance fields:** for each of the 32 tags, a two-pass Chebyshev distance transform gives the distance to the nearest supplying tile (byte, capped at 255). `withinReach(tag, tile, reach) = distance ≤ reach`. This is exact and costs one array read.

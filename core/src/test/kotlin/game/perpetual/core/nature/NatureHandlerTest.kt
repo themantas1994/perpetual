@@ -233,11 +233,4 @@ class NatureHandlerTest {
         assertEquals(0, s.world.carrion.sum())
         refused(Refusal.NOT_FOUND, Command.RemoveAnimal(id))
     }
-
-    @Test
-    fun `painting plants goes through the handler`() {
-        ok(Command.SetPlants(intArrayOf(s.tile(5, 5)), GRASS, 50))
-        assertEquals(50, s.biomass(GRASS, s.tile(5, 5)))
-        refused(Refusal.UNKNOWN_SPECIES, Command.SetPlants(intArrayOf(0), 30, 50))
-    }
 }
