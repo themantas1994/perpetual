@@ -489,5 +489,543 @@
     <string name="inspector_record_digital">Digital</string>
     <!-- Inspector: shown in place of the rows when what was tapped could not be read -->
     <string name="inspector_section_inspect_error">Could not read this</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_animals">Animals here</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_settlement">Home of</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_about">About</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_needs">Needs</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_work">Work</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_traits">Traits</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_appearance">Appearance</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_limits">Limits of the body</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_memories">Memories</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_experience">Experience</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_seen">Has seen</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_skills">Skills</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_family">Family</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_bonds">Bonds</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_lives">Lives</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_diet">Eats</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_stock">Stores</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_help">Help in force</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_founders">Founders</string>
+    <!-- Inspector heading -->
+    <string name="inspector_section_members">Members</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_open_record">Open the record</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_animal">Animal</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_settlement">Settlement</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_sex">Sex</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_age">Age</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_place">Where</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_soul">Soul (Perpetual)</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_health">Health</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_wound">Wound</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_clothing">Clothing</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_disease">Illness</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_sick_days">Ill for</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_pregnancy">Child due in</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_away">Away until</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_doing">Doing</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_purpose">Why</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_look_skin">Skin</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_look_hair_colour">Hair colour</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_look_hair_curl">Hair</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_look_eyes">Eyes</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_look_height">Height</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_look_build">Build</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_oldest">Oldest they could be</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_seen_sign">Seen</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_mother">Mother</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_father">Father</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_mother_gone">Mother (dead)</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_father_gone">Father (dead)</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_child">Child</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_bond_parent">Parent</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_bond_child">Child</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_bond_partner">Partner</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_bond_friend">Friend</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_bond_rival">Rival</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_bond_strength">Bond strength</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_life">Life as</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_born">Born</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_died">Died</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_cause">Cause of death</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_learned">Learned</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_owner">Belongs to</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_energy">Energy</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_temper">Temper</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_eats">Eats</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_founded">Founded</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_members">Members</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_order">Order</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_tool_level">Tools</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_hearth">Hearth</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_violence">Violence</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_epidemic">Epidemic since</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_tame">Tame animals</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_founder">Founder</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_member">Member</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_more">More members</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_written">Written</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_author">Written by</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_waiting_since">Waiting since</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_queue">Place in the queue</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_womb">Carried by</string>
+    <!-- Inspector row -->
+    <string name="inspector_label_past_lives">Past lives</string>
+    <!-- Inspector row: a need -->
+    <string name="inspector_need_hunger">Hunger</string>
+    <!-- Inspector row: a need -->
+    <string name="inspector_need_thirst">Thirst</string>
+    <!-- Inspector row: a need -->
+    <string name="inspector_need_tiredness">Tiredness</string>
+    <!-- Inspector row: a need -->
+    <string name="inspector_need_cold">Cold</string>
+    <!-- Inspector row: a need -->
+    <string name="inspector_need_social">Loneliness</string>
+    <!-- Inspector row: a trait -->
+    <string name="inspector_trait_strength">Strength</string>
+    <!-- Inspector row: a trait -->
+    <string name="inspector_trait_endurance">Endurance</string>
+    <!-- Inspector row: a trait -->
+    <string name="inspector_trait_dexterity">Dexterity</string>
+    <!-- Inspector row: a trait -->
+    <string name="inspector_trait_curiosity">Curiosity</string>
+    <!-- Inspector row: a trait -->
+    <string name="inspector_trait_memory">Memory</string>
+    <!-- Inspector row: a trait -->
+    <string name="inspector_trait_sociability">Sociability</string>
+    <!-- Inspector row: a trait -->
+    <string name="inspector_trait_temper">Temper</string>
+    <!-- Inspector row: a trait -->
+    <string name="inspector_trait_fertility">Fertility</string>
+    <!-- Inspector row: a tolerance -->
+    <string name="inspector_tolerance_warmth_min">Least warmth</string>
+    <!-- Inspector row: a tolerance -->
+    <string name="inspector_tolerance_warmth_max">Most warmth</string>
+    <!-- Inspector row: a tolerance -->
+    <string name="inspector_tolerance_oxygen_min">Least oxygen</string>
+    <!-- Inspector row: a tolerance -->
+    <string name="inspector_tolerance_poison_max">Most poison</string>
+    <!-- Inspector row: a tolerance -->
+    <string name="inspector_tolerance_salt_max">Most salt in water</string>
+    <!-- Inspector row: a counter -->
+    <string name="inspector_counter_group_years">Years in a group</string>
+    <!-- Inspector row: a counter -->
+    <string name="inspector_counter_births_attended">Births attended</string>
+    <!-- Inspector row: a counter -->
+    <string name="inspector_counter_stores_kept">Stores kept</string>
+    <!-- Inspector row: a counter -->
+    <string name="inspector_counter_deaths_seen">Deaths seen</string>
+    <!-- Inspector row: a counter -->
+    <string name="inspector_counter_strangers_met">Strangers met</string>
+    <!-- Inspector row: a counter -->
+    <string name="inspector_counter_debts_held">Debts held</string>
+    <!-- Inspector row: a counter -->
+    <string name="inspector_counter_land_disputes">Land disputes</string>
+    <!-- Inspector row: a counter -->
+    <string name="inspector_counter_disputes_seen">Disputes seen</string>
+    <!-- Inspector row: a counter -->
+    <string name="inspector_counter_pupils_taught">Pupils taught</string>
+    <!-- Inspector row: a counter -->
+    <string name="inspector_counter_crowded_living">Years in a crowd</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_food">Food</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_water">Water</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_wood">Wood</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_stone">Stone</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_fibre">Fibre</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_hide">Hide</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_clay">Clay</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_sand">Sand</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_copper">Copper</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_tin">Tin</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_lead">Lead</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_iron">Iron</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_precious_metal">Gold and silver</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_lodestone">Lodestone</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_sulfur">Sulfur</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_saltpetre">Saltpetre</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_coal">Coal</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_oil">Oil</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_bauxite">Bauxite</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_uranium">Uranium</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_tools">Tools</string>
+    <!-- A good in a settlement store -->
+    <string name="inspector_good_medicine">Medicine</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_tracking">Tracking</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_building">Building help</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_credit">Credit</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_light">Light</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_machines">Machines</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_meals">Meals cooked</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_meal_gain">Better meals</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_safe_meals">Safe meals</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_water_carried">Water carried</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_water_range">Water reach</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_cleaned">Water cleaned</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_cleaning">Cleaning</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_guard">Guard</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_ledger">Accounts</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_prevention">Prevention</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_warning">Warning</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_seasons">Seasons foreseen</string>
+    <!-- Help that work gives a settlement -->
+    <string name="inspector_aid_link">Links</string>
+    <!-- Inspector value: a sex -->
+    <string name="inspector_sex_female">Female</string>
+    <!-- Inspector value: a sex -->
+    <string name="inspector_sex_male">Male</string>
+    <!-- Why someone acts -->
+    <string name="inspector_purpose_food">Food</string>
+    <!-- Why someone acts -->
+    <string name="inspector_purpose_water">Water</string>
+    <!-- Why someone acts -->
+    <string name="inspector_purpose_warmth">Warmth</string>
+    <!-- Why someone acts -->
+    <string name="inspector_purpose_shelter">Shelter</string>
+    <!-- Why someone acts -->
+    <string name="inspector_purpose_health">Health</string>
+    <!-- Why someone acts -->
+    <string name="inspector_purpose_safety">Safety</string>
+    <!-- Why someone acts -->
+    <string name="inspector_purpose_travel">Travel</string>
+    <!-- Why someone acts -->
+    <string name="inspector_purpose_make">Making</string>
+    <!-- Why someone acts -->
+    <string name="inspector_purpose_record">Records</string>
+    <!-- Why someone acts -->
+    <string name="inspector_purpose_teach">Teaching</string>
+    <!-- Why someone acts -->
+    <string name="inspector_purpose_study">Study</string>
+    <!-- Why someone acts -->
+    <string name="inspector_purpose_power">Power</string>
+    <!-- What someone does by instinct -->
+    <string name="inspector_instinct_eat">Eating</string>
+    <!-- What someone does by instinct -->
+    <string name="inspector_instinct_drink">Drinking</string>
+    <!-- What someone does by instinct -->
+    <string name="inspector_instinct_sleep">Sleeping</string>
+    <!-- What someone does by instinct -->
+    <string name="inspector_instinct_move">Moving</string>
+    <!-- What someone does by instinct -->
+    <string name="inspector_instinct_shelter_natural">Taking shelter</string>
+    <!-- What someone does by instinct -->
+    <string name="inspector_instinct_flee">Fleeing</string>
+    <!-- What someone does by instinct -->
+    <string name="inspector_instinct_fight_body">Fighting</string>
+    <!-- What someone does by instinct -->
+    <string name="inspector_instinct_mate">Mating</string>
+    <!-- What someone does by instinct -->
+    <string name="inspector_instinct_care_for_young">Caring for young</string>
+    <!-- What someone does by instinct -->
+    <string name="inspector_instinct_call_out">Calling out</string>
+    <!-- What someone does by instinct -->
+    <string name="inspector_instinct_imitate">Imitating</string>
+    <!-- A cause of death -->
+    <string name="inspector_cause_hunger">Hunger</string>
+    <!-- A cause of death -->
+    <string name="inspector_cause_thirst">Thirst</string>
+    <!-- A cause of death -->
+    <string name="inspector_cause_cold">Cold</string>
+    <!-- A cause of death -->
+    <string name="inspector_cause_heat">Heat</string>
+    <!-- A cause of death -->
+    <string name="inspector_cause_poison">Poison</string>
+    <!-- A cause of death -->
+    <string name="inspector_cause_suffocation">Lack of air</string>
+    <!-- A cause of death -->
+    <string name="inspector_cause_disease">Illness</string>
+    <!-- A cause of death -->
+    <string name="inspector_cause_accident">Accident</string>
+    <!-- A cause of death -->
+    <string name="inspector_cause_violence">Violence</string>
+    <!-- A cause of death -->
+    <string name="inspector_cause_childbirth">Childbirth</string>
+    <!-- A cause of death -->
+    <string name="inspector_cause_age">Old age</string>
+    <!-- A cause of death -->
+    <string name="inspector_cause_god">Your hand</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_skin_pale">Pale</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_skin_medium">Medium</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_skin_dark">Dark</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_hair_colour_light">Light</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_hair_colour_medium">Medium</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_hair_colour_dark">Dark</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_hair_curl_straight">Straight</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_hair_curl_wavy">Wavy</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_hair_curl_curly">Curly</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_eye_colour_blue">Blue</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_eye_colour_green">Green</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_eye_colour_brown">Brown</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_height_short">Short</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_height_average">Average</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_height_tall">Tall</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_build_slight">Slight</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_build_average">Average</string>
+    <!-- A part of how someone looks -->
+    <string name="inspector_look_build_stocky">Stocky</string>
+    <!-- Inspector value: an animal that no settlement owns -->
+    <string name="inspector_owner_wild">Wild</string>
+    <!-- Inspector value: a settlement hearth -->
+    <string name="inspector_hearth_lit">Lit</string>
+    <!-- Inspector value: a settlement hearth -->
+    <string name="inspector_hearth_out">Out</string>
+    <!-- Inspector value: someone who did no work today -->
+    <string name="inspector_doing_nothing">Nothing yet</string>
+    <!-- Inspector button: keeps the camera with this person and marks them -->
+    <string name="inspector_star_on">Follow</string>
+    <!-- Inspector button: stops following this person -->
+    <string name="inspector_star_off">Stop following</string>
+    <!-- Sign of the follow button, not followed -->
+    <string name="inspector_star_sign_off">☆</string>
+    <!-- Sign of the follow button, followed -->
+    <string name="inspector_star_sign_on">★</string>
+    <!-- Mark beside the name of a Perpetual -->
+    <string name="inspector_perpetual_mark">∞</string>
+    <!-- Read out for the mark of a Perpetual -->
+    <string name="inspector_perpetual">Perpetual</string>
+    <!-- Inspector button: opens the form that changes values -->
+    <string name="inspector_edit">Edit</string>
+    <!-- Sign of the edit button -->
+    <string name="inspector_edit_sign">✎</string>
+    <!-- Inspector button: gives a person knowledge -->
+    <string name="inspector_give">Give knowledge</string>
+    <!-- Inspector button: takes away wounds, illness and needs -->
+    <string name="inspector_heal">Heal</string>
+    <!-- Inspector button: makes an ordinary person a Perpetual -->
+    <string name="inspector_make_perpetual">Make Perpetual</string>
+    <!-- Inspector button: takes the soul of a Perpetual away -->
+    <string name="inspector_remove_perpetual">Remove Perpetual</string>
+    <!-- Inspector button: kills a person -->
+    <string name="inspector_end_life">End life</string>
+    <!-- Inspector button: removes a waiting soul -->
+    <string name="inspector_remove_soul">Remove soul</string>
+    <!-- Inspector button: removes an animal -->
+    <string name="inspector_remove_animal">Remove animal</string>
+    <!-- Inspector button: destroys a written record -->
+    <string name="inspector_remove_record">Destroy record</string>
+    <!-- Inspector button: takes a node away from a person -->
+    <string name="inspector_forget">Forget</string>
+    <!-- Read out for the Forget button of one skill. %1$s is the node -->
+    <string name="inspector_forget_node">Forget %1$s</string>
+    <!-- Inspector button: deletes one memory -->
+    <string name="inspector_delete_memory">Delete memory</string>
+    <!-- Inspector button on a tile: its building or works -->
+    <string name="inspector_edit_site">Edit building</string>
+    <!-- Inspector button on a water tile: the water body -->
+    <string name="inspector_edit_water">Edit water</string>
+    <!-- Inspector button on a land tile: moisture, fatigue and pollution -->
+    <string name="inspector_edit_ground">Edit ground</string>
+    <!-- Inspector link: the chronicle entry about something that is gone -->
+    <string name="inspector_chronicle">In the chronicle</string>
+    <!-- A link with a name: %1$s is what the link is, %2$s the name -->
+    <string name="inspector_link">%1$s: %2$s</string>
+    <!-- A moment in the world: %1$d is the year, %2$s the season -->
+    <string name="inspector_when">Year %1$d, %2$s</string>
+    <!-- Tabs of a person -->
+    <string name="inspector_tab_about">About</string>
+    <!-- Tabs of a person -->
+    <string name="inspector_tab_mind">Mind</string>
+    <!-- Tabs of a person -->
+    <string name="inspector_tab_skills">Skills</string>
+    <!-- Tabs of a person -->
+    <string name="inspector_tab_family">Family</string>
+    <!-- Tabs of a person -->
+    <string name="inspector_tab_lives">Lives</string>
+    <!-- Shown when a person knows nothing yet -->
+    <string name="inspector_no_skills">Knows nothing yet.</string>
+    <!-- Question before a person is killed -->
+    <string name="inspector_ask_end_life">End the life of %1$s?</string>
+    <!-- Question before a waiting soul is removed -->
+    <string name="inspector_ask_remove_soul">Remove the soul of %1$s? What only it knew is lost.</string>
+    <!-- Question before a Perpetual becomes ordinary -->
+    <string name="inspector_ask_remove_perpetual">%1$s will no longer be reborn. Someone older than they could be will get a new greatest age, and dies today if over 132.</string>
+    <!-- Answer that goes on with an action -->
+    <string name="inspector_yes">Yes</string>
+    <!-- Answer that cancels an action -->
+    <string name="inspector_cancel">Cancel</string>
+    <!-- Shown when the follow button is refused -->
+    <string name="inspector_pins_full">You follow 20 living people already.</string>
+    <!-- Title of the list of nodes that can be given -->
+    <string name="inspector_give_title">Give to %1$s</string>
+    <!-- Search box of the list of nodes -->
+    <string name="inspector_search">Search</string>
+    <!-- Shown when every node is known or none matches -->
+    <string name="inspector_no_nodes">Nothing to give.</string>
+    <!-- Button that sends the changed values of a form -->
+    <string name="inspector_apply">Apply</string>
+    <!-- Shown when a text box holds no number that can be used -->
+    <string name="inspector_not_a_number">Check the numbers.</string>
+    <!-- Form title -->
+    <string name="inspector_form_person">Edit person</string>
+    <!-- Form title -->
+    <string name="inspector_form_animal">Edit animal</string>
+    <!-- Form title -->
+    <string name="inspector_form_settlement">Edit settlement</string>
+    <!-- Form field -->
+    <string name="inspector_field_name">Name</string>
+    <!-- Form field: the column of the map, from 0 -->
+    <string name="inspector_field_x">Map column</string>
+    <!-- Form field: the row of the map, from 0 -->
+    <string name="inspector_field_y">Map row</string>
+    <!-- Form field -->
+    <string name="inspector_field_age_years">Age in years</string>
+    <!-- Form field -->
+    <string name="inspector_field_age_days">Age in days</string>
+    <!-- Form field: the oldest a person could be, in years -->
+    <string name="inspector_field_max_age">Oldest they could be</string>
+    <!-- Form field: which settlement owns an animal -->
+    <string name="inspector_field_owner">Belongs to</string>
+    <!-- Form field -->
+    <string name="inspector_field_order">Order</string>
+    <!-- Form field: how much of a good a settlement holds -->
+    <string name="inspector_field_stock">Stores: %1$s</string>
+    <!-- Form field -->
+    <string name="inspector_field_kind">Kind</string>
+    <!-- Form field: keeps the edited values of a tile -->
+    <string name="inspector_field_hold">Hold these values</string>
+    <!-- A length of time in whole years, for example an age -->
+    <plurals name="inspector_years">
+        <item quantity="one">%1$d year</item>
+        <item quantity="other">%1$d years</item>
+    </plurals>
+    <!-- A length of time in days -->
+    <plurals name="inspector_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <!-- ==== End of Inspector ==== -->
 </resources>

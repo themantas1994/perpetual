@@ -3,108 +3,71 @@ package game.perpetual.app.screens.inspector
 import android.content.res.Resources
 import androidx.annotation.StringRes
 import game.perpetual.app.R
+import game.perpetual.app.ui.Season
+import game.perpetual.app.ui.seasonOf
+import game.perpetual.app.ui.yearOf
+import game.perpetual.core.contracts.Limits
 import java.text.NumberFormat
 import java.util.Locale
 
+/** The words of the tree's own things, which `describe` names by id: `node:`, `action:` and `phenomenon:`. */
+internal interface Names {
+    fun node(id: String): String
+
+    fun action(id: String): String
+
+    fun phenomenon(id: String): String
+
+    /** The id itself, as words. */
+    object Plain : Names {
+        override fun node(id: String) = plain(id)
+
+        override fun action(id: String) = plain(id)
+
+        override fun phenomenon(id: String) = plain(id)
+    }
+
+    companion object {
+        /** `sharp-stone` and `sharpStone` are "sharp stone". */
+        fun plain(id: String): String = id.replace('-', ' ').replace(Regex("(?<=[a-z])(?=[A-Z])"), " ").lowercase()
+    }
+}
+
+/** The values under these labels are the tick of a moment. */
+private val MOMENTS = setOf("born", "died", "founded", "written", "waitingSince", "away", "epidemic")
+
+/** The values under these labels are a number of days. */
+private val DAYS = setOf("sickDays", "pregnancy")
+
+/** The values under these labels are counts. */
+private val COUNTS = setOf(
+    "oldest", "members", "tame", "more", "queue", "pastLives", "bondStrength",
+    "groupYears", "birthsAttended", "storesKept", "deathsSeen", "strangersMet", "debtsHeld", "landDisputes", "disputesSeen",
+    "pupilsTaught", "crowdedLiving",
+)
+
 /**
- * The words for what `describe` sends: the one place that knows its keys. A new section or label goes into [sections] or
- * [labels]; a label whose value is a key goes into [keyed], one whose value is a number into [valueText]. Any other value is a
- * name from the world.
+ * The words for what `describe` sends: the one place that knows its keys. A key goes into [InspectorKeys]; a label whose value
+ * is a key goes into [keyed], one whose value is a number into [valueText]. Any other value is a name from the world.
  */
 internal object InspectorText {
-    private val sections = mapOf(
-        "water" to R.string.inspector_section_water,
-        "land" to R.string.inspector_section_land,
-        "deposits" to R.string.inspector_section_deposits,
-        "ground" to R.string.inspector_section_ground,
-        "site" to R.string.inspector_section_site,
-        "plants" to R.string.inspector_section_plants,
-        "records" to R.string.inspector_section_records,
-        "people" to R.string.inspector_section_people,
-        // Sent with no rows by a session that could not read the view (spec 11.2)
-        "inspect_error" to R.string.inspector_section_inspect_error,
-    )
-
-    private val labels = mapOf(
-        "material" to R.string.inspector_label_material,
-        "hardness" to R.string.inspector_label_hardness,
-        "edge" to R.string.inspector_label_edge,
-        "fertility" to R.string.inspector_label_fertility,
-        "poison" to R.string.inspector_label_poison,
-        "fuel" to R.string.inspector_label_fuel,
-        "copper" to R.string.inspector_label_copper,
-        "tin" to R.string.inspector_label_tin,
-        "lead" to R.string.inspector_label_lead,
-        "iron" to R.string.inspector_label_iron,
-        "preciousMetal" to R.string.inspector_label_precious_metal,
-        "lodestone" to R.string.inspector_label_lodestone,
-        "sulfur" to R.string.inspector_label_sulfur,
-        "saltpetre" to R.string.inspector_label_saltpetre,
-        "coal" to R.string.inspector_label_coal,
-        "oil" to R.string.inspector_label_oil,
-        "bauxite" to R.string.inspector_label_bauxite,
-        "uranium" to R.string.inspector_label_uranium,
-        "mined" to R.string.inspector_label_mined,
-        "body" to R.string.inspector_label_body,
-        "flow" to R.string.inspector_label_flow,
-        "salt" to R.string.inspector_label_salt,
-        "acid" to R.string.inspector_label_acid,
-        "nourishment" to R.string.inspector_label_nourishment,
-        "moisture" to R.string.inspector_label_moisture,
-        "fatigue" to R.string.inspector_label_fatigue,
-        "pollution" to R.string.inspector_label_pollution,
-        "site" to R.string.inspector_label_site,
-        "level" to R.string.inspector_label_level,
-        "condition" to R.string.inspector_label_condition,
-        "plant" to R.string.inspector_label_plant,
-        "biomass" to R.string.inspector_label_biomass,
-        "record" to R.string.inspector_label_record,
-        "writtenOn" to R.string.inspector_label_written_on,
-        "person" to R.string.inspector_label_person,
-    )
-
-    private val flows = mapOf(
-        "river" to R.string.inspector_flow_river,
-        "lake" to R.string.inspector_flow_lake,
-        "sea" to R.string.inspector_flow_sea,
-    )
-
-    private val sites = mapOf(
-        "none" to R.string.inspector_site_none,
-        "hut" to R.string.inspector_site_hut,
-        "house" to R.string.inspector_site_house,
-        "stoneHouse" to R.string.inspector_site_stone_house,
-        "concreteHouse" to R.string.inspector_site_concrete_house,
-        "tower" to R.string.inspector_site_tower,
-        "field" to R.string.inspector_site_field,
-        "store" to R.string.inspector_site_store,
-        "well" to R.string.inspector_site_well,
-        "channel" to R.string.inspector_site_channel,
-        "road" to R.string.inspector_site_road,
-        "bridge" to R.string.inspector_site_bridge,
-        "wall" to R.string.inspector_site_wall,
-        "workshop" to R.string.inspector_site_workshop,
-        "powerWorks" to R.string.inspector_site_power_works,
-        "school" to R.string.inspector_site_school,
-        "hospital" to R.string.inspector_site_hospital,
-    )
-
-    private val writingMaterials = mapOf(
-        "clay" to R.string.inspector_record_clay,
-        "stone" to R.string.inspector_record_stone,
-        "hide" to R.string.inspector_record_hide,
-        "paper" to R.string.inspector_record_paper,
-        "print" to R.string.inspector_record_print,
-        "digital" to R.string.inspector_record_digital,
-    )
-
-    private val keyed = mapOf("flow" to flows, "site" to sites, "writtenOn" to writingMaterials)
+    private val keyed = mapOf(
+        "flow" to InspectorKeys.flows,
+        "site" to InspectorKeys.sites,
+        "writtenOn" to InspectorKeys.writingMaterials,
+        "sex" to InspectorKeys.sexes,
+        "purpose" to InspectorKeys.purposes,
+        "cause" to InspectorKeys.causes,
+        "owner" to mapOf("wild" to R.string.inspector_owner_wild),
+        "hearth" to mapOf("lit" to R.string.inspector_hearth_lit, "out" to R.string.inspector_hearth_out),
+        "doing" to mapOf("nothing" to R.string.inspector_doing_nothing),
+    ) + listOf("lookSkin", "lookHairColour", "lookHairCurl", "lookEyes", "lookHeight", "lookBuild").associateWith { InspectorKeys.looks }
 
     @StringRes
-    fun section(key: String): Int? = sections[key]
+    fun section(key: String): Int? = InspectorKeys.sections[key]
 
     @StringRes
-    fun label(key: String): Int? = labels[key]
+    fun label(key: String): Int? = InspectorKeys.labels[key]
 
     /** Null if the value under this label is not a key, or is one that is not known. */
     @StringRes
@@ -114,12 +77,59 @@ internal object InspectorText {
     fun number(value: Float, locale: Locale): String =
         NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 }.format(value)
 
+    /** "Year 3, spring". */
+    fun moment(res: Resources, tick: Int): String {
+        val season = when (seasonOf(tick)) {
+            Season.SPRING -> R.string.world_season_spring
+            Season.SUMMER -> R.string.world_season_summer
+            Season.AUTUMN -> R.string.world_season_autumn
+            Season.WINTER -> R.string.world_season_winter
+        }
+        return res.getString(R.string.inspector_when, yearOf(tick), res.getString(season))
+    }
+
+    /** A label as shown: a word, the name of a node, or the key itself. */
+    fun labelText(res: Resources, label: String, names: Names = Names.Plain): String =
+        label(label)?.let(res::getString) ?: named(res, label, names) ?: label
+
+    private fun named(res: Resources, key: String, names: Names): String? {
+        val id = key.substringAfter(':', "")
+        if (id.isEmpty()) return null
+        return when (key.substringBefore(':')) {
+            "node" -> names.node(id)
+            "action" -> names.action(id)
+            "phenomenon" -> names.phenomenon(id)
+            "instinct" -> InspectorKeys.instincts[id]?.let(res::getString)
+            else -> null
+        }
+    }
+
     /** A value of a row as it is shown. A key that is not known is shown as it is. */
-    fun valueText(res: Resources, label: String, value: String, locale: Locale): String {
+    fun valueText(res: Resources, label: String, value: String, locale: Locale, names: Names = Names.Plain): String {
         value(label, value)?.let { return res.getString(it) }
-        return when (label) {
-            "level" -> value.toIntOrNull()?.let { NumberFormat.getIntegerInstance(locale).format(it) }
-            "mined" -> value.toIntOrNull()?.let { NumberFormat.getPercentInstance(locale).format(it / 100.0) }
+        named(res, value, names)?.let { return it }
+        val whole = value.toIntOrNull()
+        return when {
+            label == "level" || label in COUNTS -> whole?.let { NumberFormat.getIntegerInstance(locale).format(it) }
+
+            label == "mined" -> whole?.let { NumberFormat.getPercentInstance(locale).format(it / 100.0) }
+
+            label in MOMENTS -> whole?.let { moment(res, it) }
+
+            label in DAYS -> whole?.let { res.getQuantityString(R.plurals.inspector_days, it, it) }
+
+            label == "age" -> whole?.let {
+                val years = it / Limits.DAYS_PER_YEAR
+                if (years > 0) {
+                    res.getQuantityString(R.plurals.inspector_years, years, years)
+                } else {
+                    res.getQuantityString(R.plurals.inspector_days, it, it)
+                }
+            }
+
+            // Stores and help
+            label.startsWith("stock") || label.startsWith("aid") -> value.toFloatOrNull()?.let { number(it, locale) }
+
             else -> null
         } ?: value
     }
