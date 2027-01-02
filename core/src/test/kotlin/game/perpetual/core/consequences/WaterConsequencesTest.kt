@@ -27,16 +27,11 @@ class WaterConsequencesTest {
     private val shore = 10 * SIDE + 16
     private val inWater = 16 * SIDE + 16
 
-    private fun water(
-        kind: WaterKind = WaterKind.LAKE,
-        salt: Float = 0f,
-        poison: Float = 0f,
-        acid: Float = 1f,
-        nourishment: Float = 6f,
-    ) = world {
-        val body = addBody(kind, salt, poison, acid, nourishment)
-        for (y in 14..19) flowRow(body, y)
-    }
+    private fun water(kind: WaterKind = WaterKind.LAKE, salt: Float = 0f, poison: Float = 0f, acid: Float = 1f, nourishment: Float = 6f) =
+        world {
+            val body = addBody(kind, salt, poison, acid, nourishment)
+            for (y in 14..19) flowRow(body, y)
+        }
 
     @Test
     fun `T-CON-18 salt - it cannot be drunk, and who lives beside it dies of thirst`() {
@@ -70,7 +65,7 @@ class WaterConsequencesTest {
             val deer = water(poison = poison).run {
                 plant(GRASS, biomass = 60)
                 animals(DEER, shore)
-                days(9)
+                days(30)
                 animalHealth()
             }
             // Poison 2 still counts as fresh water, so people go on drinking it

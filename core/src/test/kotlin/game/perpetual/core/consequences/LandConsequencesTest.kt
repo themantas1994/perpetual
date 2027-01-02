@@ -9,6 +9,7 @@ import game.perpetual.core.consequences.SmallWorld.Companion.world
 import game.perpetual.core.contracts.Command
 import game.perpetual.core.contracts.Deposit
 import game.perpetual.core.contracts.Good
+import game.perpetual.core.contracts.Instinct
 import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.SettlementPatch
 import game.perpetual.core.world.addMaterial
@@ -29,7 +30,7 @@ class LandConsequencesTest {
     @Test
     fun `T-CON-1 hardness - digging takes longer`() {
         // Copper under the whole of a village that knows how to mine it, with food, water and nothing else to make
-        fun daysToDig(hardness: Float) = world {
+        fun workPerUnit(hardness: Float): Float = world {
             fill(addMaterial(hardness = hardness, deposits = arrayOf(Deposit.COPPER to 7f)))
             freshLake()
         }.run {
@@ -40,10 +41,16 @@ class LandConsequencesTest {
             ok(Command.EditSettlement(s.settlements.single().id, SettlementPatch(stock = mapOf(Good.FOOD to 2_000f))))
             val copper = Good.COPPER.ordinal
             checkNotNull(daysUntil(2 * YEAR) { s.settlements.single().stock[copper] >= 25f }) { "never dug at hardness $hardness" }
+            // The days of work that the village has put into bringing copper up, for each unit in its store
+            val mining = listOf("mine", "prospect").map { Instinct.entries.size + s.tree.action(it).index }
+            val deeds = Instinct.entries.size + s.tree.actions.size
+            val days = living().sumOf { slot -> mining.sumOf { s.humans.did[slot * deeds + it].toInt() } }
+            days / s.settlements.single().stock[copper]
         }
-        val soft = daysToDig(2f)
-        val hard = daysToDig(6f)
-        assertTrue(hard > soft, "$soft days on soft ground, $hard on hard")
+        val soft = workPerUnit(2f)
+        val hard = workPerUnit(6f)
+        // 2.6 says 1 + hardness/2 days a unit: twice as long at 6 as at 2. Skill, which grows with the work, blurs it a little
+        assertTrue(hard > 1.5f * soft, "$soft days of work a unit on soft ground, $hard on hard")
     }
 
     @Test
@@ -62,6 +69,7 @@ class LandConsequencesTest {
         // Nothing is given to them: they handle the ground they stand on
         assertNull(blunt.discovery("sharp-stone", 2 * YEAR))
         assertNotNull(sharp.discovery("sharp-stone", 2 * YEAR))
+        assertTrue(blunt.living().isNotEmpty(), "nobody was left to find it out")
     }
 
     @Test

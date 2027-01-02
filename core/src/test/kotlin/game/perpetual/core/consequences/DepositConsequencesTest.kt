@@ -73,9 +73,10 @@ class DepositConsequencesTest {
         assertTrue(with.supplies(tag, ore), "$tag with the deposit")
         assertFalse(without.needsMet(node), "$node can be had without $deposit")
         assertTrue(with.needsMet(node), "$node cannot be had with $deposit")
-        assertNotNull(with.discovery(node), "nobody found $node out in 10 years")
-        assertNull(without.discovery(node), "$node was found out without $deposit")
-        assertTrue(without.s.humans.count > 0, "nobody was left to find it out")
+        assertNotNull(with.tendedDiscovery(node), "nobody found $node out in 10 years")
+        assertNull(without.tendedDiscovery(node), "$node was found out without $deposit")
+        // An accident or a childbirth takes one now and then, which healing cannot help
+        assertTrue(without.living().size >= without.people.size / 2, "too few were left to find it out")
     }
 
     /** The patch of the deposit on poor or rich fuel: how many days a fire on it burns. */

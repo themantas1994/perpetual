@@ -13,6 +13,7 @@ import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.TechNode
 import game.perpetual.core.contracts.TechTree
 import game.perpetual.core.contracts.TileIndex
+import game.perpetual.core.contracts.WaterKind
 import game.perpetual.core.engine.Simulation
 import game.perpetual.core.engine.newSimulation
 import game.perpetual.core.fixtures.makeState
@@ -111,6 +112,15 @@ internal class SmallWorld(val s: SimState) {
     /** The days until someone finds the node out, at most [most], or null. */
     fun discovery(id: String, most: Int = TEN_YEARS): Int? = daysUntil(most) { isKnown(id) }
 
+    /**
+     * As [discovery], with the player healing every settler on the way, so that they are all still there to find it out when the
+     * time is up: hunger, thirst and illness would empty some villages within ten years.
+     */
+    fun tendedDiscovery(id: String, most: Int = TEN_YEARS): Int? = daysUntil(most) {
+        if (s.tick % TEND_EVERY == 0) people.forEach { if (s.humans.slotOf(it) >= 0) ok(Command.Heal(it)) }
+        isKnown(id)
+    }
+
     private fun expose(slot: Int, exposure: Exposure) {
         val h = s.humans
         when (exposure) {
@@ -142,6 +152,7 @@ internal class SmallWorld(val s: SimState) {
         const val SIDE = 32
         const val YEAR = Limits.DAYS_PER_YEAR
         const val TEN_YEARS = 10 * YEAR
+        private const val TEND_EVERY = 5
 
         const val GRAIN = 1
         const val PULSES = 2
@@ -167,7 +178,7 @@ internal class SmallWorld(val s: SimState) {
 
         /** A fresh lake across the map south of the middle, six rows wide, so that nobody goes thirsty. */
         fun SimState.freshLake() {
-            val lake = addBody(game.perpetual.core.contracts.WaterKind.LAKE, nourishment = 6f, acid = 0f)
+            val lake = addBody(WaterKind.LAKE, nourishment = 6f, acid = 0f)
             for (y in 14..19) flowRow(lake, y)
         }
 
