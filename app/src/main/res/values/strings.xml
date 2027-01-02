@@ -1384,4 +1384,52 @@
     <string name="tool_world_wide">A drought covers the whole world, so there is no radius.</string>
     <string name="tool_start_drought">Start the drought</string>
     <string name="tool_drought_ask">Start a drought across the whole world for 120 days?</string>
+
+    <!-- ==== Help, first run and accessibility ==== -->
+    <!-- Names of the map's actions for a screen reader, and what is said when there is nothing to go to -->
+    <string name="world_nearest_person">Nearest person</string>
+    <string name="world_nearest_settlement">Nearest settlement</string>
+    <string name="world_nobody">There is nobody.</string>
+    <string name="world_no_settlement">There is no settlement.</string>
+    <!-- The first steps: offer on the start screen, and its two answers -->
+    <string name="tour_offer">New to Perpetual? Six short steps in a small world show how it works.</string>
+    <string name="tour_start">Show me</string>
+    <string name="tour_no">No thanks</string>
+    <!-- Title of the screen that makes the first world, and the name of that world -->
+    <string name="tour_title">First steps</string>
+    <string name="tour_world_name">First world</string>
+    <!-- On the map: which step of how many, the step, and the ways past it -->
+    <string name="tour_count">Step %1$d of %2$d</string>
+    <string name="tour_look">Look around: drag the map, and pinch to zoom.</string>
+    <string name="tour_tap">Tap a person. Zoom in if they are hard to find.</string>
+    <string name="tour_time">Start time with the buttons under the map.</string>
+    <string name="tour_water">Paint some water: choose Paint, then Water, pick a water, and draw on the map.</string>
+    <string name="tour_air">Open ☰, then World laws. Lower the oxygen and watch the line under it change.</string>
+    <string name="tour_air_back">Now put the oxygen back where it was.</string>
+    <string name="tour_pin">Open ☰, then Perpetuals, and tap the star beside one of the two to follow them.</string>
+    <string name="tour_skip">Skip this step</string>
+    <string name="tour_end">End the tour</string>
+    <!-- Help screen: the button that starts the tour, and what stands there when a world is open -->
+    <string name="help_tour">Show the first steps</string>
+    <string name="help_tour_from_home">To see the first steps again, go Home and open Help.</string>
+    <string name="help_look_title">Looking around</string>
+    <string name="help_look">Drag to move the map and pinch to zoom, or use + and −. A double tap zooms in. Tap a tile to see what is there. A long press on a person follows them until you move the map. The menu ☰ has the chronicle, the people, the Perpetuals, the tech tree, the world laws and the map modes.</string>
+    <string name="help_time_title">Time</string>
+    <string name="help_time">The buttons under the map pause time or run it at 1, 7 or 30 days a second, or as fast as the phone can. One step of the world is one day.</string>
+    <string name="help_shape_title">Shaping the world</string>
+    <string name="help_shape">Paint puts land, water and plants under your finger; Undo takes back the last stroke. Two fingers always move the map. World laws change the air, the water, the land, the plants and the animals. Events brings storms, droughts, floods, fire and disease.</string>
+    <string name="help_life_title">Plants and animals</string>
+    <!-- The second sentence: rule of the breeding of hunters -->
+    <string name="help_life">Animals eat, drink, breed and die by themselves. A species that eats no plants, such as the wolf, has young only while its prey is plentiful: a few wolves among a few deer stay childless until there are far more deer.</string>
+    <string name="help_people_title">People and Perpetuals</string>
+    <string name="help_people">People find things out from what they see, handle and do, and teach each other. You cannot order them about, but you can change anything about them. A Perpetual is born again after death and keeps memories and skills. The star marks someone so that the chronicle tells of them.</string>
+    <string name="help_keys_title">Keyboard and mouse</string>
+    <string name="help_keys">The wheel zooms and a drag with the right button moves the map. The arrow keys move it too. Space pauses and goes on, 1 to 4 choose the speed, and Ctrl+Z undoes a stroke.</string>
+    <string name="help_reader_title">Screen reader</string>
+    <string name="help_reader">The map has the actions What is here, Nearest person and Nearest settlement. Each opens the description of what it finds. The list of people under ☰ reaches everyone without the map.</string>
+    <string name="help_problem_title">Something went wrong?</string>
+    <string name="help_problem">The error report is a text file with the version of the game, the model of the phone, the Android version, the world\'s name and size and the last lines of the log. You choose where it is saved. It is never sent.</string>
+    <string name="help_report">Export error report</string>
+    <string name="help_report_saved">The error report is saved.</string>
+    <string name="help_report_failed">The error report could not be written.</string>
 </resources>

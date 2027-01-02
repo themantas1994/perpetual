@@ -11,13 +11,16 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -30,6 +33,10 @@ import androidx.navigation.navArgument
 import game.perpetual.app.logging.DebugFileResult
 import game.perpetual.app.map.MapCamera
 import game.perpetual.app.screens.chronicle.ChronicleScreen
+import game.perpetual.app.screens.help.ErrorReportWriter
+import game.perpetual.app.screens.help.FirstRunCard
+import game.perpetual.app.screens.help.FirstWorldScreen
+import game.perpetual.app.screens.help.HelpScreen
 import game.perpetual.app.screens.home.HomeScreen
 import game.perpetual.app.screens.home.SavedWorldsScreen
 import game.perpetual.app.screens.inspector.Follower
@@ -67,6 +74,8 @@ private const val SAVED = "saved"
 private const val NEW = "new"
 private const val SETTINGS = "settings"
 private const val SPEED = "speed"
+private const val HELP = "help?tour={tour}"
+private const val FIRST = "first"
 private const val WORLD = "world/{slot}"
 private const val LAWS = "laws"
 private const val CHRONICLE = "chronicle?about={about}"
@@ -74,7 +83,7 @@ private const val PEOPLE = "people"
 private const val PERPETUALS = "perpetuals"
 private const val TREE = "tree?person={person}&node={node}"
 
-// What stage 4 has something behind (spec 15.3, J1 to J4). Later stages add to these
+// What there is something behind (spec 15.3)
 
 private val stageMenu = setOf(
     WorldMenuItem.CHRONICLE,
@@ -86,6 +95,7 @@ private val stageMenu = setOf(
     WorldMenuItem.SAVE,
     WorldMenuItem.EXPORT,
     WorldMenuItem.SETTINGS,
+    WorldMenuItem.HELP,
     WorldMenuItem.HOME,
 )
 private val stageSettings = setOf(
@@ -93,11 +103,13 @@ private val stageSettings = setOf(
     SettingItem.HEAT_LIMITS,
     SettingItem.FRAME_CAP,
     SettingItem.KEEP_SCREEN_ON,
+    SettingItem.PALETTE,
     SettingItem.THEME,
     SettingItem.REDUCE_MOTION,
     SettingItem.NEWS_LINE,
     SettingItem.PAUSE_ON_EVENT,
     SettingItem.CONFIRM_END_LIFE,
+    SettingItem.TUTORIAL,
     SettingItem.TILE_EDITING,
 )
 
@@ -120,6 +132,7 @@ internal fun Game(game: GameModel, modifier: Modifier = Modifier) {
             newProcess = { !game.shown.also { game.shown = true } },
             modifier,
             onDebugFile = debugFile,
+            errorReport = { out -> game.container.writeErrorReport(out, session) },
             onSpeedResult = if (BuildConfig.DEV_TOOLS && BuildConfig.BUILD_TYPE == "speed") game.container::keepSpeedTest else null,
         )
     }
@@ -214,12 +227,25 @@ internal fun AppScreens(
     nav: NavHostController = rememberNavController(),
     onDebugFile: (() -> Unit)? = null,
     onSpeedResult: ((String) -> Unit)? = null,
+    errorReport: ErrorReportWriter? = null,
 ) {
+    val options by settings.current.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    fun setTutorialDone(done: Boolean) {
+        scope.launch { settings.update { it.copy(tutorialDone = done) } }
+    }
+
     fun go(route: String) = nav.navigate(route) { launchSingleTop = true }
 
     // A second tap on Back must not take Home away as well
     fun back() {
         if (nav.previousBackStackEntry != null) nav.popBackStack()
+    }
+
+    fun startTour() {
+        setTutorialDone(false)
+        go(FIRST)
     }
 
     fun openWorld(slot: String) = nav.navigate("world/$slot") {
@@ -245,13 +271,20 @@ internal fun AppScreens(
                 onOpenWorld = ::openWorld,
                 onSavedWorlds = { go(SAVED) },
                 onSettings = { go(SETTINGS) },
-                onHelp = null,
+                onHelp = { go("help?tour=true") },
                 onSpeedTest = onSpeedResult?.let { { go(SPEED) } },
                 onDebugFile = onDebugFile,
+                extra = { if (!options.tutorialDone) FirstRunCard(::startTour, { setTutorialDone(true) }) },
             )
         }
+        composable(HELP, listOf(navArgument("tour") { type = NavType.BoolType })) { entry ->
+            // Only from Home: over an open world, the first world would take its place without a save under its name
+            val fromHome = entry.arguments?.getBoolean("tour") == true
+            HelpScreen(::back, if (fromHome) ::startTour else null, errorReport)
+        }
+        composable(FIRST) { FirstWorldScreen(session, maker, ::openWorld, ::back) }
         composable(SAVED) { SavedWorldsScreen(session, ::openWorld, ::back) }
-        composable(NEW) { NewWorldScreen(session, maker, ::openWorld, ::back) }
+        composable(NEW) { NewWorldScreen(session, maker, ::openWorld, ::back, palette = options.palette) }
         composable(SETTINGS) { SettingsScreen(settings, ::back, available = stageSettings) }
         composable(LAWS) { WorldLawsScreen(session, ::back) }
         composable(CHRONICLE, listOf(navArgument("about") { nullable = true })) { entry ->
@@ -299,6 +332,7 @@ internal fun AppScreens(
                         WorldMenuItem.TECH_TREE -> openTree(null, null)
                         WorldMenuItem.WORLD_LAWS -> go(LAWS)
                         WorldMenuItem.SETTINGS -> go(SETTINGS)
+                        WorldMenuItem.HELP -> go("help?tour=false")
                         WorldMenuItem.DEBUG_FILE -> onDebugFile?.invoke()
                         else -> Unit
                     }
@@ -309,6 +343,7 @@ internal fun AppScreens(
                 follower = visit.follower,
                 onTree = ::openTree,
                 onChronicle = { about -> go("chronicle?about=${about.key()}") },
+                errorReport = errorReport,
             )
         }
     }
