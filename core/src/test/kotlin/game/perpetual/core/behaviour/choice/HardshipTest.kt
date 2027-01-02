@@ -9,10 +9,14 @@ import game.perpetual.core.contracts.Need
 import game.perpetual.core.contracts.Purpose
 import game.perpetual.core.contracts.Sex
 import game.perpetual.core.contracts.SimState
+import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.TileIndex
+import game.perpetual.core.world.addAnimal
+import game.perpetual.core.world.addAnimalSpecies
 import game.perpetual.core.world.addBody
 import game.perpetual.core.world.addPlant
 import game.perpetual.core.world.biomass
+import game.perpetual.core.world.build
 import game.perpetual.core.world.flow
 import game.perpetual.core.world.flowRow
 import game.perpetual.core.world.grow
@@ -129,6 +133,30 @@ class HardshipTest {
         assertEquals(100f, s.humans.health[child])
     }
 
+    @Test
+    fun `whoever flees to within 5 tiles of water drinks there`() {
+        val s = peopleState()
+        s.flow(s.addBody(), s.tile(7, 16))
+        val wolf = s.addAnimalSpecies(size = 4f)
+        s.animalSpecies[wolf].eatsAnimals = intArrayOf(0)
+        s.animals.energy[s.addAnimal(wolf, s.tile(18, 16))] = 10f
+        val slot = s.person(s.tile(16, 16)) { need(it, Need.THIRST, 50f) }
+        Village(s).days(1)
+        assertEquals(12, s.humans.tile[slot] % 32)
+        assertEquals(0f, s.humans.need(slot, Need.THIRST))
+    }
+
+    @Test
+    fun `whoever escapes a fire to within 5 tiles of water drinks there`() {
+        val s = peopleState()
+        s.flow(s.addBody(), s.tile(8, 16))
+        for (y in 0 until 32) for (x in 14 until 32) s.world.fireDays[s.tile(x, y)] = 2
+        val slot = s.person(s.tile(16, 16)) { need(it, Need.THIRST, 50f) }
+        Village(s).days(1)
+        assertEquals(13, s.humans.tile[slot] % 32)
+        assertEquals(0f, s.humans.need(slot, Need.THIRST))
+    }
+
     // ---- Mothers go to water
 
     /** A mother or a woman with child, parched, with home and its water 14 tiles one way and other water 7 tiles the other. */
@@ -231,6 +259,49 @@ class HardshipTest {
         v.days(1, ::thirstRises)
         assertNotEquals(day(Instinct.EAT), s.humans.doing[slot].toInt())
         assertEquals(34, s.humans.tile[slot] % 64)
+    }
+
+    @Test
+    fun `water in a channel at home counts for whoever is thirsty on the way there`() {
+        val s = peopleState(64)
+        s.flow(s.addBody(), s.tile(22, 20), s.tile(46, 4))
+        for (y in 5..19) s.build(SiteType.CHANNEL, s.tile(46, y))
+        val town = s.contentTown(s.tile(47, 20))
+        val slot = s.person(s.tile(27, 20), town)
+        val v = Village(s)
+        v.days(5, ::thirstRises)
+        assertTrue(apart(s, s.humans.tile[slot], town.home) <= 5, "at ${s.humans.tile[slot] % 64}, not home")
+        assertEquals(70f, s.humans.health[slot])
+        v.days(10, ::thirstRises)
+        assertTrue(apart(s, s.humans.tile[slot], town.home) <= 5, "left home again")
+        assertEquals(70f, s.humans.health[slot])
+    }
+
+    @Test
+    fun `whoever is parched far from any water wants it above all`() {
+        val s = peopleState()
+        s.flow(s.addBody(), s.tile(16, 22))
+        val slot = s.person(s.tile(16, 16)) { need(it, Need.THIRST, 66f) }
+        assertEquals(100f, needFor(s, slot, Purpose.WATER, s.mapContext()))
+    }
+
+    @Test
+    fun `whoever finds no water to go to goes home to it instead of resting`() {
+        val s = peopleState(64)
+        // A pond 10 tiles off, ringed by a flood, and water by a home that is further off but on the way
+        s.flow(s.addBody(), s.tile(20, 20), s.tile(45, 20))
+        for (y in 19..21) for (x in 19..21) if (x != 20 || y != 20) s.world.floodDays[s.tile(x, y)] = 100
+        val town = s.contentTown(s.tile(44, 20))
+        val slot = s.person(s.tile(30, 20), town) {
+            need(it, Need.THIRST, 66f)
+            health[it] = 70f
+            home[it] = town.home
+        }
+        val v = Village(s)
+        v.days(3, ::thirstRises)
+        assertTrue(apart(s, s.humans.tile[slot], s.tile(45, 20)) <= 5, "at ${s.humans.tile[slot] % 64}")
+        assertTrue(s.humans.health[slot] > 0f, "died of thirst")
+        assertEquals(34f, s.humans.need(slot, Need.THIRST), "drank there, before the day's rise")
     }
 
     // ---- Places that people avoid

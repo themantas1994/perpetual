@@ -30,10 +30,9 @@ internal class Dangers {
 
     fun read(s: SimState, blocks: Blocks) {
         this.blocks = blocks
-        if (first.size != blocks.count) {
-            first = IntArray(blocks.count)
-            isNear = BooleanArray(blocks.side * blocks.side)
-        }
+        if (first.size != blocks.count) first = IntArray(blocks.count)
+        // Maps of different sides may have the same number of blocks
+        if (isNear.size != blocks.side * blocks.side) isNear = BooleanArray(blocks.side * blocks.side)
         first.fill(-1)
         isNear.fill(false)
         count = 0

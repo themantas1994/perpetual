@@ -201,11 +201,11 @@ internal class Walker(private val parts: OtherParts) {
     }
 
     /** The steps on the way home after which there is fresh water within 5 tiles, or a large number if there is none as far as they see. */
-    fun stepsToWaterOnWay(s: SimState, slot: Int, home: TileIndex, ctx: SimContext): Int {
+    fun stepsToWaterOnWay(s: SimState, slot: Int, home: TileIndex, day: Day, ctx: SimContext): Int {
         prepare(s, slot, ctx)
         longest = BehaviourRates.DETOUR_WITH_MAP
         findRoute(s, s.humans.tile[slot], home, 0, orNearer = true)
-        for (i in 0 until steps) if (ctx.resources.distance(ResourceTag.FRESH_WATER, route[i]) <= BehaviourRates.WATER_RANGE) return i + 1
+        for (i in 0 until steps) if (hasWaterAt(day, route[i], ctx)) return i + 1
         return Int.MAX_VALUE
     }
 

@@ -44,6 +44,17 @@ class SafetyTest {
     }
 
     @Test
+    fun `marks of dangers fit a larger map that has as many blocks`() {
+        val dangers = Dangers()
+        dangers.read(peopleState(60), Blocks(60))
+        val s = peopleState(64)
+        s.wolf(63, 63)
+        val slot = s.person(s.tile(62, 63))
+        dangers.read(s, Blocks(64))
+        assertEquals(s.tile(63, 63), dangers.nearestTo(s, slot))
+    }
+
+    @Test
     fun `they flee home if they can reach it that day, even past the danger`() {
         assertEquals(16 to 20, fled(16 to 20))
         assertEquals(20 to 16, fled(20 to 16))

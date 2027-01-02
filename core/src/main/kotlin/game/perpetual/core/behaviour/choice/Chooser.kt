@@ -433,7 +433,7 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         val here = s.humans.tile[slot]
         if (here == home) return false
         val back = ctx.resources.distance(ResourceTag.FRESH_WATER, here) - BehaviourRates.WATER_RANGE
-        return walker.stepsToWaterOnWay(s, slot, home, ctx) <= back + BehaviourRates.TILES_A_DAY
+        return walker.stepsToWaterOnWay(s, slot, home, day, ctx) <= back + BehaviourRates.TILES_A_DAY
     }
 
     /** Hunger keeps people from going home only if it is great, there is much to eat where they are, and nothing at home. */
