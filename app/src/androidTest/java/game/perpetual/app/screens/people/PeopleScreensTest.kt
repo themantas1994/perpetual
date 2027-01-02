@@ -7,7 +7,9 @@ import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -72,7 +74,8 @@ class PeopleScreensTest {
         compose.onNode(button(R.string.home_cancel)).performClick()
         assertEquals(0, session.sent.size)
         remove.performClick()
-        compose.onNode(button(R.string.people_remove_soul)).performClick()
+        // The row's button reads the same, so the answer is looked for in the dialog
+        compose.onNode(button(R.string.people_remove_soul) and hasAnyAncestor(isDialog())).performClick()
         assertEquals(402, (session.sent.single() as Command.RemoveSoul).soul)
     }
 
