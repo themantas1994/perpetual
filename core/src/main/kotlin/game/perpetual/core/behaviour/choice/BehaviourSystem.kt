@@ -78,6 +78,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
             when {
                 isOnFireOrFlood(s, from) -> {
                     walker.escape(s, slot, ctx)
+                    drinking.drink(s, slot, day, ctx)
                     h.purpose[slot] = -1
                     finish(s, slot, Instinct.FLEE)
                 }
@@ -323,6 +324,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
         } else {
             walker.fleeFrom(s, slot, danger, ctx)
         }
+        if (fled) drinking.drink(s, slot, day, ctx)
         finish(s, slot, if (fled) Instinct.FLEE else Instinct.FIGHT_BODY)
     }
 
