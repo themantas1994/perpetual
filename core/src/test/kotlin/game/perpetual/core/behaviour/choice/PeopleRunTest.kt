@@ -42,7 +42,7 @@ class PeopleRunTest {
             for (p in s.plantSpecies) if (rng.chance(0.25f)) s.plants[t * 24 + p.id] = (10 + rng.int(50)).toByte()
         }
         val resources = DistanceResourceIndex().also { it.rebuild(s) }
-        val search = SiteSearch(Walker(FakeParts()))
+        val search = SiteSearch(Walker(FakeOthers()))
         val start = (0 until s.world.tiles)
             .filter { s.world.water[it].toInt() == 0 && resources.distance(ResourceTag.FRESH_WATER, it) <= 3 }
             .maxBy { search.edibleNear(s, it) }
@@ -58,7 +58,7 @@ class PeopleRunTest {
 
     private fun run(s: SimState, days: Int, systems: () -> List<SimSystem>, each: () -> Unit = {}): Simulation {
         val life = LittleLife(births = true)
-        val parts = FakeParts()
+        val parts = FakeOthers()
         val behaviour = systems()
         // With new systems every day nothing can be carried over from the day before
         val fresh = object : SimSystem {
@@ -77,7 +77,7 @@ class PeopleRunTest {
         return simulation
     }
 
-    private fun people(parts: FakeParts = FakeParts()): List<SimSystem> =
+    private fun people(parts: FakeOthers = FakeOthers()): List<SimSystem> =
         listOf(BehaviourSystem(emptyMap(), parts), SettlementSystem(parts))
 
     @Test
@@ -122,7 +122,7 @@ class PeopleRunTest {
     @Test
     fun `a state in which every field is filled with chance values stops nobody`() {
         val s = makeFullState()
-        val parts = FakeParts()
+        val parts = FakeOthers()
         val ctx = s.mapContext()
         val systems = listOf(BehaviourSystem(Mode.entries.associateWith { FakeRule() }, parts), SettlementSystem(parts))
         repeat(60) {

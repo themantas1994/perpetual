@@ -10,7 +10,7 @@ import game.perpetual.core.world.grow
 
 /** Settlements alone: nobody chooses or walks, and nobody's needs change. */
 internal class Towns(val s: SimState, val ctx: MapContext = s.mapContext()) {
-    val parts = FakeParts()
+    val parts = FakeOthers()
     val system = SettlementSystem(parts)
 
     fun days(count: Int = 1, each: (SimState) -> Unit = {}) = repeat(count) {

@@ -261,7 +261,7 @@ class EatingTest {
             tried++
             s.grow(s.addPlant(edible = 8f), food, 90)
             val town = s.contentTown(home, food = 0f)
-            val walker = Walker(FakeParts()).also { it.beginDay(s) }
+            val walker = Walker(FakeOthers()).also { it.beginDay(s) }
             val slot = s.person(home, town)
             val v = Village(s)
             for (start in 0 until s.world.tiles step 7) {

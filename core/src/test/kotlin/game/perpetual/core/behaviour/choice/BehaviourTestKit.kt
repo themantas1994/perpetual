@@ -120,7 +120,7 @@ class FakeRule(
 }
 
 /** The parts of the game that other assignments build. */
-internal class FakeParts : OtherParts {
+internal class FakeOthers : OtherParts {
     val practised = ArrayList<Triple<Int, Int, Float>>()
     val looked = ArrayList<Int>()
     val feelings = HashMap<TileIndex, Float>()
@@ -161,7 +161,7 @@ internal class FakeParts : OtherParts {
 }
 
 /** Parts that do nothing and remember nothing, for measuring. */
-internal class SilentParts : OtherParts by FakeParts() {
+internal class SilentParts : OtherParts by FakeOthers() {
     override fun practise(s: SimState, slot: Int, node: Int, days: Float) = Unit
 
     override fun lookAround(s: SimState, slot: Int) = Unit
@@ -171,7 +171,7 @@ internal class SilentParts : OtherParts by FakeParts() {
 
 /** People alone, with fakes for everything others build. Give [rules] by the mode they are for. */
 internal class Village(val s: SimState, vararg rules: Pair<Mode, FakeRule>, val ctx: SimContext = s.mapContext()) {
-    val parts = FakeParts()
+    val parts = FakeOthers()
     val rules = rules.toMap()
     val behaviour = BehaviourSystem(this.rules, parts)
 

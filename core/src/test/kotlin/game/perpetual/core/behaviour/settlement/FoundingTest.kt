@@ -444,7 +444,7 @@ class FoundingTest {
             val s = peopleState()
             val plant = s.addPlant(edible = 8f)
             s.patch(plant)
-            return SiteSearch(Walker(FakeParts()).also { it.beginDay(s) }).livelihood(s, s.mapContext(), s.tile(16, 16))
+            return SiteSearch(Walker(FakeOthers()).also { it.beginDay(s) }).livelihood(s, s.mapContext(), s.tile(16, 16))
         }
         fun SimState.ring(from: Int, to: Int) = (0 until world.tiles).filter { apart(this, it, tile(16, 16)) in from..to }
         val open = worth { plant -> ring(5, 5).forEach { grow(plant, it, 60) } }

@@ -253,7 +253,7 @@ class MovementTest {
             repeat(10) { s.flow(ponds, s.tile(rng.int(64), rng.int(64))) }
             s.flow(ponds, from + 1, home + 1)
             val ctx = s.mapContext()
-            if (!Walker(FakeParts()).also { it.beginDay(s) }.leadsOnFoot(s, from, home, ctx, 12)) continue
+            if (!Walker(FakeOthers()).also { it.beginDay(s) }.leadsOnFoot(s, from, home, ctx, 12)) continue
             ways++
 
             val slot = s.person(from, s.contentTown(home))
@@ -278,7 +278,7 @@ class MovementTest {
         s.flow(s.addBody(), s.tile(10, 31), s.tile(30, 31))
         s.paint(s.addMaterial(hardness = 8f), *IntArray(64 * 4) { s.tile(17 + it % 4, it / 4) })
         val ctx = s.mapContext()
-        val walker = Walker(FakeParts()).also { it.beginDay(s) }
+        val walker = Walker(FakeOthers()).also { it.beginDay(s) }
         // 9 tiles from 16 to 24 are dry, and 4 of them are rock
         assertFalse(walker.leadsOnFoot(s, s.tile(10, 32), s.tile(30, 32), ctx, 12))
         assertTrue(walker.leadsOnFoot(s, s.tile(10, 32), s.tile(30, 32), ctx, 13))
