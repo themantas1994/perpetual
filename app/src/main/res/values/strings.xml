@@ -1017,8 +1017,6 @@
     <string name="inspector_field_kind">Kind</string>
     <!-- Form field: keeps the edited values of a tile -->
     <string name="inspector_field_hold">Hold these values</string>
-    <!-- A slider with its name and value -->
-    <string name="inspector_field_value">%1$s: %2$s</string>
     <!-- A length of time in whole years, for example an age -->
     <plurals name="inspector_years">
         <item quantity="one">%1$d year</item>
