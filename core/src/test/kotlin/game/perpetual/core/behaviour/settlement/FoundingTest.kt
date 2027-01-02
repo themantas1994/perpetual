@@ -2,6 +2,7 @@ package game.perpetual.core.behaviour
 
 import game.perpetual.core.contracts.Bond
 import game.perpetual.core.contracts.BondKind
+import game.perpetual.core.contracts.DeathCause
 import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Job
@@ -21,7 +22,6 @@ import game.perpetual.core.world.flow
 import game.perpetual.core.world.flowRow
 import game.perpetual.core.world.grow
 import game.perpetual.core.world.paint
-import game.perpetual.core.world.setAir
 import game.perpetual.core.world.tile
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -336,23 +336,21 @@ class FoundingTest {
     }
 
     @Test
-    fun `nobody stays or settles where the heat takes more health than comes back`() {
-        // The south of this map is hotter than its north: 9 at home, and everywhere south of it
-        fun homeAfter(warmth: Float): Int {
-            val s = peopleState(64) { setAir { copy(warmth = warmth) } }
+    fun `those whom the heat harms go where it is cooler`() {
+        // It is hottest in the middle of the map, and as good to live everywhere
+        fun homeAfter(harm: Float): Float {
+            val s = peopleState(64)
             val plant = s.addPlant(edible = 8f)
             val river = s.addBody()
             for (y in 0 until 64) s.flow(river, s.tile(30, y))
-            for (t in 0 until s.world.tiles) if (s.world.water[t].toInt() == 0) s.grow(plant, t, 90)
-            val town = s.town(s.tile(32, 50))
-            repeat(5) { s.person(town.home, town) }
+            for (t in 0 until s.world.tiles) if (s.world.water[t].toInt() == 0) s.grow(plant, t, 60)
+            val town = s.town(s.tile(32, 32), food = 100f)
+            repeat(5) { s.person(town.home, town) { slot -> this.harm[slot * DeathCause.entries.size + DeathCause.HEAT.ordinal] = harm } }
             Towns(s).days(10)
-            assertTrue(effectiveWarmth(s, town.home) <= 8.8f || warmth > 11f, "${effectiveWarmth(s, town.home)}")
-            return town.home / 64
+            return effectiveWarmth(s, town.home)
         }
-        assertEquals(50, homeAfter(warmth = 7f))
-        assertTrue(homeAfter(warmth = 8.5f) < 50, "moved to the cooler north")
-        assertEquals(50, homeAfter(warmth = 12f), "no place is any better")
+        assertTrue(homeAfter(harm = 10f) > 8.9f)
+        assertTrue(homeAfter(harm = 20f) < 8.6f, "${homeAfter(harm = 20f)}")
     }
 
     @Test

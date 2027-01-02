@@ -151,10 +151,10 @@ internal class SiteSearch(private val walker: Walker) {
         if (ctx.resources.distance(ResourceTag.WOOD, t) <= BehaviourRates.HOME_RANGE) value *= 1 + SettlementRates.WOOD_GAIN
         if (ctx.resources.distance(ResourceTag.STONE, t) <= BehaviourRates.HOME_RANGE) value *= 1 + SettlementRates.STONE_GAIN
         val warmth = effectiveWarmth(s, t)
-        // Clothes and a hearth help against cold. Heat kills whoever stays
-        if (warmth > SettlementRates.HOTTEST) return 0f
-        val off = maxOf(0f, SettlementRates.WARM_FROM - warmth) + maxOf(0f, warmth - SettlementRates.WARM_TO)
-        return value * maxOf(0f, 1 - SettlementRates.COLD_LOSS * off)
+        // Clothes and a hearth help against cold. Against heat nothing does
+        val cold = SettlementRates.COLD_LOSS * maxOf(0f, SettlementRates.WARM_FROM - warmth)
+        val heat = SettlementRates.HEAT_LOSS * maxOf(0f, warmth - SettlementRates.WARM_TO)
+        return value * maxOf(0f, 1 - cold - heat)
     }
 
     /** Dry, safe and soft ground without a site, and not on the doorstep of another settlement than the one at [from]. */

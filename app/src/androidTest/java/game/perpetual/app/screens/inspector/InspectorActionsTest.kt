@@ -267,7 +267,7 @@ class InspectorActionsTest {
 
         tapInList("Edit ground")
         slide("moisture", 60f)
-        compose.onNodeWithText("Hold these values").performScrollTo().performClick()
+        compose.onNodeWithText("Hold the values I move, or all three if I move none").performScrollTo().performClick()
         apply()
 
         val command = sent<Command.EditTile>()

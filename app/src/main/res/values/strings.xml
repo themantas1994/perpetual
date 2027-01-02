@@ -1017,7 +1017,7 @@
     <!-- Form field -->
     <string name="inspector_field_kind">Kind</string>
     <!-- Form field: keeps the edited values of a tile -->
-    <string name="inspector_field_hold">Hold these values</string>
+    <string name="inspector_field_hold">Hold the values I move, or all three if I move none</string>
     <!-- A length of time in whole years, for example an age -->
     <plurals name="inspector_years">
         <item quantity="one">%1$d year</item>

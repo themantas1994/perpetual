@@ -2,6 +2,7 @@ package game.perpetual.core.humans
 
 import game.perpetual.core.contracts.Bond
 import game.perpetual.core.contracts.BondKind
+import game.perpetual.core.contracts.DisasterKind
 import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.Humans
 import game.perpetual.core.contracts.Limits
@@ -89,14 +90,18 @@ class MemorySystem : SimSystem {
 
             EventKind.REBIRTH, EventKind.INJURY -> gain(s, e.actor, e, e.other, e.otherName, e.tag)
 
-            EventKind.DISCOVERY, EventKind.GIFT, EventKind.FIRST_SIGHT, EventKind.JOURNEY -> gain(s, e.actor, e, -1, null, e.tag)
+            EventKind.DISCOVERY, EventKind.FIRST_SIGHT, EventKind.JOURNEY -> gain(s, e.actor, e, -1, null, e.tag)
+
+            // What came along with the gift would fill the 100 memories that someone without a soul can have
+            EventKind.GIFT -> if (e.other < 0 || hasSoul(s, e.actor)) gain(s, e.actor, e, -1, null, e.tag)
 
             EventKind.LESSON -> {
                 gain(s, e.actor, e, e.other, e.otherName, e.tag)
                 if (e.other >= 0) gain(s, e.other, e, e.actor, e.actorName, e.tag)
             }
 
-            EventKind.DISASTER -> disaster(s, e)
+            // Calm is the end of a disaster, which nobody suffers from
+            EventKind.DISASTER -> if (e.tag != DisasterKind.CALM.name) disaster(s, e)
 
             EventKind.RECORD_LOST, EventKind.KNOWLEDGE_LOST -> lost(s, e)
 
@@ -104,6 +109,8 @@ class MemorySystem : SimSystem {
             else -> Unit
         }
     }
+
+    private fun hasSoul(s: SimState, id: Int): Boolean = s.humans.slotOf(id).let { it >= 0 && s.humans.soul[it] >= 0 }
 
     /**
      * The parents remember the child; a family bond of 60 joins parent and child. Someone who died on this day still takes part, so

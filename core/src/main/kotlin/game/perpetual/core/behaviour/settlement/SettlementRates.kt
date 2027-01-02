@@ -60,12 +60,13 @@ object SettlementRates {
     const val STONE_GAIN = 0.2f
     const val FAR_LOSS = 0.6f
     const val COLD_LOSS = 0.1f
+    const val HEAT_LOSS = 1.5f
     const val POISON_LIMIT = 2f
     const val WARM_FROM = 3.5f
     const val WARM_TO = 8.5f
 
-    /** Nobody makes a home where it is warmer: from here on heat takes more health than comes back (4.3). */
-    const val HOTTEST = 8.8f
+    /** The mean health that heat has lately cost the members of a settlement when they look for a cooler place. */
+    const val HEAT_HARM = 15f
 
     /** How far a home that is under water may be from the land it goes to. */
     const val RETREAT = 10

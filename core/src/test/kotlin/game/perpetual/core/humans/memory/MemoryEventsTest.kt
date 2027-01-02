@@ -124,6 +124,28 @@ class MemoryEventsTest {
     }
 
     @Test
+    fun `of a gift only the node that was asked for is remembered, but all of them by a Perpetual`() {
+        val state = makeState()
+        val ordinary = state.person()
+        val perpetual = state.person()
+        state.humans.soul[state.humans.slotOf(perpetual)] = 900
+        for (id in listOf(ordinary, perpetual)) {
+            state.emit(SimEvent(5, EventKind.GIFT, actor = id, other = 3, tag = "speech"))
+            state.emit(SimEvent(5, EventKind.GIFT, actor = id, tag = "writing"))
+        }
+        assertEquals(listOf("writing"), state.kept(ordinary, EventKind.GIFT).map { it.tag })
+        assertEquals(listOf("speech", "writing"), state.kept(perpetual, EventKind.GIFT).map { it.tag })
+    }
+
+    @Test
+    fun `nobody remembers calm as a disaster`() {
+        val state = makeState()
+        val near = state.person()
+        state.emit(SimEvent(5, EventKind.DISASTER, actor = -1, other = 20, tile = state.humans.tile[0], tag = "CALM"))
+        assertTrue(state.kept(near, EventKind.DISASTER).isEmpty())
+    }
+
+    @Test
     fun `a lesson gives weight 25 and +10 to the learner and the teacher`() {
         val state = makeState()
         val teacher = state.person()

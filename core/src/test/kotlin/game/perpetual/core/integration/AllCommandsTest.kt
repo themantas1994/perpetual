@@ -14,6 +14,7 @@ import game.perpetual.core.contracts.Memory
 import game.perpetual.core.contracts.PlantSpecies
 import game.perpetual.core.contracts.Record
 import game.perpetual.core.contracts.RecordMaterial
+import game.perpetual.core.contracts.ResourceTag
 import game.perpetual.core.contracts.SettlementPatch
 import game.perpetual.core.contracts.Sex
 import game.perpetual.core.contracts.SimState
@@ -47,6 +48,20 @@ class AllCommandsTest {
         assertNotEquals(before, stateHash(s), "${command.javaClass.simpleName} changed nothing")
         given += command.javaClass
         return (result as CommandResult.Ok).newId
+    }
+
+    @Test
+    fun `what the player builds and paints is within reach at once`() {
+        fun water(at: TileIndex) = simulation.context.resources.distance(ResourceTag.FRESH_WATER, at)
+        s.world.moisture.fill(50)
+        assertEquals(255, water(tile(10, 10)))
+        ok(Command.EditSite(tile(10, 10), SiteType.WELL, 1, 100))
+        assertEquals(listOf(0, 3), listOf(water(tile(10, 10)), water(tile(13, 10))))
+        ok(Command.EditSite(tile(10, 10), SiteType.NONE, 0, 0))
+        assertEquals(255, water(tile(10, 10)))
+        ok(Command.EditSite(tile(10, 10), SiteType.WELL, 1, 100))
+        ok(Command.EditTile(tile(10, 10), moisture = 5))
+        assertEquals(255, water(tile(10, 10)), "a dry well")
     }
 
     @Test

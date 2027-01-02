@@ -16,6 +16,7 @@ import game.perpetual.core.contracts.Trait
 import game.perpetual.core.humans.Genes
 import game.perpetual.core.humans.PopulationCap
 import game.perpetual.core.humans.createHuman
+import game.perpetual.core.humans.freeName
 import game.perpetual.core.humans.kill
 import game.perpetual.core.humans.randomGenes
 import game.perpetual.core.perpetual.setPerpetual
@@ -164,12 +165,9 @@ private fun Float?.within(least: Float, most: Float): Boolean = this == null || 
 private fun knows(s: SimState, slot: Int, node: Int): Boolean =
     s.humans.known[slot * 6 + node / Long.SIZE_BITS] and (1L shl (node % Long.SIZE_BITS)) != 0L
 
-/** [name], with a number if another living person has it (spec 4.1). */
+/** [name], with that of a living parent or a number if another living person has it (spec 4.1). */
 private fun free(s: SimState, slot: Int, name: String): String {
     val h = s.humans
-    fun taken(asked: String) = (0 until h.count).any { it != slot && h.name[it] == asked }
-    var result = name
-    var number = 2
-    while (taken(result)) result = "$name ${number++}"
-    return result
+    val parent = intArrayOf(h.mother[slot], h.father[slot]).firstOrNull { h.slotOf(it) >= 0 }
+    return freeName(name, { asked -> (0 until h.count).any { it != slot && h.name[it] == asked } }, parent?.let { h.name[h.slotOf(it)] })
 }

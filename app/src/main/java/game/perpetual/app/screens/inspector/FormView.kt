@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -31,6 +32,7 @@ import game.perpetual.app.ui.CommandSender
 import game.perpetual.app.ui.LabelledSlider
 import game.perpetual.app.ui.SwitchRow
 import game.perpetual.app.ui.TouchSize
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** The tag of the scrolling form, for tests. */
@@ -44,6 +46,19 @@ internal fun fieldTag(id: String) = "field:$id"
 internal fun FormView(form: Form, sender: CommandSender, modifier: Modifier = Modifier, onDone: () -> Unit) {
     val values = remember(form) { mutableStateMapOf<String, Any>() }
     val locale = LocalConfiguration.current.locales[0]
+    val scope = rememberCoroutineScope()
+
+    fun apply() {
+        scope.launch {
+            val now = form.again?.let { again -> sender.session.query { s, _ -> again(s) } } ?: form
+            when (val outcome = now.outcome(if (now === form) values else form.changed(values))) {
+                is Outcome.Send -> sender.send(outcome.command) { onDone() }
+                Outcome.Unchanged -> onDone()
+                Outcome.NotANumber -> sender.say(R.string.inspector_not_a_number)
+            }
+        }
+    }
+
     Column(modifier.testTag(INSPECTOR_FORM).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         Text(
             stringResource(form.title),
@@ -89,16 +104,7 @@ internal fun FormView(form: Form, sender: CommandSender, modifier: Modifier = Mo
             }
         }
         FlowRow(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    when (val outcome = form.outcome(values)) {
-                        is Outcome.Send -> sender.send(outcome.command) { onDone() }
-                        Outcome.Unchanged -> onDone()
-                        Outcome.NotANumber -> sender.say(R.string.inspector_not_a_number)
-                    }
-                },
-                modifier = Modifier.heightIn(min = TouchSize),
-            ) { Text(stringResource(R.string.inspector_apply)) }
+            Button(::apply, Modifier.heightIn(min = TouchSize)) { Text(stringResource(R.string.inspector_apply)) }
             TextButton(onDone, Modifier.heightIn(min = TouchSize)) { Text(stringResource(R.string.inspector_cancel)) }
         }
     }

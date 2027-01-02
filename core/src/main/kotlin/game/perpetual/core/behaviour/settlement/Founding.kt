@@ -1,6 +1,7 @@
 package game.perpetual.core.behaviour
 
 import game.perpetual.core.contracts.Aid
+import game.perpetual.core.contracts.DeathCause
 import game.perpetual.core.contracts.EventKind
 import game.perpetual.core.contracts.Good
 import game.perpetual.core.contracts.Language
@@ -14,7 +15,6 @@ import game.perpetual.core.contracts.SimState
 import game.perpetual.core.contracts.SiteType
 import game.perpetual.core.contracts.Stream
 import game.perpetual.core.contracts.TileIndex
-import game.perpetual.core.world.effectiveWarmth
 
 /** Where settlements begin, grow apart, move and end (spec 4.4). */
 internal class Founding(private val parts: OtherParts) {
@@ -270,7 +270,7 @@ internal class Founding(private val parts: OtherParts) {
         if (!maySearch || !hasArrived(s, day, g)) return false
         val dry = isDry(s, day, g, ctx)
         val bare = now < SettlementRates.NOMADS_LEAVE * town.edibleAverage && !hasSites(s, town.home)
-        val hot = effectiveWarmth(s, town.home) > SettlementRates.HOTTEST
+        val hot = suffersFromHeat(s, day, g)
         val lasts = now / BehaviourRates.BIOMASS_PER_FOOD / SettlementRates.LEAN_DAYS
         val poor = maxOf(town.stock[Good.FOOD.ordinal], lasts) < day.appetite[g] && !hasFields(s, town.home)
         if (!dry && !bare && !hot && !poor) return false
@@ -295,6 +295,14 @@ internal class Founding(private val parts: OtherParts) {
             if (distance(s.world.side, s.humans.tile[day.members[i]], home) <= BehaviourRates.TOWN_RANGE) there++
         }
         return 2 * there >= day.size(g)
+    }
+
+    private fun suffersFromHeat(s: SimState, day: Day, g: Int): Boolean {
+        var harm = 0f
+        for (i in day.memberStart[g] until day.memberStart[g + 1]) {
+            harm += s.humans.harm[day.members[i] * DeathCause.entries.size + DeathCause.HEAT.ordinal]
+        }
+        return harm > SettlementRates.HEAT_HARM * day.size(g)
     }
 
     /** Whether they have sown near home: there is a harvest to come. */

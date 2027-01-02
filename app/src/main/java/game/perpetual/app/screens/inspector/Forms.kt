@@ -81,12 +81,30 @@ internal class Edits(private val values: Map<String, Any>, private val fields: M
     fun checkNow(id: String): Boolean = values[id] as Boolean? ?: (fields.getValue(id) as Field.Check).initial
 }
 
-/** The edit form of one thing, with the values it had when the form was opened. */
-internal class Form(@param:StringRes val title: Int, val fields: List<Field>, private val build: Edits.() -> Command?) {
+/**
+ * The edit form of one thing, with the values it had when the form was opened. [again] opens it anew, for a command that carries the
+ * values that were not touched too: in a running world they may have changed since.
+ */
+internal class Form(
+    @param:StringRes val title: Int,
+    val fields: List<Field>,
+    val again: ((SimState) -> Form?)? = null,
+    private val build: Edits.() -> Command?,
+) {
     fun outcome(values: Map<String, Any>): Outcome = try {
         build(Edits(values, fields.associateBy { it.id }))?.let { Outcome.Send(it) } ?: Outcome.Unchanged
     } catch (_: BadNumber) {
         Outcome.NotANumber
+    }
+
+    /** Those of the [values] that the player changed, and not only touched. */
+    fun changed(values: Map<String, Any>): Map<String, Any> = values.filter { (id, value) ->
+        when (val field = fields.first { it.id == id }) {
+            is Field.Amount -> value != field.initial
+            is Field.Text -> value != field.initial
+            is Field.Pick -> value != field.initial
+            is Field.Check -> value != field.initial
+        }
     }
 }
 
@@ -268,7 +286,7 @@ internal fun waterForm(s: SimState, tile: TileIndex): Form? {
         Field.Amount("acid", R.string.inspector_label_acid, values[2], TENS),
         Field.Amount("nourishment", R.string.inspector_label_nourishment, values[3], TENS),
     )
-    return Form(R.string.inspector_edit_water, fields) {
+    return Form(R.string.inspector_edit_water, fields, again = { waterForm(it, tile) }) {
         val changed = text("name") != null || pick("kind") != null ||
             listOf("salt", "poison", "acid", "nourishment").any { amount(it) != null }
         if (!changed) {
@@ -307,7 +325,7 @@ internal fun siteForm(s: SimState, tile: TileIndex): Form {
             whole = true,
         ),
     )
-    return Form(R.string.inspector_edit_site, fields) {
+    return Form(R.string.inspector_edit_site, fields, again = { siteForm(it, tile) }) {
         val changed = pick("type") != null || (pickNow("type") != 0 && (amount("level") != null || amount("condition") != null))
         if (!changed) {
             null
