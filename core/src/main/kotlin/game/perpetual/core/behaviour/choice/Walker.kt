@@ -22,9 +22,30 @@ internal class Walker(private val parts: OtherParts) {
 
     // The person who moves
     private var walker = -1
-    private var landSpeed = 1f
-    private var waterSpeed = 0f
+    private var askedState: SimState? = null
+    private var askedContext: SimContext? = null
+    private var isLandKnown = true
+    private var isWaterKnown = true
     private var waterRange = 0
+
+    /** What carts and boats give them. Both are costly to work out and seldom matter, so that is done when they are first asked for. */
+    private var landSpeed = 1f
+        get() {
+            if (!isLandKnown) {
+                isLandKnown = true
+                field = maxOf(1f, parts.landSpeedFactor(checkNotNull(askedState), walker, checkNotNull(askedContext)))
+            }
+            return field
+        }
+    private var waterSpeed = 0f
+        get() {
+            if (!isWaterKnown) {
+                isWaterKnown = true
+                field = parts.waterSpeed(checkNotNull(askedState), walker, checkNotNull(askedContext))
+                waterRange = parts.waterRange(checkNotNull(askedState), walker, checkNotNull(askedContext))
+            }
+            return field
+        }
     private var detour = BehaviourRates.DETOUR
 
     /** The longest way round that they find: everyone knows the way home as if they had a map of it. */
@@ -53,8 +74,15 @@ internal class Walker(private val parts: OtherParts) {
 
     private val shore = Shore()
 
-    /** By tile: dry land or a bridge without fire or flood. The same for all who move today, and the search asks for it all the time. */
-    private var open = BooleanArray(0)
+    /** Dry land and bridges without fire or flood, and the steps between them. The same for all who move today. */
+    private val map = StepMap()
+    private val open: BooleanArray get() = map.open
+
+    /** The last way that was found whole or clear: whose it was, from where to where, and how they looked. */
+    private var foundFrom = -1
+    private var foundTarget = -1
+    private var foundWithin = 0
+    private var foundLongest = 0
 
     fun beginDay(s: SimState) {
         if (side != s.world.side) {
@@ -62,14 +90,14 @@ internal class Walker(private val parts: OtherParts) {
             seen = IntArray(side * side)
             before = IntArray(side * side)
             queue = IntArray(side * side)
-            open = BooleanArray(side * side)
             search = 0
         }
-        for (t in open.indices) open[t] = canStandOn(s, t)
+        map.beginDay(side) { canStandOn(s, it) }
         joined.beginDay(s)
-        ways.beginDay(side, open)
-        longWays.beginDay(side, open)
+        ways.beginDay(side, map)
+        longWays.beginDay(side, map)
         walker = -1
+        foundFrom = -1
         shore.beginDay()
     }
 
@@ -104,6 +132,12 @@ internal class Walker(private val parts: OtherParts) {
         prepare(s, slot, ctx)
         longest = detour
         if (s.humans.tile[slot] == target) return true
+        if (waterSpeed <= 0f) {
+            // Even on roads nobody gets further than this in a day
+            val most = (BehaviourRates.TILES_A_DAY * landSpeed / BehaviourRates.ROAD_COST + ROUNDING).toInt()
+            if (distance(side, s.humans.tile[slot], target) > most) return false
+            longest = minOf(detour, most)
+        }
         findRoute(s, s.humans.tile[slot], target, 0, orNearer = false)
         if (!complete || route[steps - 1] != target) return false
         var days = 0f
@@ -133,6 +167,9 @@ internal class Walker(private val parts: OtherParts) {
      */
     fun leadsOnFoot(s: SimState, from: TileIndex, target: TileIndex, ctx: SimContext, mostDry: Int): Boolean {
         walker = -1
+        foundFrom = -1
+        isLandKnown = true
+        isWaterKnown = true
         landSpeed = 1f
         waterSpeed = 0f
         detour = BehaviourRates.DETOUR
@@ -161,6 +198,15 @@ internal class Walker(private val parts: OtherParts) {
         return false
     }
 
+    /** The steps on the way home after which there is fresh water within 5 tiles, or a large number if there is none as far as they see. */
+    fun stepsToWaterOnWay(s: SimState, slot: Int, home: TileIndex, ctx: SimContext): Int {
+        prepare(s, slot, ctx)
+        longest = BehaviourRates.DETOUR_WITH_MAP
+        findRoute(s, s.humans.tile[slot], home, 0, orNearer = true)
+        for (i in 0 until steps) if (ctx.resources.distance(ResourceTag.FRESH_WATER, route[i]) <= BehaviourRates.WATER_RANGE) return i + 1
+        return Int.MAX_VALUE
+    }
+
     /** One day towards [target], or towards their home. */
     fun go(s: SimState, slot: Int, target: TileIndex, ctx: SimContext, within: Int = 0, isHome: Boolean = false): Outcome {
         prepare(s, slot, ctx)
@@ -178,6 +224,7 @@ internal class Walker(private val parts: OtherParts) {
         prepare(s, slot, ctx)
         crossedWater = false
         steps = 0
+        foundFrom = -1
         var here = s.humans.tile[slot]
         var days = 0f
         while (steps < route.size && days < 1f) {
@@ -215,19 +262,16 @@ internal class Walker(private val parts: OtherParts) {
     private fun prepare(s: SimState, slot: Int, ctx: SimContext) {
         if (walker == slot) return
         walker = slot
+        foundFrom = -1
         val facts = factsOf(s.tree)
         val at = slot * KNOWN_WORDS
         val known = s.humans.known
-        landSpeed = if (anyKnown(known, at, facts.modeNodes, Mode.MOVE_FAST.ordinal * KNOWN_WORDS)) {
-            maxOf(1f, parts.landSpeedFactor(s, slot, ctx))
-        } else {
-            1f
-        }
+        askedState = s
+        askedContext = ctx
+        landSpeed = 1f
+        isLandKnown = !anyKnown(known, at, facts.modeNodes, Mode.MOVE_FAST.ordinal * KNOWN_WORDS)
         waterSpeed = 0f
-        if (anyKnown(known, at, facts.modeNodes, Mode.CROSS_WATER.ordinal * KNOWN_WORDS)) {
-            waterSpeed = parts.waterSpeed(s, slot, ctx)
-            waterRange = parts.waterRange(s, slot, ctx)
-        }
+        isWaterKnown = !anyKnown(known, at, facts.modeNodes, Mode.CROSS_WATER.ordinal * KNOWN_WORDS)
         detour = if (hasMap(s, slot)) BehaviourRates.DETOUR_WITH_MAP else BehaviourRates.DETOUR
     }
 
@@ -258,6 +302,13 @@ internal class Walker(private val parts: OtherParts) {
         return x == fromX || y == fromY || isOpen(s, fromY * side + x) || isOpen(s, y * side + fromX)
     }
 
+    private fun costOnFoot(s: SimState, t: TileIndex): Float {
+        val site = s.world.siteType[t]
+        val hard = s.world.materials[s.world.material[t].toInt() and 0xFF].hardness >= BehaviourRates.HARD_GROUND
+        val tiles = if (hard && site != BRIDGE) BehaviourRates.HARD_GROUND_COST else 1f
+        return (if (site == ROAD) tiles * BehaviourRates.ROAD_COST else tiles) / BehaviourRates.TILES_A_DAY
+    }
+
     /** The part of a day that a step onto [t] takes. */
     private fun cost(s: SimState, t: TileIndex): Float {
         val site = s.world.siteType[t]
@@ -272,20 +323,11 @@ internal class Walker(private val parts: OtherParts) {
 
     /** Fills [route] with the way to [target], or if they want one that only leads [orNearer] with the way to the nearest tile to it. */
     private fun findRoute(s: SimState, from: TileIndex, target: TileIndex, within: Int, orNearer: Boolean) {
+        if (from == foundFrom && target == foundTarget && within == foundWithin && longest == foundLongest) return
+        foundFrom = -1
         steps = 0
-        var here = from
-        while (steps < detour) {
-            here = straightOn(s, here, target)
-            if (here < 0) break
-            route[steps++] = here
-            if (isAt(s, here, target, within)) {
-                complete = true
-                return
-            }
-        }
-        if (here >= 0) {
-            // Clear for as far as anyone looks
-            complete = false
+        if (goStraight(s, from, target, within)) {
+            keep(from, target, within)
             return
         }
         // Whoever has only to come near something may do so from their own side of the water
@@ -298,17 +340,49 @@ internal class Walker(private val parts: OtherParts) {
             val map = if (longest <= BehaviourRates.DETOUR) ways else longWays
             steps = map.find(from, target, within, longest, route)
             complete = steps > 0
+            if (complete) keep(from, target, within)
             if (complete || !orNearer) return
         }
         seek(s, from, target, within)
     }
 
-    /** The next tile on the straight way, -1 if that is closed. */
-    private fun straightOn(s: SimState, from: TileIndex, target: TileIndex): TileIndex {
-        val dx = (target % side - from % side).coerceIn(-1, 1)
-        val dy = (target / side - from / side).coerceIn(-1, 1)
-        val next = from + dy * side + dx
-        return if (isWay(s, from, next)) next else -1
+    private fun keep(from: TileIndex, target: TileIndex, within: Int) {
+        foundFrom = from
+        foundTarget = target
+        foundWithin = within
+        foundLongest = longest
+    }
+
+    /** Follows the straight way for as far as anyone looks. False if something is in it. */
+    private fun goStraight(s: SimState, from: TileIndex, target: TileIndex, within: Int): Boolean {
+        val side = side
+        val goalX = target % side
+        val goalY = target / side
+        val near = if (within == 0 && !open[target]) 1 else within
+        val masks = map.masks
+        var x = from % side
+        var y = from / side
+        var here = from
+        while (steps < detour) {
+            val dx = Integer.signum(goalX - x)
+            val dy = Integer.signum(goalY - y)
+            val next = here + dy * side + dx
+            // Where people can walk, those with boats can too
+            val d = StepMap.DIRECTION[(dy + 1) * 3 + dx + 1]
+            val onFoot = if (d < 0) open[here] else masks[here].toInt() and (1 shl d) != 0
+            if (!onFoot && ((!escaping && waterSpeed <= 0f) || !isWay(s, here, next))) return false
+            x += dx
+            y += dy
+            here = next
+            route[steps++] = here
+            if (maxOf(StrictMath.abs(goalX - x), StrictMath.abs(goalY - y)) <= near) {
+                complete = true
+                return true
+            }
+        }
+        // Clear for as far as anyone looks
+        complete = false
+        return true
     }
 
     /**
@@ -374,6 +448,15 @@ internal class Walker(private val parts: OtherParts) {
 
     /** How many steps of [route] fit into a day, one at least. */
     private fun daySteps(s: SimState): Int {
+        if (!isLandKnown) {
+            // Whoever gets there on foot within the day needs no look at their carts
+            var days = 0f
+            for (i in 0 until steps) {
+                days += if (s.world.water[route[i]] != NOTHING) 2f else costOnFoot(s, route[i])
+                if (days > 1f) break
+            }
+            if (days <= 1f) return steps
+        }
         var left = 1f
         for (i in 0 until steps) {
             left -= cost(s, route[i])

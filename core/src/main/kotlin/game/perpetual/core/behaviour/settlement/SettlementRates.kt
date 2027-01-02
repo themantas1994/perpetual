@@ -22,6 +22,9 @@ object SettlementRates {
     const val MOST_LEAVE = 0.4f
     const val NEAREST_SITE = 8
     const val FURTHEST_SITE = 40
+
+    /** The most steps that the way to a new place may have. */
+    const val FURTHEST_WALK = 64
     const val NOMADS_LEAVE = 0.3f
 
     /** Each settlement measures the plants around it, and thinks of moving, once in so many days. */

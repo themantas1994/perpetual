@@ -70,6 +70,9 @@ internal class HomeGround {
 
     private fun isSafe(s: SimState, t: TileIndex): Boolean = !isInWater(s, t) && s.world.fireDays[t] <= 0 && s.world.floodDays[t] <= 0
 
+    /** Whether the last walk stood on [tile]. */
+    fun wasWalked(tile: TileIndex): Boolean = walked[tile] == walk
+
     /** Whether [tile] can be gathered from the home that was walked around last. */
     fun canGather(tile: TileIndex): Boolean = gathered[tile] == walk
 

@@ -1,5 +1,6 @@
 package game.perpetual.core.behaviour
 
+import game.perpetual.core.contracts.Limits
 import game.perpetual.core.contracts.Mode
 import game.perpetual.core.contracts.Purpose
 import game.perpetual.core.contracts.ResourceTag
@@ -20,6 +21,28 @@ internal class TreeFacts(val tree: TechTree) {
     /** By mode and by purpose: the nodes that give such an action. */
     val modeNodes: LongArray = LongArray(Mode.entries.size * KNOWN_WORDS)
     val purposeNodes: LongArray = LongArray(Purpose.entries.size * KNOWN_WORDS)
+
+    /**
+     * By purpose: its actions in the order of the nodes that give them, as their places in the arrays that follow. Everything that
+     * choosing asks of an action stands there side by side.
+     */
+    val choiceStart = IntArray(Purpose.entries.size + 1)
+    val choiceAction: IntArray
+    val choiceNode: IntArray
+    val choiceWord: IntArray
+    val choiceBit: LongArray
+    val choiceDays: IntArray
+    val choiceTier: FloatArray
+
+    /** 0 for no trait, 1 for strength, 2 for dexterity. */
+    val choiceTrait: ByteArray
+    val choiceMachine: BooleanArray
+    val choiceMode: ByteArray
+
+    /** What it needs: a tag of each of two groups, [NO_NEED] for a group that it does not have, and all its groups if they are more. */
+    val choiceNeed: IntArray
+    val choiceNeedToo: IntArray
+    val choiceNeeds: Array<IntArray?>
 
     /** By action: the nodes that make it better. */
     val improvers: Array<IntArray> = Array(actions.size) { a -> nodes.filter { a in it.improves }.map { it.index }.toIntArray() }
@@ -60,6 +83,22 @@ internal class TreeFacts(val tree: TechTree) {
     val wearHides: Int = actions.firstOrNull { it.id == "wearHides" }?.index ?: -1
 
     init {
+        val all = Purpose.entries.flatMap { p -> nodes.flatMap { n -> n.gives.map { actions[it] }.filter { it.serves == p } } }
+        for (a in all) choiceStart[a.serves.ordinal + 1]++
+        for (p in Purpose.entries.indices) choiceStart[p + 1] += choiceStart[p]
+        choiceAction = IntArray(all.size) { all[it].index }
+        choiceNode = IntArray(all.size) { all[it].givenBy }
+        choiceWord = IntArray(all.size) { all[it].givenBy ushr 6 }
+        choiceBit = LongArray(all.size) { 1L shl (all[it].givenBy and 63) }
+        choiceDays = IntArray(all.size) { nodes[all[it].givenBy].minAge * Limits.DAYS_PER_YEAR }
+        choiceTier = FloatArray(all.size) { tierOf(all[it]) }
+        choiceTrait = ByteArray(all.size) { traitKind(all[it].mode) }
+        choiceMachine = BooleanArray(all.size) { isMachineWork(all[it].mode) }
+        choiceMode = ByteArray(all.size) { all[it].mode.ordinal.toByte() }
+        val needs = all.map { nodes[it.givenBy].needs }
+        choiceNeed = IntArray(all.size) { needs[it].getOrElse(0) { NO_NEED } }
+        choiceNeedToo = IntArray(all.size) { needs[it].getOrElse(1) { NO_NEED } }
+        choiceNeeds = Array(all.size) { i -> needs[i].takeIf { it.size > 2 } }
         for (a in actions) {
             add(modeNodes, a.mode.ordinal, a.givenBy)
             add(purposeNodes, a.serves.ordinal, a.givenBy)
@@ -92,6 +131,9 @@ internal class TreeFacts(val tree: TechTree) {
 
     private fun giver(action: String): Int = actions.firstOrNull { it.id == action }?.givenBy ?: -1
 }
+
+/** Stands for a group of needs that there is not. */
+internal const val NO_NEED = 0
 
 /** Whether [known], from [at], has a node of the set of [sets] that begins at [from]. */
 internal fun anyKnown(known: LongArray, at: Int, sets: LongArray, from: Int): Boolean {

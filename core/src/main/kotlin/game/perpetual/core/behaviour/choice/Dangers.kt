@@ -32,7 +32,7 @@ internal class Dangers {
         this.blocks = blocks
         if (first.size != blocks.count) {
             first = IntArray(blocks.count)
-            isNear = BooleanArray(blocks.count)
+            isNear = BooleanArray(blocks.side * blocks.side)
         }
         first.fill(-1)
         isNear.fill(false)
@@ -65,13 +65,20 @@ internal class Dangers {
         val block = blocks.of(tile)
         next[count] = first[block]
         first[block] = count++
-        blocks.forNear(tile, BehaviourRates.DANGER_RANGE) { isNear[it] = true }
+        val side = blocks.side
+        val x = tile % side
+        val y = tile / side
+        val left = maxOf(0, x - BehaviourRates.DANGER_RANGE)
+        val right = minOf(side - 1, x + BehaviourRates.DANGER_RANGE)
+        for (ny in maxOf(0, y - BehaviourRates.DANGER_RANGE)..minOf(side - 1, y + BehaviourRates.DANGER_RANGE)) {
+            for (i in ny * side + left..ny * side + right) isNear[i] = true
+        }
     }
 
     /** The tile of the nearest danger to this person within 3 tiles, -1 for none. */
     fun nearestTo(s: SimState, slot: Int): TileIndex {
         val here = s.humans.tile[slot]
-        if (!isNear[blocks.of(here)]) return -1
+        if (!isNear[here]) return -1
         if (slot != askedSlot || here != askedTile) {
             askedSlot = slot
             askedTile = here

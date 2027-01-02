@@ -21,6 +21,7 @@ internal class SiteSearch(private val walker: Walker) {
     private var isQueued = BooleanArray(0)
     private var search = 0
     private val ground = HomeGround()
+    private val near = HomeGround()
 
     /** The places of a search that will do, and how good they are. */
     private val places = IntArray(MOST_PLACES)
@@ -35,6 +36,7 @@ internal class SiteSearch(private val walker: Walker) {
         // Those who leave water behind need more of it on the way. Those who have none cannot be choosers
         val limit = if (isWet(ctx, from)) mostDry else Int.MAX_VALUE
         walkAround(s, ctx, from, limit)
+        countSteps(s, from)
         val side = s.world.side
         val range = SettlementRates.FURTHEST_SITE
         var found = 0
@@ -43,7 +45,7 @@ internal class SiteSearch(private val walker: Walker) {
                 if (x !in 0 until side || y !in 0 until side) continue
                 val t = y * side + x
                 val away = distance(side, from, t)
-                if (away < SettlementRates.NEAREST_SITE || reached[t] != search || !isFree(s, t, from)) continue
+                if (away < SettlementRates.NEAREST_SITE || reached[t] != search || counted[t] != search || !isFree(s, t, from)) continue
                 if (!isWet(ctx, t)) continue
                 add(s, found++, t, conditions(s, ctx, t) * (1 - SettlementRates.FAR_LOSS * away / range))
             }
@@ -83,8 +85,9 @@ internal class SiteSearch(private val walker: Walker) {
     /** The best place within [range] of [from] for people who are there already: by the water if there is any, else where they are. */
     fun near(s: SimState, ctx: SimContext, from: TileIndex, range: Int): TileIndex {
         var found = 0
+        near.walkAround(s, from)
         forTilesNear(s.world.side, from, range) { t ->
-            if (isGround(s, t) && found < MOST_PLACES) {
+            if (isGround(s, t) && found < MOST_PLACES && near.wasWalked(t)) {
                 val wet = isWet(ctx, t)
                 add(s, found++, t, conditions(s, ctx, t) * if (wet) WATER_WORTH else 1f)
             }
@@ -133,7 +136,7 @@ internal class SiteSearch(private val walker: Walker) {
         var sum = 0f
         for (i in s.plantSpecies.indices) {
             val species = s.plantSpecies[i]
-            if (species.edible > 0) sum += s.plants[first + species.id] * species.edible / 10
+            if (species.edible > 0) sum += maxOf(0, s.plants[first + species.id] - BehaviourRates.LEFT_STANDING) * species.edible / 10
         }
         return sum
     }
@@ -204,6 +207,37 @@ internal class SiteSearch(private val walker: Walker) {
                 if (!isQueued[t]) {
                     isQueued[t] = true
                     queue[(next + waiting++) % queue.size] = t
+                }
+            }
+        }
+    }
+
+    private var counted = IntArray(0)
+    private var stepQueue = IntArray(0)
+
+    /** Marks the tiles that somebody on foot reaches from [from] in at most so many steps. */
+    private fun countSteps(s: SimState, from: TileIndex) {
+        val side = s.world.side
+        if (counted.size != side * side) {
+            counted = IntArray(side * side)
+            stepQueue = IntArray(side * side)
+        }
+        counted[from] = search
+        stepQueue[0] = from
+        var next = 0
+        var met = 1
+        var ring = 1
+        var depth = 0
+        while (next < met) {
+            if (next == ring) {
+                ring = met
+                if (++depth == SettlementRates.FURTHEST_WALK) return
+            }
+            val here = stepQueue[next++]
+            forTilesNear(side, here, 1) { t ->
+                if (counted[t] != search && isStepOnFoot(s, here, t)) {
+                    counted[t] = search
+                    stepQueue[met++] = t
                 }
             }
         }

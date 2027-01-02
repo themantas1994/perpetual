@@ -15,6 +15,9 @@ object BehaviourRates {
     const val COLD_NIGHT_NEED = 20f
     const val WATER_RANGE = 5
     const val NO_WATER_NEED = 60f
+
+    /** What a well, a channel or clean water is worth to those who know how, though there is fresh water (B3). */
+    const val WATER_WORKS_NEED = 10f
     const val HOMELESS_NEED = 60f
     const val FOOD_DAYS_NEED = 10f
     const val DANGER_NEED = 90f
@@ -135,6 +138,9 @@ object BehaviourRates {
     const val FORAGE_EDIBLE = 5f
     const val FORAGE_RANGE = 3
     const val BIOMASS_PER_FOOD = 2f
+
+    /** Biomass of each plant that foragers leave on a tile, so that it grows again. */
+    const val LEFT_STANDING = 4
 
     /** Food a grown finder takes from a carcass in a day. */
     const val CARRION_A_DAY = 5f

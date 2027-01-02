@@ -37,12 +37,15 @@ fun reachOf(s: SimState, slot: Int): Int {
 
 /** The best effect of this [mode] that they can have now, 0 for none. */
 fun bestEffect(s: SimState, slot: Int, mode: Mode, ctx: SimContext): Float {
-    val action = bestAction(s, slot, mode, ctx)
+    val action = bestAction(s, slot, mode, ctx, afloat = false)
     return if (action < 0) 0f else effect(s, slot, s.tree.actions[action])
 }
 
-/** The action behind [bestEffect], -1 for none. Between equals the first of the tree. */
-internal fun bestAction(s: SimState, slot: Int, mode: Mode, ctx: SimContext): Int {
+/**
+ * The action behind [bestEffect], -1 for none. Between equals the first of the tree. Out at sea what a boat is made of is out of
+ * reach, but it was needed only to set out: [afloat] asks for what they know and are old enough for.
+ */
+internal fun bestAction(s: SimState, slot: Int, mode: Mode, ctx: SimContext, afloat: Boolean): Int {
     val facts = factsOf(s.tree)
     if (!anyKnown(s.humans.known, slot * KNOWN_WORDS, facts.modeNodes, mode.ordinal * KNOWN_WORDS)) return -1
     var best = -1
@@ -52,7 +55,7 @@ internal fun bestAction(s: SimState, slot: Int, mode: Mode, ctx: SimContext): In
         if (!isAble(s, slot, a)) continue
         // Tools and machines are the same for all actions of a mode
         val e = effectWith(s, facts, slot, a, 1f, 1f)
-        if (e > most && hasInReach(s.tree.nodes[a.givenBy].needs, s, slot, ctx)) {
+        if (e > most && (afloat || hasInReach(s.tree.nodes[a.givenBy].needs, s, slot, ctx))) {
             most = e
             best = i
         }
@@ -159,6 +162,15 @@ internal fun isMachineWork(mode: Mode): Boolean = MACHINE_WORK and (1L shl mode.
 internal fun isPhysical(mode: Mode): Boolean = PHYSICAL and (1L shl mode.ordinal) != 0L
 
 internal const val TRAITS = 8
+
+internal fun tierOf(a: ActionDef): Float = TIER[a.tier]
+
+/** 0 for no trait, 1 for strength, 2 for dexterity. */
+internal fun traitKind(mode: Mode): Byte = when (WORK_TRAIT[mode.ordinal]) {
+    Trait.STRENGTH.ordinal -> 1
+    Trait.DEXTERITY.ordinal -> 2
+    else -> 0
+}
 
 private val TIER = floatArrayOf(1f, 1.5f, 2f, 2.5f, 3f, 3.5f, 4.5f, 6f, 8f, 10f)
 private val LOG_2 = StrictMath.log(2.0)

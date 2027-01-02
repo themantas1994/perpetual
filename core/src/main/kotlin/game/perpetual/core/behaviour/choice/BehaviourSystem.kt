@@ -124,7 +124,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
         val warms = purpose == Purpose.WARMTH.ordinal || purpose == Purpose.SHELTER.ordinal
         if (!warms && needOf(s, slot, Need.COLD) >= BehaviourRates.PRESSING) return true
         if (slot % BehaviourRates.PLAN_EVERY != s.tick % BehaviourRates.PLAN_EVERY) return false
-        // Nobody would ever get far if they thought better of each journey on its third day
+        // Nobody would ever get far if they thought better of each journey on the way
         val travelling = purpose == Purpose.TRAVEL.ordinal && h.target[slot] >= 0 && !walker.isThere(s, slot, h.target[slot])
         return !travelling
     }
@@ -135,7 +135,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
         val target = h.target[slot]
         if (target < 0 || h.purpose[slot].toInt() != Purpose.FOOD.ordinal || h.action[slot] >= 0) return target
         val group = day.groupOf[slot]
-        return if (group < 0) target else forage.standFor(s, target, h.tile[slot], day.town(group).home)
+        return if (group < 0) target else forage.standFor(s, target, h.tile[slot], day.town(group).home, group)
     }
 
     private fun isHomeward(s: SimState, slot: Int, target: TileIndex, day: Day): Boolean {
@@ -170,12 +170,13 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
                 }
 
                 Walker.Outcome.ON_THE_WAY -> {
-                    if (h.purpose[slot].toInt() == Purpose.WATER.ordinal) drinking.drink(s, slot, day, ctx)
+                    drinking.drink(s, slot, day, ctx)
                     travel(s, slot, day, ctx)
                     return
                 }
 
                 Walker.Outcome.ARRIVED -> {
+                    drinking.drink(s, slot, day, ctx)
                     if (h.purpose[slot].toInt() == Purpose.TRAVEL.ordinal) tellJourney(s, slot, ctx)
                     if (walker.crossedWater) {
                         travel(s, slot, day, ctx)
@@ -192,6 +193,12 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
 
     private fun work(s: SimState, slot: Int, a: ActionDef, day: Day, ctx: SimContext, rng: Rng) {
         val h = s.humans
+        if (a.mode == Mode.CROSS_WATER) {
+            // A day on the water is over in [travel]. Whoever gets here came on dry feet, and the journey is at its end
+            h.purpose[slot] = -1
+            finish(s, slot, Instinct.MOVE)
+            return
+        }
         // A plan of today has just been checked, unless they have walked since
         if (!chooser.canStart(s, slot, a, day, ctx)) {
             h.purpose[slot] = -1
@@ -232,7 +239,7 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
             walker.rides -> Mode.MOVE_FAST
             else -> null
         }
-        val action = if (mode == null || rules[mode.ordinal] == null) -1 else bestAction(s, slot, mode, ctx)
+        val action = if (mode == null || rules[mode.ordinal] == null) -1 else bestAction(s, slot, mode, ctx, afloat = walker.crossedWater)
         if (action >= 0) doWork(s, slot, s.tree.actions[action], day, ctx) else s.humans.doing[slot] = Instinct.MOVE.ordinal.toShort()
     }
 
@@ -342,7 +349,10 @@ class BehaviourSystem internal constructor(modes: Map<Mode, ModeRule>, private v
             else -> return
         }
         if (distance(s.world.side, h.tile[slot], place) <= BehaviourRates.CHILD_FOLLOWS) return
-        if (walker.go(s, slot, place, ctx, isHome = true) != Walker.Outcome.LOST) finish(s, slot, Instinct.MOVE)
+        if (walker.go(s, slot, place, ctx, isHome = true) != Walker.Outcome.LOST) {
+            drinking.drink(s, slot, day, ctx)
+            finish(s, slot, Instinct.MOVE)
+        }
     }
 
     /** At the end of the day an infant is where the woman is who feeds it. */

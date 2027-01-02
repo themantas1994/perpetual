@@ -1,6 +1,7 @@
 package game.perpetual.core.behaviour
 
 import game.perpetual.core.contracts.Good
+import game.perpetual.core.contracts.Mode
 import game.perpetual.core.contracts.Need
 import game.perpetual.core.contracts.Purpose
 import game.perpetual.core.contracts.ResourceTag
@@ -24,7 +25,19 @@ internal fun needOf(day: Day, s: SimState, slot: Int, p: Purpose, ctx: SimContex
 
         Purpose.WATER -> {
             val thirst = needOf(s, slot, Need.THIRST)
-            if (hasWater(day, s, slot, ctx)) thirst else maxOf(thirst, BehaviourRates.NO_WATER_NEED)
+            when {
+                hasWater(day, s, slot, ctx) -> if (group >= 0 &&
+                    worksWater(s, slot)
+                ) {
+                    maxOf(thirst, BehaviourRates.WATER_WORKS_NEED)
+                } else {
+                    thirst
+                }
+
+                thirst >= BehaviourRates.PRESSING_THIRST -> FULL
+
+                else -> maxOf(thirst, BehaviourRates.NO_WATER_NEED)
+            }
         }
 
         Purpose.WARMTH -> {
@@ -73,6 +86,13 @@ internal fun needOf(day: Day, s: SimState, slot: Int, p: Purpose, ctx: SimContex
     return need.coerceIn(0f, FULL)
 }
 
+/** Whether they can build a well or a channel or clean water: work that is worth doing beside fresh water too. */
+private fun worksWater(s: SimState, slot: Int): Boolean {
+    val facts = factsOf(s.tree)
+    return anyKnown(s.humans.known, slot * KNOWN_WORDS, facts.modeNodes, Mode.SUPPLY_WATER.ordinal * KNOWN_WORDS) ||
+        anyKnown(s.humans.known, slot * KNOWN_WORDS, facts.modeNodes, Mode.CLEAN_WATER.ordinal * KNOWN_WORDS)
+}
+
 internal fun needOf(s: SimState, slot: Int, need: Need): Float = s.humans.needs[slot * NEEDS + need.ordinal]
 
 internal fun traitOf(s: SimState, slot: Int, trait: Trait): Float = s.humans.traits[slot * TRAITS + trait.ordinal]
@@ -88,7 +108,7 @@ internal fun hasWater(day: Day, s: SimState, slot: Int, ctx: SimContext): Boolea
 /** Whether fresh water is within 5 tiles, a well and a channel included. */
 internal fun hasWaterAt(day: Day, tile: TileIndex, ctx: SimContext): Boolean =
     ctx.resources.distance(ResourceTag.FRESH_WATER, tile) <= BehaviourRates.WATER_RANGE ||
-        day.hasChannelNear(tile, BehaviourRates.WATER_RANGE)
+        day.hasChannelNear(tile)
 
 /** Whether a hungry dangerous animal or a fighter is close by. At home nobody is attacked (spec 3.4). */
 internal fun isInDanger(day: Day, s: SimState, slot: Int): Boolean = day.dangers.nearestTo(s, slot) >= 0 &&

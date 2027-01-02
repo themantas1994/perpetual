@@ -27,7 +27,6 @@ internal class Day {
     var groups = 0
         private set
     private var towns = arrayOfNulls<Settlement>(0)
-    private var lastGroup = -1
 
     /** By slot: the group, -1 for none. */
     var groupOf = IntArray(0)
@@ -93,6 +92,49 @@ internal class Day {
     /** The tiles of channels, which are not in the tag for fresh water. */
     private var channels = IntArray(0)
     private var channelCount = 0
+    private var byChannel = BooleanArray(0)
+
+    private var grounds = BooleanArray(0)
+    private var groundKnown = BooleanArray(0)
+
+    /** By group: the home that its ground was looked at for, and the water of the map then. */
+    private var groundHome = IntArray(0)
+    private var water = ByteArray(0)
+    private var bridges = 0
+    private val groundQueue = IntArray(ACROSS * ACROSS)
+
+    /** Whether [tile] is within 5 tiles of the home of [group] and joined to it by a way on foot that stays within 5. */
+    fun isOnHomeGround(s: SimState, group: Int, tile: TileIndex): Boolean {
+        val home = town(group).home
+        if (distance(side, tile, home) > BehaviourRates.HOME_RANGE) return false
+        if (!groundKnown[group]) walkHome(s, group, home)
+        return grounds[group * ACROSS * ACROSS + placeOf(home, tile)]
+    }
+
+    private fun placeOf(home: TileIndex, t: TileIndex): Int =
+        (t / side - home / side + BehaviourRates.HOME_RANGE) * ACROSS + t % side - home % side + BehaviourRates.HOME_RANGE
+
+    private fun walkHome(s: SimState, group: Int, home: TileIndex) {
+        groundKnown[group] = true
+        groundHome[group] = home
+        val first = group * ACROSS * ACROSS
+        grounds.fill(false, first, first + ACROSS * ACROSS)
+        grounds[first + placeOf(home, home)] = true
+        groundQueue[0] = home
+        var next = 0
+        var met = 1
+        while (next < met) {
+            val here = groundQueue[next++]
+            forTilesNear(side, here, 1) { t ->
+                if (distance(side, t, home) <= BehaviourRates.HOME_RANGE && !grounds[first + placeOf(home, t)] &&
+                    isStepOnFoot(s, here, t)
+                ) {
+                    grounds[first + placeOf(home, t)] = true
+                    groundQueue[met++] = t
+                }
+            }
+        }
+    }
 
     fun isOf(s: SimState): Boolean = tick == s.tick && state.get() === s
 
@@ -112,7 +154,6 @@ internal class Day {
         state = WeakReference(s)
         tick = s.tick
         tagsSlot = -1
-        lastGroup = -1
         makeRoom(s)
         readTowns(s)
         readPeople(s)
@@ -121,12 +162,35 @@ internal class Day {
         dangers.read(s, blocks)
         readPatients(s)
         for (y in 0 until side) warmth[y] = effectiveWarmth(s, y * side)
+        val hadChannels = channelCount > 0
         channelCount = 0
         val channel = SiteType.CHANNEL.ordinal.toByte()
+        val bridge = SiteType.BRIDGE.ordinal.toByte()
+        var sameLand = water.size == s.world.tiles
+        if (!sameLand) water = ByteArray(s.world.tiles)
         for (t in 0 until s.world.tiles) {
+            val dry: Byte = if (s.world.water[t].toInt() == 0 || s.world.siteType[t] == bridge) 1 else 0
+            if (water[t] != dry) {
+                water[t] = dry
+                sameLand = false
+            }
             if (s.world.siteType[t] != channel) continue
             if (channelCount == channels.size) channels = channels.copyOf(maxOf(64, 2 * channelCount))
             channels[channelCount++] = t
+        }
+        if (!sameLand) groundKnown.fill(false)
+        if (byChannel.size != s.world.tiles) {
+            byChannel = BooleanArray(s.world.tiles)
+        } else if (hadChannels) {
+            byChannel.fill(false)
+        }
+        for (i in 0 until channelCount) {
+            val x = channels[i] % side
+            val y = channels[i] / side
+            val range = BehaviourRates.WATER_RANGE
+            val left = maxOf(0, x - range)
+            val right = minOf(side - 1, x + range)
+            for (ny in maxOf(0, y - range)..minOf(side - 1, y + range)) byChannel.fill(true, ny * side + left, ny * side + right + 1)
         }
     }
 
@@ -161,6 +225,9 @@ internal class Day {
             machineFactors = FloatArray(room)
             homeTags = IntArray(room * REACHES)
             homeTagsKnown = BooleanArray(room * REACHES)
+            grounds = BooleanArray(room * ACROSS * ACROSS)
+            groundKnown = BooleanArray(room)
+            groundHome = IntArray(room) { -1 }
         }
     }
 
@@ -173,6 +240,7 @@ internal class Day {
             toolFactors[g] = toolFactor(town.toolLevel)
             machineFactors[g] = machineFactor(town.aid[Aid.MACHINES.ordinal])
         }
+        listIds()
         memberStart.fill(0)
         adults.fill(0, 0, groups)
         appetite.fill(0f, 0, groups)
@@ -182,6 +250,7 @@ internal class Day {
         lowestHealth.fill(FULL, 0, groups)
         known.fill(0L, 0, groups * KNOWN_WORDS)
         homeTagsKnown.fill(false, 0, groups * REACHES)
+        for (g in 0 until groups) if (groundHome[g] != town(g).home) groundKnown[g] = false
     }
 
     /** Everyone alive goes into the lists of their mother and their settlement. */
@@ -260,10 +329,8 @@ internal class Day {
 
     fun shareOfScribes(group: Int): Float = if (adults[group] == 0) 0f else scribes[group].toFloat() / adults[group]
 
-    fun hasChannelNear(tile: TileIndex, range: Int): Boolean {
-        for (i in 0 until channelCount) if (distance(side, tile, channels[i]) <= range) return true
-        return false
-    }
+    /** Whether a channel is within 5 tiles. */
+    fun hasChannelNear(tile: TileIndex): Boolean = channelCount > 0 && byChannel[tile]
 
     /** The home tile of this person's settlement if they are within 5 tiles of it, which counts as being there (spec 5.5), else -1. */
     fun homeNear(s: SimState, slot: Int): TileIndex {
@@ -287,46 +354,68 @@ internal class Day {
         return homeTags[at]
     }
 
+    /** All that is within reach of a person: of their home while they are near it, and of where they stand. */
+    fun tagsOf(s: SimState, slot: Int, ctx: SimContext): Int {
+        lookFrom(s, slot, ctx)
+        if (!tagsHereKnown) {
+            tagsHere = tagsHome or ctx.resources.mask(tagsTile, reachOf(s, slot))
+            tagsHereKnown = true
+        }
+        return tagsHere
+    }
+
+    private fun lookFrom(s: SimState, slot: Int, ctx: SimContext) {
+        val here = s.humans.tile[slot]
+        if (slot == tagsSlot && here == tagsTile) return
+        tagsSlot = slot
+        tagsTile = here
+        tagsHome = tagsAtHome(s, slot, ctx)
+        tagsHereKnown = false
+    }
+
     /** As `meetsNeeds` of spec 5.5. The look from the person's own tile is costly and seldom needed, so it comes last. */
     fun hasInReach(needs: IntArray, s: SimState, slot: Int, ctx: SimContext): Boolean {
         if (needs.isEmpty()) return true
-        val here = s.humans.tile[slot]
-        if (slot != tagsSlot || here != tagsTile) {
-            tagsSlot = slot
-            tagsTile = here
-            tagsHome = tagsAtHome(s, slot, ctx)
-            tagsHereKnown = false
+        lookFrom(s, slot, ctx)
+        return meets(needs, tagsHome) || meets(needs, tagsOf(s, slot, ctx))
+    }
+
+    /** The ids and the groups of today's settlements, each at the first free place from where its id leads. */
+    private var idAt = IntArray(0)
+    private var groupAt = IntArray(0)
+
+    private fun listIds() {
+        var size = 64
+        while (size < groups * 4) size *= 2
+        if (idAt.size != size) {
+            idAt = IntArray(size)
+            groupAt = IntArray(size)
         }
-        if (meets(needs, tagsHome)) return true
-        if (!tagsHereKnown) {
-            tagsHere = tagsHome or ctx.resources.mask(here, reachOf(s, slot))
-            tagsHereKnown = true
+        idAt.fill(-1)
+        for (g in 0 until groups) {
+            var i = town(g).id * SPREAD ushr 7 and size - 1
+            while (idAt[i] >= 0) i = i + 1 and size - 1
+            idAt[i] = town(g).id
+            groupAt[i] = g
         }
-        return meets(needs, tagsHere)
     }
 
     private fun groupOfTown(id: Int): Int {
         if (id < 0) return -1
-        // Neighbours in the arrays often live together
-        if (lastGroup >= 0 && town(lastGroup).id == id) return lastGroup
-        return searchTown(id).also { lastGroup = it }
-    }
-
-    private fun searchTown(id: Int): Int {
-        var low = 0
-        var high = groups - 1
-        while (low <= high) {
-            val middle = (low + high) / 2
-            val found = town(middle).id
-            if (found == id) return middle
-            if (found < id) low = middle + 1 else high = middle - 1
+        val last = idAt.size - 1
+        var i = id * SPREAD ushr 7 and last
+        while (idAt[i] != id) {
+            if (idAt[i] < 0) return -1
+            i = i + 1 and last
         }
-        return -1
+        return groupAt[i]
     }
 
     private companion object {
         const val FULL = 100f
         const val REACHES = 5
+        const val SPREAD = -0x61c88647
+        const val ACROSS = 2 * BehaviourRates.HOME_RANGE + 1
 
         fun reachKind(reach: Int): Int = when (reach) {
             BehaviourRates.REACH_ON_FOOT -> 0

@@ -166,12 +166,13 @@ class HardshipTest {
         for (y in 24..28) for (x in 14..26) s.grow(plant, s.tile(x, y), 60)
         val slot = s.person(s.tile(20, 34), town) { need(it, Need.HUNGER, 60f) }
         val v = Village(s)
-        var ate = false
-        repeat(8) {
-            v.days(1, ::hungerRises)
-            ate = ate || (s.humans.tile[slot] / 64 < 31 && s.humans.doing[slot].toInt() == day(Instinct.EAT))
-        }
-        assertTrue(ate, "at ${s.humans.tile[slot] % 64},${s.humans.tile[slot] / 64}, hunger ${s.humans.need(slot, Need.HUNGER)}")
+        fun isHomeSide() = s.humans.tile[slot] / 64 < 31
+        // 16 tiles to the ford and as far back: 8 days to walk home, and on the 9th she gathers
+        v.days(8, ::hungerRises)
+        assertTrue(isHomeSide() && apart(s, s.humans.tile[slot], town.home) <= 5, "not home")
+        v.days(1, ::hungerRises)
+        assertTrue(isHomeSide())
+        assertEquals(day(Instinct.EAT), s.humans.doing[slot].toInt())
     }
 
     // ---- Thirsty travellers go on

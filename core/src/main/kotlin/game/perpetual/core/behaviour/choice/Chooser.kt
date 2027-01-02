@@ -42,11 +42,26 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         var guessed = true
         while (true) {
             var best = -1
-            for (p in utility.indices) if (utility[p] > 0f && (best < 0 || utility[p] > utility[best])) best = p
+            var second = 0f
+            for (p in utility.indices) {
+                if (best < 0 && utility[p] > 0f) {
+                    best = p
+                } else if (best >= 0 && utility[p] > utility[best]) {
+                    second = utility[best]
+                    best = p
+                } else if (utility[p] > second) {
+                    second = utility[p]
+                }
+            }
             if (best < 0) break
+            if (!isTradeKnown && utility[best] < MOST_GAIN * second) {
+                favourTrade(s, slot)
+                continue
+            }
             if (best == TEACH && guessed) {
                 // Now that it matters, look who is there to be taught
                 guessed = false
+                if (!isTradeKnown) favourTrade(s, slot)
                 utility[TEACH] = teaching(s, slot, day, ctx)
                 continue
             }
@@ -54,6 +69,11 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
             val purpose = PURPOSES[best]
             if (chooseAction(s, slot, purpose, danger, kept, day, ctx, rng) ||
                 chooseInstinct(s, slot, purpose, danger, kept, day, ctx, rng)
+            ) {
+                return
+            }
+            if (purpose == Purpose.WATER && !danger && needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST &&
+                !hasWater(day, s, slot, ctx) && goHome(s, slot, day, ctx, rng)
             ) {
                 return
             }
@@ -102,15 +122,25 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
             utility[i] = if (need <= 0f) 0f else need * WORTH[i] + noise
         }
         teachingGain = 1f
-        val best = bestSkill(s, slot)
-        if (best >= 0) {
-            val skill = s.humans.skill[slot * s.tree.nodes.size + best]
-            val trade = factsOf(s.tree).nodePurpose[best].toInt()
-            val gain = 1 + skill / BehaviourRates.TRADE_GAIN
-            utility[trade] *= gain
-            if (trade == TEACH) teachingGain = gain
+        isTradeKnown = false
+        if (journeys.oldHome(s, slot) >= 0) {
+            favourTrade(s, slot)
+            utility[Purpose.TRAVEL.ordinal] += BehaviourRates.DREAM_GAIN
         }
-        if (journeys.oldHome(s, slot) >= 0) utility[Purpose.TRAVEL.ordinal] += BehaviourRates.DREAM_GAIN
+    }
+
+    /** Whether [utility] has the gain of the trade yet. That is at most half as much again, so it matters only between close ones. */
+    private var isTradeKnown = false
+
+    private fun favourTrade(s: SimState, slot: Int) {
+        isTradeKnown = true
+        val best = bestSkill(s, slot)
+        if (best < 0) return
+        val skill = s.humans.skill[slot * s.tree.nodes.size + best]
+        val trade = factsOf(s.tree).nodePurpose[best].toInt()
+        val gain = 1 + skill / BehaviourRates.TRADE_GAIN
+        utility[trade] *= gain
+        if (trade == TEACH) teachingGain = gain
     }
 
     /** The need to teach with as many pupils as count, 0 for those who have no way of teaching. */
@@ -156,62 +186,102 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         ctx: SimContext,
         rng: Rng,
     ): Boolean {
-        val facts = factsOf(s.tree)
-        if (!anyKnown(s.humans.known, slot * KNOWN_WORDS, facts.purposeNodes, purpose.ordinal * KNOWN_WORDS)) return false
-        val count = collect(s, slot, purpose, danger, day, facts)
+        val count = collect(s, slot, purpose, danger, day, factsOf(s.tree), ctx)
         if (count == 0) return false
 
         // Equal effects are common among beginners. Each begins to look somewhere else, so they do not all take the same one
         val start = rng.int(count)
-        while (true) {
-            var best = -1
-            var most = 0f
-            for (c in start until count) {
-                if (effects[c] > most) {
-                    most = effects[c]
-                    best = c
-                }
-            }
-            for (c in 0 until start) {
-                if (effects[c] > most) {
-                    most = effects[c]
-                    best = c
-                }
-            }
-            if (best < 0) return false
-            effects[best] = 0f
+        var left = 0
+        for (c in 0 until count) {
+            // What is not within reach was only counted
+            if (effects[c] <= 0f) continue
+            val turn = if (c >= start) c - start else c - start + count
+            order[left++] = ((Int.MAX_VALUE - effects[c].toRawBits()).toLong() shl 32) or (turn.toLong() shl 16) or c.toLong()
+        }
+        heapify(left)
+        while (left > 0) {
+            val best = (order[0] and 0xFFFF).toInt()
+            order[0] = order[--left]
+            sink(0, left)
             val a = s.tree.actions[candidates[best]]
-            if (!canStart(s, slot, a, day, ctx)) continue
+            if (!checkNotNull(rules[a.mode.ordinal]).canStart(s, slot, a, ctx)) continue
             val target = targetOf(s, slot, a, day, ctx, rng)
             if (target >= 0 && isGoodTarget(s, slot, target, kept, day, ctx)) return set(s, slot, purpose, a.index, target)
         }
+        return false
+    }
+
+    /** The candidates as a heap with the highest effect on top: most often one of the first will do, so they are not sorted. */
+    private var order = LongArray(0)
+
+    private fun heapify(count: Int) {
+        for (i in count / 2 - 1 downTo 0) sink(i, count)
+    }
+
+    private fun sink(from: Int, count: Int) {
+        val order = order
+        val moved = order[from]
+        var i = from
+        while (true) {
+            var child = 2 * i + 1
+            if (child >= count) break
+            if (child + 1 < count && order[child + 1] < order[child]) child++
+            if (order[child] >= moved) break
+            order[i] = order[child]
+            i = child
+        }
+        order[i] = moved
     }
 
     /** Fills [candidates] with the actions for this purpose that they know and are old enough for, and returns how many there are. */
-    private fun collect(s: SimState, slot: Int, purpose: Purpose, danger: Boolean, day: Day, facts: TreeFacts): Int {
+    private fun collect(s: SimState, slot: Int, purpose: Purpose, danger: Boolean, day: Day, facts: TreeFacts, ctx: SimContext): Int {
         if (candidates.size < s.tree.actions.size) {
             candidates = IntArray(s.tree.actions.size)
             effects = FloatArray(s.tree.actions.size)
+            order = LongArray(s.tree.actions.size)
         }
         val days = ageDays(s, slot)
         val tools = day.toolFactor(slot)
         val machines = day.machineFactor(slot)
+        val h = s.humans
+        val known = h.known
+        val at = slot * KNOWN_WORDS
+        val skills = slot * s.tree.nodes.size
+        val strength = BehaviourRates.TRAIT_BASE + BehaviourRates.TRAIT_GAIN * h.traits[slot * TRAITS + Trait.STRENGTH.ordinal]
+        val dexterity = BehaviourRates.TRAIT_BASE + BehaviourRates.TRAIT_GAIN * h.traits[slot * TRAITS + Trait.DEXTERITY.ordinal]
+        var tags = 0
+        var tagsKnown = false
         var count = 0
-        for (w in 0 until KNOWN_WORDS) {
-            var left = s.humans.known[slot * KNOWN_WORDS + w] and facts.purposeNodes[purpose.ordinal * KNOWN_WORDS + w]
-            while (left != 0L) {
-                val node = s.tree.nodes[w * 64 + left.countTrailingZeroBits()]
-                left = left and (left - 1)
-                if (days < node.minAge * Limits.DAYS_PER_YEAR) continue
-                for (i in node.gives) {
-                    val a = s.tree.actions[i]
-                    if (a.serves != purpose || rules[a.mode.ordinal] == null) continue
-                    // With danger beside them people turn to arms or run. Law and forecasts can wait
-                    if (danger && purpose == Purpose.SAFETY && a.mode != Mode.ARM) continue
-                    candidates[count] = i
-                    effects[count++] = effectWith(s, facts, slot, a, tools, if (isMachineWork(a.mode)) machines else 1f)
-                }
+        for (i in facts.choiceStart[purpose.ordinal] until facts.choiceStart[purpose.ordinal + 1]) {
+            if (known[at + facts.choiceWord[i]] and facts.choiceBit[i] == 0L || days < facts.choiceDays[i]) continue
+            val mode = facts.choiceMode[i].toInt()
+            if (rules[mode] == null) continue
+            // With danger beside them people turn to arms or run. Law and forecasts can wait
+            if (danger && purpose == Purpose.SAFETY && mode != ARM) continue
+            if (!tagsKnown) {
+                tags = day.tagsOf(s, slot, ctx)
+                tagsKnown = true
             }
+            val need = facts.choiceNeed[i]
+            val too = facts.choiceNeedToo[i]
+            if ((need != NO_NEED && need and tags == 0) || (too != NO_NEED && too and tags == 0) ||
+                facts.choiceNeeds[i]?.let { !meets(it, tags) } == true
+            ) {
+                effects[count++] = 0f
+                continue
+            }
+            val action = facts.choiceAction[i]
+            var better = 0
+            for (node in facts.improvers[action]) if (knows(h, slot, node)) better++
+            val trait = when (facts.choiceTrait[i].toInt()) {
+                1 -> strength
+                2 -> dexterity
+                else -> 1f
+            }
+            candidates[count] = action
+            effects[count++] = facts.choiceTier[i] * (0.5f + h.skill[skills + facts.choiceNode[i]] / 100f) *
+                (1 + BehaviourRates.BETTER_GAIN * minOf(BehaviourRates.MOST_BETTER, better)) *
+                trait * tools * if (facts.choiceMachine[i]) machines else 1f
         }
         return count
     }
@@ -240,11 +310,17 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         day: Day,
         ctx: SimContext,
         within: Int = 0,
+        ties: Boolean = true,
     ): Boolean {
         val g = day.groupOf[slot]
-        if (day.tied[slot] && g >= 0 && distance(s.world.side, target, day.town(g).home) > BehaviourRates.HOME_RANGE + within) return false
+        if (ties && day.tied[slot] && g >= 0 &&
+            distance(s.world.side, target, day.town(g).home) > BehaviourRates.HOME_RANGE + within
+        ) {
+            return false
+        }
         // Memories are costly to look through. Whoever goes on where they were has no new reason to
-        if (target != kept && target != s.humans.tile[slot] && journeys.isBadPlace(s, slot, target)) return false
+        val isHome = g >= 0 && target == day.town(g).home
+        if (!isHome && target != kept && target != s.humans.tile[slot] && journeys.isBadPlace(s, slot, target)) return false
         return walker.canReach(s, slot, target, ctx, within)
     }
 
@@ -292,14 +368,24 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         }
         if (target < 0) return false
         val within = if (purpose == Purpose.FOOD) BehaviourRates.FORAGE_RANGE else 0
-        if (purpose != Purpose.SAFETY && !isGoodTarget(s, slot, target, target, day, ctx, within)) return false
+        val drives = drives(s, slot, purpose)
+        val ties = !drives || purpose != Purpose.WATER
+        if (purpose != Purpose.SAFETY && !isGoodTarget(s, slot, target, if (drives) target else kept, day, ctx, within, ties)) return false
         return set(s, slot, purpose, -1, target)
+    }
+
+    /** Whether hunger or thirst drives them so hard that no bad memory of a place and no child at home holds them back. */
+    private fun drives(s: SimState, slot: Int, purpose: Purpose): Boolean = when (purpose) {
+        Purpose.FOOD -> needOf(s, slot, Need.HUNGER) >= BehaviourRates.PRESSING
+        Purpose.WATER -> needOf(s, slot, Need.THIRST) >= BehaviourRates.PRESSING_THIRST
+        else -> false
     }
 
     /** Food further off, for those who are truly hungry or belong nowhere. -1 if the last look at the map found none. */
     private fun distantFood(s: SimState, slot: Int, day: Day, ctx: SimContext): TileIndex {
         if (day.groupOf[slot] >= 0 && needOf(s, slot, Need.HUNGER) < BehaviourRates.PRESSING) return -1
-        return nearestSupply(s, ctx, ResourceTag.EDIBLE, s.humans.tile[slot], BehaviourRates.FOOD_SEARCH)
+        val food = nearestSupply(s, ctx, ResourceTag.EDIBLE, s.humans.tile[slot], BehaviourRates.FOOD_SEARCH)
+        return food
     }
 
     /** The nearest fresh water, or if there is none the nearest water of any kind. */
@@ -339,7 +425,9 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         val home = day.town(g).home
         val away = distance(s.world.side, s.humans.tile[slot], home)
         val tired = needOf(s, slot, Need.FATIGUE) >= BehaviourRates.PRESSING
-        if (away <= if (tired) BehaviourRates.HOME_RANGE else reachOf(s, slot)) return false
+        // Within 5 tiles, but the water between is too wide to go round
+        val cutOff = away <= BehaviourRates.HOME_RANGE && !day.isOnHomeGround(s, g, s.humans.tile[slot])
+        if (!cutOff && away <= if (tired) BehaviourRates.HOME_RANGE else reachOf(s, slot)) return false
         if (walker.getsHome(s, slot, home, ctx)) return set(s, slot, Purpose.TRAVEL, -1, home)
         val lonely = needOf(s, slot, Need.SOCIAL) >= BehaviourRates.LONELY
         if (rng.chance(if (lonely) BehaviourRates.CUT_OFF_LEAVES * BehaviourRates.LONELY_LEAVES else BehaviourRates.CUT_OFF_LEAVES)) {
@@ -357,8 +445,9 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
         if (g < 0 || needOf(s, slot, Need.THIRST) < BehaviourRates.PRESSING_THIRST || hasWater(day, s, slot, ctx)) return false
         val home = day.town(g).home
         val here = s.humans.tile[slot]
-        val further = distance(s.world.side, here, home) - ctx.resources.distance(ResourceTag.FRESH_WATER, here)
-        return further <= BehaviourRates.TILES_A_DAY && hasWaterAt(day, home, ctx)
+        if (here == home) return false
+        val back = ctx.resources.distance(ResourceTag.FRESH_WATER, here) - BehaviourRates.WATER_RANGE
+        return walker.stepsToWaterOnWay(s, slot, home, ctx) <= back + BehaviourRates.TILES_A_DAY
     }
 
     /** Hunger keeps people from going home only if it is great, there is much to eat where they are, and nothing at home. */
@@ -375,7 +464,11 @@ internal class Chooser(private val rules: Array<ModeRule?>, parts: OtherParts, p
 
     private companion object {
         const val FULL = 100f
+
+        /** The gain of a trade at a skill of 100. */
+        const val MOST_GAIN = 1 + FULL / BehaviourRates.TRADE_GAIN
         val TEACH = Purpose.TEACH.ordinal
+        val ARM = Mode.ARM.ordinal
         val PURPOSES = Purpose.entries.toTypedArray()
 
         /** What a point of each need is worth, in the order of [Purpose] (spec 4.5). */

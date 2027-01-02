@@ -19,7 +19,10 @@ internal class Drinking {
 
     fun beginDay(s: SimState) {
         anyHarm = false
-        for (i in s.world.bodies.indices) anyHarm = anyHarm || waterHarm(s.world.bodies[i]) > 0f
+        for (i in s.world.bodies.indices) {
+            val body = s.world.bodies[i]
+            anyHarm = anyHarm || (body.salt <= BehaviourRates.DRINKABLE_SALT && waterHarm(body) > 0f)
+        }
     }
 
     /** They drink if they can: near water, from what was carried to the settlement, from its store, or in need whatever there is. */
