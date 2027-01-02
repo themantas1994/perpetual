@@ -61,7 +61,7 @@ A command that no handler takes makes `Simulation.apply` throw, and the session 
 
 | Where | What | Run with |
 |---|---|---|
-| `core/src/test` | Unit and fixture tests; `integration/` runs stages 1 to 3 as the app does, gives every type of command, raises all 56 phenomena in one world, and shows what each property of land, water and air changes | `./gradlew :core:test` |
+| `core/src/test` | Unit and fixture tests; `integration/` runs stages 1 to 3 as the app does, gives every type of command, raises all 56 phenomena in one world, and shows what each property of land, water and air changes. `WholeTickTest` prints the time and the bytes of a whole tick at full scale, by system | `./gradlew :core:test` |
 | `core/src/testFixtures` | Helpers: `makeWorld`, `makeState`, `makeHuman`, `makeContext`, `fixtureTree`, `makeFullState`, `stateHash` | used by the tests |
 | `app/src/test` | Unit tests on the computer | `./gradlew :app:testDebugUnitTest` |
 | `app/src/androidTest` | Tests on a phone or emulator, JUnit 4 | `./gradlew :app:connectedDebugAndroidTest` |
